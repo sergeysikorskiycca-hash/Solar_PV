@@ -26,6 +26,7 @@ ExplorerTemplate/
 └── Data/
     ├── Logs/
     │   └── updater.log
+    ├── Settings/
     ├── Backups/
     ├── Downloads/
     └── Updater/
@@ -35,6 +36,7 @@ ExplorerTemplate/
 Весь изменяемый набор данных расположен в `Data` рядом с программой:
 
 - `Data/Logs` — журнал обновлений и ошибок;
+- `Data/Settings` — место для пользовательских настроек приложения;
 - `Data/Backups` — резервные копии файлов предыдущих версий;
 - `Data/Downloads` — загруженные архивы релизов;
 - `Data/Updater` — вспомогательный скрипт и временные файлы обновления.
@@ -45,7 +47,7 @@ ExplorerTemplate/
 
 Для переноса на другой компьютер скопируйте всю папку `ExplorerTemplate`. Настройки, журналы и резервные копии, расположенные в `Data`, переедут вместе с ней. Не копируйте только EXE-файл отдельно от остальных файлов и каталога `Data`.
 
-Данные, оставшиеся от прежней версии обновлятора в `%LocalAppData%\\ExplorerTemplate`, не удаляются и автоматически не переносятся. Новая версия их не использует.
+Данные, оставшиеся от прежней версии обновлятора в `%LocalAppData%\ExplorerTemplate`, не удаляются и автоматически не переносятся. Новая версия их не использует.
 
 ## Обновление и восстановление
 
@@ -68,7 +70,7 @@ ExplorerTemplate/
 Проект настроен на self-contained публикацию для Windows x64. Из каталога проекта выполните:
 
 ```powershell
-dotnet publish ExplorerTemplate.csproj -c Release -r win-x64 --self-contained true -o publish/win-x64
+dotnet publish ExplorerTemplate.csproj -c Release -r win-x64 --self-contained true -o ..\publish\win-x64
 ```
 
 В ZIP-релиз включается всё содержимое `publish/win-x64`. Каталог `Data` в архив публиковать не нужно: он создаётся рядом с программой при работе и содержит пользовательские данные конкретного экземпляра.
