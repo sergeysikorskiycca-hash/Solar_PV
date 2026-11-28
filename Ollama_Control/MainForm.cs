@@ -32,6 +32,8 @@ internal sealed class MainForm : Form
         BuildUi();
         Theme();
         models.SelectedIndexChanged += async (_, _) => await RefreshSelectedModelInfo();
+        selectedModel.Cursor = Cursors.Hand;
+        selectedModel.Click += async (_, _) => await ShowModelChat();
         models.DrawItem += DrawModelItem;
         Shown += async (_, _) => await RefreshAll();
     }
@@ -382,6 +384,17 @@ internal sealed class MainForm : Form
         dialog.ShowDialog(this);
     }
 
+    private Task ShowModelChat()
+    {
+        var model = Selected;
+        if (string.IsNullOrWhiteSpace(model)) return Task.CompletedTask;
+
+        api.BaseUrl = address.Text.Trim();
+        using var dialog = new ModelChatForm(api, cfg, model);
+        dialog.ShowDialog(this);
+        return Task.CompletedTask;
+    }
+
     private async Task LoadSelected()
     {
         if (Selected.Length == 0) return;
@@ -556,5 +569,132 @@ internal sealed class ModelDetailsForm : Form
             loading = false;
             if (!IsDisposed) refresh.Enabled = true;
         }
+    }
+}
+
+
+internal sealed class ModelChatForm : Form
+{
+    private readonly OllamaClient api;
+    private readonly string model;
+    private readonly List<(string Role, string Content)> history = new();
+    private readonly TextBox conversation = new()
+    {
+        Dock = DockStyle.Fill,
+        Multiline = true,
+        ReadOnly = true,
+        ScrollBars = ScrollBars.Vertical,
+        WordWrap = true
+    };
+    private readonly TextBox prompt = new()
+    {
+        Dock = DockStyle.Fill,
+        Multiline = true,
+        Height = 76,
+        ScrollBars = ScrollBars.Vertical
+    };
+    private readonly Button send = new() { Text = "Отправить", AutoSize = true };
+    private readonly Label state = new() { AutoSize = true, Padding = new Padding(6, 7, 0, 0) };
+
+    public ModelChatForm(OllamaClient client, AppSettings settings, string selectedModel)
+    {
+        api = client;
+        model = selectedModel;
+        Text = "Чат с моделью — " + model;
+        Width = 850;
+        Height = 650;
+        MinimumSize = new Size(600, 420);
+        StartPosition = FormStartPosition.CenterParent;
+        BackColor = ColorTranslator.FromHtml(settings.WindowBackground);
+        ForeColor = ColorTranslator.FromHtml(settings.TextPrimary);
+
+        conversation.BackColor = ColorTranslator.FromHtml(settings.TextBackground);
+        conversation.ForeColor = ColorTranslator.FromHtml(settings.TextPrimary);
+        prompt.BackColor = ColorTranslator.FromHtml(settings.InputBackground);
+        prompt.ForeColor = ColorTranslator.FromHtml(settings.TextPrimary);
+        send.BackColor = ColorTranslator.FromHtml(settings.ButtonBackground);
+        send.ForeColor = ColorTranslator.FromHtml(settings.TextPrimary);
+        send.FlatStyle = FlatStyle.Flat;
+        send.FlatAppearance.BorderColor = ColorTranslator.FromHtml(settings.ButtonBorderColor);
+
+        var header = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
+        header.Controls.Add(new Label
+        {
+            Text = "Модель: " + model,
+            AutoSize = true,
+            ForeColor = ForeColor,
+            Padding = new Padding(3, 7, 3, 0)
+        });
+        header.Controls.Add(state);
+
+        var bottom = new TableLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            AutoSize = true,
+            Padding = new Padding(8),
+            ColumnCount = 2,
+            RowCount = 1
+        };
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bottom.Controls.Add(prompt, 0, 0);
+        bottom.Controls.Add(send, 1, 0);
+
+        Controls.Add(conversation);
+        Controls.Add(bottom);
+        Controls.Add(header);
+
+        send.Click += async (_, _) => await SendMessage();
+        prompt.KeyDown += async (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter && e.Control)
+            {
+                e.SuppressKeyPress = true;
+                await SendMessage();
+            }
+        };
+        Shown += (_, _) =>
+        {
+            prompt.Focus();
+            state.Text = "Готов к общению";
+            Append("Система", "Соединение напрямую с Ollama. Если модель не загружена, Ollama загрузит её при первом сообщении.");
+        };
+    }
+
+    private async Task SendMessage()
+    {
+        var text = prompt.Text.Trim();
+        if (text.Length == 0 || !send.Enabled) return;
+
+        prompt.Clear();
+        history.Add(("user", text));
+        Append("Вы", text);
+        send.Enabled = false;
+        state.Text = "Модель отвечает…";
+        try
+        {
+            var answer = await api.ChatAsync(model, history);
+            history.Add(("assistant", answer));
+            Append(model, answer);
+            state.Text = "Готов";
+        }
+        catch (Exception ex)
+        {
+            history.RemoveAt(history.Count - 1);
+            Append("Ошибка", ex.Message);
+            state.Text = "Ошибка запроса";
+        }
+        finally
+        {
+            send.Enabled = true;
+            prompt.Focus();
+        }
+    }
+
+    private void Append(string speaker, string text)
+    {
+        conversation.AppendText(speaker + ":" + Environment.NewLine + text + Environment.NewLine + Environment.NewLine);
+        conversation.SelectionStart = conversation.TextLength;
+        conversation.ScrollToCaret();
     }
 }
