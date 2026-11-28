@@ -49,12 +49,6 @@ public partial class MainWindow : Window
         StatusText.Text = "Переход к корню проекта.";
     }
 
-    private void Refresh_Click(object sender, RoutedEventArgs e)
-    {
-        ShowProjectRoot();
-        StatusText.Text = "Содержимое обновлено.";
-    }
-
     private void NewFile_Click(object sender, RoutedEventArgs e) =>
         StatusText.Text = "Здесь подключается создание нового файла.";
 
