@@ -13,7 +13,8 @@ internal sealed class MainForm : Form
     private readonly ComboBox models = new() { Width = 280, DropDownStyle = ComboBoxStyle.DropDownList, DrawMode = DrawMode.OwnerDrawFixed };
     private readonly TextBox selectedModel = CopyableTextBox(280, 25);
     private readonly TextBox installedModelsText = CopyableTextBox(420, 210, true);
-    private readonly TextBox running = CopyableTextBox(420, 30, true);
+    private readonly RichTextBox running = new() { ReadOnly = true, DetectUrls = false, BorderStyle = BorderStyle.FixedSingle, ScrollBars = RichTextBoxScrollBars.Vertical, WordWrap = false, TabStop = true };
+    private List<string> activeModels = new();
     private readonly TextBox log = CopyableTextBox(0, 0, true);
     private readonly TextBox status = CopyableTextBox(180, 25);
 
@@ -32,8 +33,12 @@ internal sealed class MainForm : Form
         BuildUi();
         Theme();
         models.SelectedIndexChanged += async (_, _) => await RefreshSelectedModelInfo();
-        selectedModel.Cursor = Cursors.Hand;
-        selectedModel.Click += async (_, _) => await ShowModelChat();
+        running.LinkClicked += async (_, e) =>
+        {
+            var model = e.LinkText;
+            if (!activeModels.Contains(model, StringComparer.OrdinalIgnoreCase)) return;
+            await ShowModelChat(model);
+        };
         models.DrawItem += DrawModelItem;
         Shown += async (_, _) => await RefreshAll();
     }
@@ -167,6 +172,8 @@ internal sealed class MainForm : Form
         ApplyTheme(this);
         menu.BackColor = ColorTranslator.FromHtml(cfg.WindowBackground);
         menu.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
+        running.BackColor = ColorTranslator.FromHtml(cfg.TextBackground);
+        running.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
         log.BackColor = ColorTranslator.FromHtml(cfg.TextBackground);
         log.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
         address.BackColor = keep.BackColor = ColorTranslator.FromHtml(cfg.InputBackground);
@@ -349,7 +356,7 @@ internal sealed class MainForm : Form
         else selectedModel.Clear();
 
         status.Text = "Ollama " + version + " · подключено";
-        running.Text = string.Join(Environment.NewLine, active);
+        UpdateRunningDisplay(active);
         Write("Моделей: " + installed.Count + "; в памяти: " + active.Count);
     }
 
@@ -384,9 +391,8 @@ internal sealed class MainForm : Form
         dialog.ShowDialog(this);
     }
 
-    private Task ShowModelChat()
+    private Task ShowModelChat(string model)
     {
-        var model = Selected;
         if (string.IsNullOrWhiteSpace(model)) return Task.CompletedTask;
 
         api.BaseUrl = address.Text.Trim();
@@ -416,7 +422,7 @@ internal sealed class MainForm : Form
         if (MessageBox.Show("Выгрузить все модели из памяти?", "Подтверждение",
             MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
-        foreach (var model in running.Lines.Where(x => !string.IsNullOrWhiteSpace(x)).ToArray())
+        foreach (var model in activeModels.ToArray())
             await api.StopAsync(model);
 
         Write("Отправлены команды выгрузки.");
@@ -426,7 +432,30 @@ internal sealed class MainForm : Form
     private async Task RefreshRunning()
     {
         var active = await api.ModelsAsync("/api/ps");
-        running.Text = string.Join(Environment.NewLine, active);
+        UpdateRunningDisplay(active);
+    }
+
+    private void UpdateRunningDisplay(List<string> modelsInMemory)
+    {
+        activeModels = modelsInMemory
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var rtf = new System.Text.StringBuilder();
+        rtf.Append(@"{\rtf1\ansi\deff0{\fonttbl{\f0\fnil Segoe UI;}}\fs18 ");
+        rtf.Append("Загружено моделей: ").Append(activeModels.Count).Append(@"\line\line ");
+        foreach (var model in activeModels)
+        {
+            var escaped = model.Replace(@"\", @"\\").Replace("{", @"\{").Replace("}", @"\}");
+            rtf.Append(@"{\field{\*\fldinst HYPERLINK """);
+            rtf.Append(escaped);
+            rtf.Append(@"""}{\fldrslt\ul\cf1 ");
+            rtf.Append(escaped);
+            rtf.Append(@"}}\line ");
+        }
+        rtf.Append("}");
+        running.Rtf = rtf.ToString();
     }
 
     private Task LaunchOpenCode()
