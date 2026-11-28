@@ -12,8 +12,8 @@ internal sealed class MainForm : Form
     private readonly TextBox keep = new() { Width = 70 };
     private readonly ComboBox models = new() { Width = 280, DropDownStyle = ComboBoxStyle.DropDownList, DrawMode = DrawMode.OwnerDrawFixed };
     private readonly TextBox selectedModel = CopyableTextBox(280, 25);
-    private readonly TextBox installedModelsText = CopyableTextBox(420, 70, true);
-    private readonly TextBox running = CopyableTextBox(420, 90, true);
+    private readonly TextBox installedModelsText = CopyableTextBox(420, 210, true);
+    private readonly TextBox running = CopyableTextBox(420, 30, true);
     private readonly TextBox log = CopyableTextBox(0, 0, true);
     private readonly TextBox status = CopyableTextBox(180, 25);
 
@@ -21,8 +21,8 @@ internal sealed class MainForm : Form
     {
         Text = "Ollama Control";
         Width = 820;
-        Height = 590;
-        MinimumSize = new Size(700, 480);
+        Height = 760;
+        MinimumSize = new Size(700, 680);
         StartPosition = FormStartPosition.CenterScreen;
 
         address.Text = cfg.ApiUrl;
@@ -31,7 +31,7 @@ internal sealed class MainForm : Form
 
         BuildUi();
         Theme();
-        models.SelectedIndexChanged += (_, _) => selectedModel.Text = models.SelectedItem?.ToString() ?? "";
+        models.SelectedIndexChanged += async (_, _) => await RefreshSelectedModelInfo();
         models.DrawItem += DrawModelItem;
         Shown += async (_, _) => await RefreshAll();
     }
@@ -62,6 +62,14 @@ internal sealed class MainForm : Form
         return box;
     }
 
+    private static TextBox SectionTitle(string caption) =>
+        CopyableTextBox(180, 25).Also(x =>
+        {
+            x.Text = caption;
+            x.BorderStyle = BorderStyle.None;
+            x.Margin = new Padding(3, 5, 3, 2);
+        });
+
     private void BuildUi()
     {
         var root = new TableLayoutPanel
@@ -69,12 +77,17 @@ internal sealed class MainForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(12),
             ColumnCount = 1,
-            RowCount = 5
+            RowCount = 10
         };
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 210));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
@@ -114,17 +127,23 @@ internal sealed class MainForm : Form
         actions.Controls.Add(Btn("OpenCode", LaunchOpenCode));
         root.Controls.Add(actions, 0, 2);
 
-        var mid = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
-        mid.Controls.Add(CopyableTextBox(125, 25).Also(x => x.Text = "Выбранная модель:"));
-        mid.Controls.Add(selectedModel);
-        mid.Controls.Add(CopyableTextBox(125, 25).Also(x => x.Text = "Все модели:"));
-        mid.Controls.Add(installedModelsText);
-        mid.Controls.Add(CopyableTextBox(125, 25).Also(x => x.Text = "Модели в памяти:"));
-        mid.Controls.Add(running);
-        mid.Controls.Add(Btn("Обновить модели в памяти", RefreshRunning));
-        root.Controls.Add(mid, 0, 3);
+        root.Controls.Add(SectionTitle("Выбранная модель:"), 0, 3);
+        selectedModel.Dock = DockStyle.Fill;
+        root.Controls.Add(selectedModel, 0, 4);
+
+        root.Controls.Add(SectionTitle("Все модели:"), 0, 5);
+        installedModelsText.Dock = DockStyle.Fill;
+        root.Controls.Add(installedModelsText, 0, 6);
+
+        var runningTitle = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
+        runningTitle.Controls.Add(SectionTitle("Модели в памяти:"));
+        runningTitle.Controls.Add(Btn("Обновить модели в памяти", RefreshRunning));
+        root.Controls.Add(runningTitle, 0, 7);
+        running.Dock = DockStyle.Fill;
+        root.Controls.Add(running, 0, 8);
+
         log.Dock = DockStyle.Fill;
-        root.Controls.Add(log, 0, 4);
+        root.Controls.Add(log, 0, 9);
     }
 
     private Button Btn(string caption, Func<Task> action)
@@ -329,6 +348,25 @@ internal sealed class MainForm : Form
         status.Text = "Ollama " + version + " · подключено";
         running.Text = string.Join(Environment.NewLine, active);
         Write("Моделей: " + installed.Count + "; в памяти: " + active.Count);
+    }
+
+    private async Task RefreshSelectedModelInfo()
+    {
+        var model = Selected;
+        selectedModel.Text = model;
+        if (string.IsNullOrWhiteSpace(model)) return;
+
+        try
+        {
+            var quantization = await api.QuantizationAsync(model);
+            if (Selected == model)
+                selectedModel.Text = model + "  |  Квантование: " + quantization;
+        }
+        catch
+        {
+            if (Selected == model)
+                selectedModel.Text = model + "  |  Квантование: неизвестно";
+        }
     }
 
     private string Selected => models.SelectedItem?.ToString() ?? "";
