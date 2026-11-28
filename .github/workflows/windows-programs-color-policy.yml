@@ -1,0 +1,34 @@
+name: Windows Programs Color Architecture
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "New_Program/Windows_programs/**"
+      - ".github/workflows/windows-programs-color-policy.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "New_Program/Windows_programs/**"
+      - ".github/workflows/windows-programs-color-policy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  color-policy:
+    name: Enforce centralized color architecture
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Check centralized color policy
+        run: python New_Program/Windows_programs/tools/check_color_policy.py
