@@ -2,13 +2,6 @@ name: ExplorerTemplate Build
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "New_Program/Windows_programs/ExplorerTemplate/**"
-      - "New_Program/Windows_programs/themes/**"
-      - ".github/workflows/explorertemplate-build.yml"
 
 permissions:
   contents: read
