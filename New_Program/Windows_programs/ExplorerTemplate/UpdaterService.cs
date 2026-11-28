@@ -38,9 +38,18 @@ internal static class UpdaterService
 
     public static string LogFilePath => LogPath;
 
-    public static string StorageModeMessage => UsesFallbackStorage
-        ? "ВНИМАНИЕ: папка программы недоступна для записи. Данные хранятся в AppData этого компьютера и не переносятся вместе с папкой программы."
-        : "Данные хранятся рядом с программой.";
+    public static string StorageModeMessage
+    {
+        get
+        {
+            if (!TryPrepareDataRoot(DataRoot))
+                return "ОШИБКА: не удалось подготовить хранилище данных. Проверьте права доступа и свободное место.";
+
+            return UsesFallbackStorage
+                ? "ВНИМАНИЕ: данные хранятся в AppData этого компьютера и не переносятся автоматически вместе с программой."
+                : "Данные хранятся рядом с программой.";
+        }
+    }
 
     private static bool UsesFallbackStorage =>
         !string.Equals(DataRoot, PortableDataRoot, StringComparison.OrdinalIgnoreCase);
