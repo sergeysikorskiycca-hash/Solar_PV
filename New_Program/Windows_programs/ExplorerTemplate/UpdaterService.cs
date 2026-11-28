@@ -1,0 +1,350 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace ExplorerTemplate;
+
+internal sealed record UpdateRelease(Version Version, string Tag, string DownloadUrl, string Sha256);
+
+internal static class UpdaterService
+{
+    private const string ReleaseApi =
+        "https://api.github.com/repos/sergeysikorskiycca-hash/Solar_PV/releases?per_page=100";
+    private const string ReleasePrefix = "explorertemplate-v";
+    private const string AssetName = "ExplorerTemplate-win-x64.zip";
+    private const string ExecutableName = "ExplorerTemplate.exe";
+
+    private static readonly HttpClient Http = CreateHttpClient();
+    private static readonly object LogLock = new();
+
+    private static string DataRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExplorerTemplate");
+    private static string LogPath => Path.Combine(DataRoot, "Logs", "updater.log");
+    private static string BackupRoot => Path.Combine(DataRoot, "Backups");
+    private static string CurrentInstallPath => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+
+    public static Version CurrentVersion =>
+        Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
+
+    public static string LogFilePath => LogPath;
+
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ExplorerTemplate-Updater/1.0");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
+    }
+
+    public static async Task<UpdateRelease?> CheckLatestReleaseAsync(CancellationToken cancellationToken = default)
+    {
+        Log("Проверка обновлений: запрос списка GitHub Releases.");
+        try
+        {
+            using HttpResponseMessage response = await Http.GetAsync(ReleaseApi, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+
+            UpdateRelease? latest = null;
+            foreach (JsonElement release in document.RootElement.EnumerateArray())
+            {
+                if (release.TryGetProperty("draft", out JsonElement draft) && draft.GetBoolean())
+                    continue;
+                if (release.TryGetProperty("prerelease", out JsonElement prerelease) && prerelease.GetBoolean())
+                    continue;
+                if (!release.TryGetProperty("tag_name", out JsonElement tagElement))
+                    continue;
+
+                string tag = tagElement.GetString() ?? string.Empty;
+                if (!tag.StartsWith(ReleasePrefix, StringComparison.OrdinalIgnoreCase) ||
+                    !Version.TryParse(tag[ReleasePrefix.Length..], out Version? version))
+                    continue;
+
+                if (!release.TryGetProperty("assets", out JsonElement assets))
+                    continue;
+
+                foreach (JsonElement asset in assets.EnumerateArray())
+                {
+                    if (!string.Equals(asset.GetProperty("name").GetString(), AssetName, StringComparison.Ordinal))
+                        continue;
+
+                    string url = asset.GetProperty("browser_download_url").GetString() ?? string.Empty;
+                    string digest = asset.TryGetProperty("digest", out JsonElement digestElement)
+                        ? digestElement.GetString() ?? string.Empty
+                        : string.Empty;
+
+                    if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? assetUri) ||
+                        assetUri.Scheme != Uri.UriSchemeHttps ||
+                        assetUri.Host != "github.com" ||
+                        !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ||
+                        digest.Length != 71)
+                    {
+                        Log($"Релиз {tag} пропущен: отсутствует корректная HTTPS-ссылка или SHA-256.");
+                        continue;
+                    }
+
+                    var candidate = new UpdateRelease(version, tag, url, digest[7..].ToLowerInvariant());
+                    if (latest is null || candidate.Version > latest.Version)
+                        latest = candidate;
+                }
+            }
+
+            Log(latest is null
+                ? "Совместимый релиз ExplorerTemplate не найден."
+                : $"Найден релиз {latest.Tag}; текущая версия {CurrentVersion}.");
+            return latest;
+        }
+        catch (Exception ex)
+        {
+            LogException("Ошибка проверки обновлений", ex);
+            throw;
+        }
+    }
+
+    public static async Task<string> DownloadAndVerifyAsync(UpdateRelease release, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            Log($"Загрузка {release.Tag}: {release.DownloadUrl}");
+            using HttpResponseMessage response = await Http.GetAsync(
+                release.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            if (response.Content.Headers.ContentLength is long length && length > 500L * 1024 * 1024)
+                throw new InvalidDataException("Архив превышает допустимый размер 500 МБ.");
+
+            byte[] data = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            string actualHash = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+            if (!CryptographicOperations.FixedTimeEquals(
+                    Encoding.ASCII.GetBytes(actualHash), Encoding.ASCII.GetBytes(release.Sha256)))
+                throw new InvalidDataException(
+                    $"SHA-256 не совпадает. Ожидался {release.Sha256}, получен {actualHash}.");
+
+            string downloadDirectory = Path.Combine(DataRoot, "Downloads");
+            Directory.CreateDirectory(downloadDirectory);
+            string archivePath = Path.Combine(downloadDirectory, $"{release.Tag}.zip");
+            await File.WriteAllBytesAsync(archivePath, data, cancellationToken);
+            Log($"Архив загружен и проверен. SHA-256: {actualHash}");
+            return archivePath;
+        }
+        catch (Exception ex)
+        {
+            LogException("Ошибка загрузки или проверки архива", ex);
+            throw;
+        }
+    }
+
+    public static void StartUpdate(string archivePath, UpdateRelease release)
+    {
+        string backupPath = Path.Combine(BackupRoot,
+            $"{CurrentVersion}_{DateTime.Now:yyyyMMdd_HHmmss}");
+        StartHelper(new
+        {
+            Mode = "update",
+            ProcessId = Environment.ProcessId,
+            InstallPath = CurrentInstallPath,
+            ArchivePath = archivePath,
+            BackupPath = backupPath,
+            BackupRoot,
+            ExecutableName,
+            ConfirmPath = Path.Combine(DataRoot, "update-started.marker"),
+            LogPath,
+            TargetVersion = release.Version.ToString()
+        });
+        Log($"Передача установки обновления {release.Version} вспомогательному процессу.");
+    }
+
+    public static void StartRollback()
+    {
+        if (!Directory.Exists(BackupRoot))
+            throw new DirectoryNotFoundException("Резервные копии предыдущих версий не найдены.");
+
+        string? backup = Directory.GetDirectories(BackupRoot)
+            .OrderByDescending(Directory.GetLastWriteTimeUtc)
+            .FirstOrDefault();
+
+        if (backup is null)
+            throw new DirectoryNotFoundException("Нет доступной резервной копии для отката.");
+
+        StartHelper(new
+        {
+            Mode = "rollback",
+            ProcessId = Environment.ProcessId,
+            InstallPath = CurrentInstallPath,
+            BackupPath = backup,
+            ExecutableName,
+            LogPath
+        });
+        Log($"Запрошен ручной откат к резервной копии: {backup}");
+    }
+
+    private static void StartHelper<T>(T configuration)
+    {
+        Directory.CreateDirectory(DataRoot);
+        string helperPath = Path.Combine(DataRoot, "Updater", "apply-update.ps1");
+        Directory.CreateDirectory(Path.GetDirectoryName(helperPath)!);
+        File.WriteAllText(helperPath, HelperScript, new UTF8Encoding(false));
+
+        string json = JsonSerializer.Serialize(configuration);
+        string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-ExecutionPolicy");
+        startInfo.ArgumentList.Add("Bypass");
+        startInfo.ArgumentList.Add("-File");
+        startInfo.ArgumentList.Add(helperPath);
+        startInfo.ArgumentList.Add("-ConfigBase64");
+        startInfo.ArgumentList.Add(encoded);
+
+        if (Process.Start(startInfo) is null)
+            throw new InvalidOperationException("Не удалось запустить вспомогательный процесс обновления.");
+    }
+
+    public static void ConfirmSuccessfulStartup(string markerPath)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(markerPath)!);
+            File.WriteAllText(markerPath, DateTimeOffset.Now.ToString("O"));
+            Log("Новая версия запустилась: подтверждение передано обновлятору.");
+        }
+        catch (Exception ex)
+        {
+            LogException("Не удалось подтвердить запуск новой версии", ex);
+        }
+    }
+
+    public static string ReadLog()
+    {
+        try
+        {
+            return File.Exists(LogPath) ? File.ReadAllText(LogPath) : "Журнал пока пуст.";
+        }
+        catch (Exception ex)
+        {
+            return $"Не удалось прочитать журнал: {ex}";
+        }
+    }
+
+    public static void Log(string message)
+    {
+        try
+        {
+            lock (LogLock)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
+                File.AppendAllText(LogPath,
+                    $"[{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss.fff zzz}] {message}{Environment.NewLine}",
+                    new UTF8Encoding(false));
+            }
+        }
+        catch
+        {
+            // Ошибка журнала не должна аварийно завершать основную программу.
+        }
+    }
+
+    public static void LogException(string context, Exception exception) =>
+        Log($"{context}:{Environment.NewLine}{exception}");
+
+    private const string HelperScript = """
+param([Parameter(Mandatory=$true)][string]$ConfigBase64)
+$ErrorActionPreference = 'Stop'
+$cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ConfigBase64)) | ConvertFrom-Json
+function Write-Log([string]$Message) {
+    try {
+        $parent = Split-Path -Parent $cfg.LogPath
+        New-Item -ItemType Directory -Force -Path $parent | Out-Null
+        Add-Content -LiteralPath $cfg.LogPath -Encoding UTF8 -Value ("[{0}] [HELPER] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff zzz'), $Message)
+    } catch {}
+}
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("ExplorerTemplate-stage-" + [Guid]::NewGuid().ToString('N'))
+$swap = "$($cfg.InstallPath).update-previous"
+try {
+    Write-Log "Вспомогательный процесс запущен. Режим: $($cfg.Mode)"
+    if ($cfg.ProcessId -gt 0) {
+        try { Wait-Process -Id ([int]$cfg.ProcessId) -Timeout 120 -ErrorAction SilentlyContinue } catch {}
+    }
+
+    if ($cfg.Mode -eq 'rollback') {
+        if (!(Test-Path -LiteralPath $cfg.BackupPath)) { throw "Резервная копия не найдена: $($cfg.BackupPath)" }
+        $failed = "$($cfg.InstallPath).rollback-failed"
+        if (Test-Path -LiteralPath $failed) { Remove-Item -LiteralPath $failed -Recurse -Force }
+        if (Test-Path -LiteralPath $cfg.InstallPath) { Move-Item -LiteralPath $cfg.InstallPath -Destination $failed }
+        try {
+            New-Item -ItemType Directory -Force -Path $cfg.InstallPath | Out-Null
+            Copy-Item -Path (Join-Path $cfg.BackupPath '*') -Destination $cfg.InstallPath -Recurse -Force
+            $exe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+            if (!(Test-Path -LiteralPath $exe)) { throw "В резервной копии отсутствует $($cfg.ExecutableName)" }
+            Start-Process -FilePath $exe
+            Write-Log "Ручной откат завершён. Запущена предыдущая версия."
+        } catch {
+            if (Test-Path -LiteralPath $cfg.InstallPath) { Remove-Item -LiteralPath $cfg.InstallPath -Recurse -Force }
+            if (Test-Path -LiteralPath $failed) { Move-Item -LiteralPath $failed -Destination $cfg.InstallPath }
+            throw
+        }
+        exit 0
+    }
+
+    if (!(Test-Path -LiteralPath $cfg.ArchivePath)) { throw "Архив обновления не найден." }
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    Expand-Archive -LiteralPath $cfg.ArchivePath -DestinationPath $stage -Force
+    $exeInStage = Join-Path $stage $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $exeInStage)) {
+        $nested = Get-ChildItem -LiteralPath $stage -Directory
+        if ($nested.Count -eq 1 -and (Test-Path -LiteralPath (Join-Path $nested[0].FullName $cfg.ExecutableName))) {
+            $stage = $nested[0].FullName
+        } else {
+            throw "В архиве отсутствует $($cfg.ExecutableName) в корне или единственной вложенной папке."
+        }
+    }
+
+    New-Item -ItemType Directory -Force -Path $cfg.BackupRoot | Out-Null
+    if (Test-Path -LiteralPath $cfg.InstallPath) {
+        Copy-Item -LiteralPath $cfg.InstallPath -Destination $cfg.BackupPath -Recurse -Force
+    }
+    if (Test-Path -LiteralPath $swap) { Remove-Item -LiteralPath $swap -Recurse -Force }
+    if (Test-Path -LiteralPath $cfg.InstallPath) { Move-Item -LiteralPath $cfg.InstallPath -Destination $swap }
+    New-Item -ItemType Directory -Force -Path $cfg.InstallPath | Out-Null
+    Copy-Item -Path (Join-Path $stage '*') -Destination $cfg.InstallPath -Recurse -Force
+
+    $newExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $newExe)) { throw "После распаковки не найден исполняемый файл." }
+    if (Test-Path -LiteralPath $cfg.ConfirmPath) { Remove-Item -LiteralPath $cfg.ConfirmPath -Force }
+    Start-Process -FilePath $newExe -ArgumentList @('--update-confirm', $cfg.ConfirmPath)
+
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline -and !(Test-Path -LiteralPath $cfg.ConfirmPath)) { Start-Sleep -Milliseconds 500 }
+    if (!(Test-Path -LiteralPath $cfg.ConfirmPath)) { throw "Новая версия не подтвердила успешный запуск за 60 секунд." }
+
+    if (Test-Path -LiteralPath $swap) { Remove-Item -LiteralPath $swap -Recurse -Force }
+    Write-Log "Обновление до версии $($cfg.TargetVersion) завершено успешно."
+} catch {
+    Write-Log ("ОШИБКА ОБНОВЛЕНИЯ: " + ($_ | Out-String))
+    try {
+        if (Test-Path -LiteralPath $cfg.InstallPath) { Remove-Item -LiteralPath $cfg.InstallPath -Recurse -Force }
+        if (Test-Path -LiteralPath $swap) { Move-Item -LiteralPath $swap -Destination $cfg.InstallPath }
+        $oldExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+        if (Test-Path -LiteralPath $oldExe) { Start-Process -FilePath $oldExe }
+        Write-Log "Автоматическое восстановление предыдущей версии выполнено."
+    } catch {
+        Write-Log ("КРИТИЧЕСКАЯ ОШИБКА АВТОВОССТАНОВЛЕНИЯ: " + ($_ | Out-String))
+    }
+} finally {
+    if (Test-Path -LiteralPath $stage) {
+        try { Remove-Item -LiteralPath $stage -Recurse -Force } catch {}
+    }
+}
+""";
+}
