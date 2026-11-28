@@ -24,10 +24,9 @@
             </MenuItem>
             <MenuItem Header="_Проект">
                 <MenuItem Header="Добавить файл..."/><MenuItem Header="Настройки проекта"/>
-                <Separator/><MenuItem Header="Обновление программы..." Click="Updates_Click"/>
             </MenuItem>
             <MenuItem Header="_Справка">
-                <MenuItem Header="Обновить" Click="Refresh_Click"/>
+                <MenuItem Header="Обновление программы..." Click="Updates_Click"/>
                 <Separator/>
                 <MenuItem Header="О программе"/>
             </MenuItem>
