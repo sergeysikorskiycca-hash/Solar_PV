@@ -58,5 +58,11 @@ public partial class MainWindow : Window
     private void NewFile_Click(object sender, RoutedEventArgs e) =>
         StatusText.Text = "Здесь подключается создание нового файла.";
 
+    private void Updates_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new UpdateWindow { Owner = this };
+        window.ShowDialog();
+    }
+
     private sealed record ProjectEntry(string Name, string Type, string Modified, string Description);
 }
