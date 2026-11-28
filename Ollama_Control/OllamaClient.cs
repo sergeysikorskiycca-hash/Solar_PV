@@ -33,7 +33,7 @@ internal sealed class OllamaClient
     {
         using var r = await http.PostAsJsonAsync(
             BaseUrl.TrimEnd('/') + "/api/show",
-            new { name = model });
+            new { model });
 
         r.EnsureSuccessStatusCode();
 
