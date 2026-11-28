@@ -7,6 +7,7 @@ namespace ExplorerTemplate;
 public partial class UpdateWindow : Window
 {
     private UpdateRelease? _availableRelease;
+    private bool _canInstall;
 
     public UpdateWindow()
     {
@@ -29,16 +30,17 @@ public partial class UpdateWindow : Window
             else if (_availableRelease.Version <= UpdaterService.CurrentVersion)
             {
                 StatusText.Text = $"Установлена актуальная версия ({UpdaterService.CurrentVersion}).";
-                InstallButton.IsEnabled = false;
+                _canInstall = false;
             }
             else
             {
                 StatusText.Text = $"Доступна версия {_availableRelease.Version}. Архив будет проверен по SHA-256 перед установкой.";
-                InstallButton.IsEnabled = true;
+                _canInstall = true;
             }
         }
         catch (Exception ex)
         {
+            _canInstall = false;
             StatusText.Text = $"Не удалось проверить обновления: {ex.Message}";
             UpdaterService.LogException("Ошибка проверки обновлений из окна программы", ex);
         }
@@ -132,8 +134,7 @@ public partial class UpdateWindow : Window
     private void SetBusy(bool busy)
     {
         CheckButton.IsEnabled = !busy;
-        InstallButton.IsEnabled = !busy && _availableRelease is not null &&
-                                  _availableRelease.Version > UpdaterService.CurrentVersion;
+        InstallButton.IsEnabled = !busy && _canInstall;
         RollbackButton.IsEnabled = !busy;
     }
 
