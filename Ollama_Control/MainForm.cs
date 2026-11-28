@@ -433,7 +433,7 @@ internal sealed class MainForm : Form
 
         var rtf = new System.Text.StringBuilder();
         rtf.Append(@"{\rtf1\ansi\deff0{\fonttbl{\f0\fnil Segoe UI;}}\fs18 ");
-        rtf.Append("Загружено моделей: ").Append(activeModels.Count).Append(@"\line\line ");
+
         foreach (var model in activeModels)
         {
             var escaped = model.Replace(@"\", @"\\").Replace("{", @"\{").Replace("}", @"\}");
