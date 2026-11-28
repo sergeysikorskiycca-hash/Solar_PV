@@ -15,15 +15,14 @@ internal sealed class MainForm : Form
     private readonly TextBox installedModelsText = CopyableTextBox(420, 210, true);
     private readonly RichTextBox running = new() { ReadOnly = true, DetectUrls = false, BorderStyle = BorderStyle.FixedSingle, ScrollBars = RichTextBoxScrollBars.Vertical, WordWrap = false, TabStop = true };
     private List<string> activeModels = new();
-    private readonly TextBox log = CopyableTextBox(0, 0, true);
-    private readonly TextBox status = CopyableTextBox(180, 25);
+        private readonly TextBox status = CopyableTextBox(180, 25);
 
     public MainForm()
     {
         Text = "Ollama Control";
         Width = 820;
-        Height = 760;
-        MinimumSize = new Size(700, 680);
+        Height = 680;
+        MinimumSize = new Size(700, 620);
         StartPosition = FormStartPosition.CenterScreen;
 
         address.Text = cfg.ApiUrl;
@@ -84,7 +83,7 @@ internal sealed class MainForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(12),
             ColumnCount = 1,
-            RowCount = 10
+            RowCount = 9
         };
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -95,7 +94,6 @@ internal sealed class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 210));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
         var settings = new ToolStripMenuItem("Настройки");
@@ -106,6 +104,7 @@ internal sealed class MainForm : Form
         menu.Items.Add(monitor);
         var system = new ToolStripMenuItem("Система");
         system.DropDownItems.Add("Проверить обновления программы", null, async (_, _) => await UpdateManager.CheckAsync(this));
+        system.DropDownItems.Add("Откатить последнее обновление", null, async (_, _) => await UpdateManager.RollbackAsync(this));
         menu.Items.Add(system);
         menu.Dock = DockStyle.Fill;
         root.Controls.Add(menu, 0, 0);
@@ -149,8 +148,6 @@ internal sealed class MainForm : Form
         running.Dock = DockStyle.Fill;
         root.Controls.Add(running, 0, 8);
 
-        log.Dock = DockStyle.Fill;
-        root.Controls.Add(log, 0, 9);
     }
 
     private Button Btn(string caption, Func<Task> action)
@@ -173,8 +170,6 @@ internal sealed class MainForm : Form
         menu.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
         running.BackColor = ColorTranslator.FromHtml(cfg.TextBackground);
         running.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
-        log.BackColor = ColorTranslator.FromHtml(cfg.TextBackground);
-        log.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
         address.BackColor = keep.BackColor = ColorTranslator.FromHtml(cfg.InputBackground);
         selectedModel.BackColor = ColorTranslator.FromHtml(cfg.SelectedModelBackground);
         address.ForeColor = keep.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
@@ -459,7 +454,7 @@ internal sealed class MainForm : Form
     }
 
     private void Write(string message) =>
-        log.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + message + Environment.NewLine);
+        Debug.WriteLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + message);
 }
 
 internal static class ControlExtensions
