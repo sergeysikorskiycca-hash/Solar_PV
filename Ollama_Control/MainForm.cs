@@ -126,7 +126,6 @@ internal sealed class MainForm : Form
         actions.Controls.Add(CopyableTextBox(60, 25).Also(x => x.Text = "Модель:"));
         actions.Controls.Add(models);
         actions.Controls.Add(Btn("Обновить списки", RefreshAll));
-        actions.Controls.Add(Btn("Сведения о модели", ShowModelDetails));
         actions.Controls.Add(CopyableTextBox(55, 25).Also(x => x.Text = "Время:"));
         actions.Controls.Add(keep);
         actions.Controls.Add(Btn("Загрузить", LoadSelected));
@@ -381,16 +380,6 @@ internal sealed class MainForm : Form
 
     private string Selected => models.SelectedItem?.ToString() ?? "";
 
-    private async Task ShowModelDetails()
-    {
-        api.BaseUrl = address.Text.Trim();
-
-        var installed = await api.ModelsAsync("/api/tags");
-        var active = await api.ModelsAsync("/api/ps");
-        using var dialog = new ModelDetailsForm(api, cfg, installed, active, Selected);
-        dialog.ShowDialog(this);
-    }
-
     private Task ShowModelChat(string model)
     {
         if (string.IsNullOrWhiteSpace(model)) return Task.CompletedTask;
@@ -475,129 +464,6 @@ internal static class ControlExtensions
     {
         configure(control);
         return control;
-    }
-}
-
-
-internal sealed class ModelDetailsForm : Form
-{
-    private readonly OllamaClient api;
-    private readonly AppSettings cfg;
-    private readonly ComboBox modelList = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 430 };
-    private readonly TextBox details = new()
-    {
-        Dock = DockStyle.Fill,
-        Multiline = true,
-        ReadOnly = true,
-        ScrollBars = ScrollBars.Both,
-        WordWrap = false,
-        Font = new Font("Consolas", 9),
-        BorderStyle = BorderStyle.FixedSingle
-    };
-    private readonly Label state = new() { AutoSize = true, Padding = new Padding(6, 7, 0, 0) };
-    private readonly Button refresh = new() { Text = "Обновить сведения", AutoSize = true };
-    private bool loading;
-
-    public ModelDetailsForm(
-        OllamaClient client,
-        AppSettings settings,
-        IEnumerable<string> installed,
-        IEnumerable<string> active,
-        string selected)
-    {
-        api = client;
-        cfg = settings;
-        Text = "Сведения о модели";
-        Width = 900;
-        Height = 680;
-        MinimumSize = new Size(650, 450);
-        StartPosition = FormStartPosition.CenterParent;
-        BackColor = ColorTranslator.FromHtml(cfg.WindowBackground);
-        ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
-
-        var activeSet = new HashSet<string>(active, StringComparer.OrdinalIgnoreCase);
-        var names = installed.Concat(active)
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var top = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            Padding = new Padding(10),
-            WrapContents = false
-        };
-        top.Controls.Add(new Label
-        {
-            Text = "Модель:",
-            AutoSize = true,
-            Padding = new Padding(3, 7, 3, 0),
-            ForeColor = ForeColor
-        });
-        top.Controls.Add(modelList);
-        top.Controls.Add(refresh);
-        top.Controls.Add(state);
-
-        details.BackColor = ColorTranslator.FromHtml(cfg.TextBackground);
-        details.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
-        refresh.FlatStyle = FlatStyle.Flat;
-        refresh.BackColor = ColorTranslator.FromHtml(cfg.ButtonBackground);
-        refresh.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
-        refresh.FlatAppearance.BorderColor = ColorTranslator.FromHtml(cfg.ButtonBorderColor);
-        refresh.FlatAppearance.BorderSize = 1;
-
-        Controls.Add(details);
-        Controls.Add(top);
-
-        foreach (var name in names)
-            modelList.Items.Add(name);
-
-        var initial = names.FirstOrDefault(x => string.Equals(x, selected, StringComparison.OrdinalIgnoreCase))
-                      ?? names.FirstOrDefault(x => activeSet.Contains(x))
-                      ?? names.FirstOrDefault();
-        if (initial is not null) modelList.SelectedItem = initial;
-
-        modelList.SelectedIndexChanged += async (_, _) => await LoadDetails();
-        refresh.Click += async (_, _) => await LoadDetails();
-        Shown += async (_, _) => await LoadDetails();
-    }
-
-    private async Task LoadDetails()
-    {
-        if (loading || IsDisposed) return;
-        var model = modelList.SelectedItem?.ToString();
-        if (string.IsNullOrWhiteSpace(model)) return;
-
-        loading = true;
-        refresh.Enabled = false;
-        state.Text = "Загрузка…";
-        details.Text = "Получение сведений о модели…";
-        try
-        {
-            var modelInfo = await api.ModelDetailsAsync(model);
-            var runtimeInfo = await api.RunningModelDetailsAsync(model);
-            details.Text =
-                "МОДЕЛЬ: " + model + Environment.NewLine +
-                new string('=', 80) + Environment.NewLine +
-                "СВЕДЕНИЯ О МОДЕЛИ (Ollama /api/show)" + Environment.NewLine +
-                modelInfo + Environment.NewLine + Environment.NewLine +
-                "СОСТОЯНИЕ В ПАМЯТИ (Ollama /api/ps)" + Environment.NewLine +
-                runtimeInfo;
-            state.Text = runtimeInfo.StartsWith("Модель сейчас не загружена", StringComparison.Ordinal)
-                ? "Не загружена"
-                : "Загружена";
-        }
-        catch (Exception ex)
-        {
-            details.Text = "Не удалось получить сведения о модели:" + Environment.NewLine + ex.Message;
-            state.Text = "Ошибка";
-        }
-        finally
-        {
-            loading = false;
-            if (!IsDisposed) refresh.Enabled = true;
-        }
     }
 }
 
