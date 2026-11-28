@@ -13,6 +13,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         ProjectList.ItemsSource = _entries;
         ShowProjectRoot();
+        StatusText.Text = UpdaterService.StorageModeMessage;
     }
 
     private void ShowProjectRoot()
