@@ -2,18 +2,46 @@ name: ExplorerTemplate Build
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Версия релиза в формате X.Y.Z, например 1.0.1"
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Build portable Windows x64
+    name: Build and publish portable Windows x64
     runs-on: windows-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Validate release version
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          if ("$env:GITHUB_REF" -ne "refs/heads/main") {
+            throw "Релизы ExplorerTemplate разрешено публиковать только из ветки main."
+          }
+
+          $version = $env:RELEASE_VERSION.Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Неверная версия '$version'. Используйте формат X.Y.Z, например 1.0.1."
+          }
+
+          $tag = "explorertemplate-v$version"
+          "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          gh release view $tag --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            throw "Релиз $tag уже существует. Выберите следующую версию."
+          }
 
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v4
@@ -27,7 +55,7 @@ jobs:
           $publishDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/publish/win-x64"
           New-Item -ItemType Directory -Force -Path $publishDir | Out-Null
 
-          dotnet publish $project --configuration Release --runtime win-x64 --self-contained true --output $publishDir
+          dotnet publish $project --configuration Release --runtime win-x64 --self-contained true --output $publishDir "-p:Version=$env:RELEASE_VERSION" "-p:AssemblyVersion=$env:RELEASE_VERSION.0" "-p:FileVersion=$env:RELEASE_VERSION.0"
 
           if ($LASTEXITCODE -ne 0) {
             throw "dotnet publish завершился с ошибкой: $LASTEXITCODE"
@@ -58,3 +86,22 @@ jobs:
           path: artifacts/ExplorerTemplate-win-x64.zip
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/ExplorerTemplate-win-x64.zip"
+          $notes = @"
+          Автоматически собранная переносимая версия ExplorerTemplate $env:RELEASE_VERSION.
+
+          Архив: ExplorerTemplate-win-x64.zip
+          Платформа: Windows x64, self-contained .NET 8.
+          "@
+
+          gh release create $env:RELEASE_TAG $zipPath --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title "ExplorerTemplate v$env:RELEASE_VERSION" --notes $notes
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Не удалось опубликовать GitHub Release $env:RELEASE_TAG"
+          }
