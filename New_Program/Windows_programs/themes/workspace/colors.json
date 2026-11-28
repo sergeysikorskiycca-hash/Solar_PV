@@ -1,5 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "_comment": "Единственный источник цветов рабочей среды. Новые цветовые значения добавлять только сюда; назначение каждой переменной описывать в README.md этого каталога.",
-  "colors": {}
+  "colors": {
+    "list.background": "#FFFFFF",
+    "text.primary": "#000000"
+  }
 }
