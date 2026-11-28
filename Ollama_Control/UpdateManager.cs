@@ -10,6 +10,9 @@ internal static class UpdateManager
     private const string ReleaseApi = "https://api.github.com/repos/sergeysikorskiycca-hash/Solar_PV/releases/tags/ollama-control-windows";
     private const string AssetName = "OllamaControl-win-x64.zip";
     private static readonly HttpClient Http = CreateClient();
+    private static string RollbackDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "OllamaControl", "Rollback");
 
     private static HttpClient CreateClient()
     {
@@ -35,7 +38,7 @@ internal static class UpdateManager
             var notes = root.GetProperty("body").GetString() ?? "";
             var line = notes.Split('\n').FirstOrDefault(x => x.StartsWith("Версия программы:", StringComparison.OrdinalIgnoreCase));
             if (!Version.TryParse(line?.Split(':', 2).Last().Trim(), out var remote)) throw new InvalidDataException("В релизе не указана версия.");
-            var current = typeof(UpdateManager).Assembly.GetName().Version ?? new Version(0,0,0);
+            var current = typeof(UpdateManager).Assembly.GetName().Version ?? new Version(0, 0, 0);
             if (remote <= current)
             {
                 MessageBox.Show(owner, "Установлена последняя версия " + current.ToString(3) + ".", "Ollama Control");
@@ -54,6 +57,46 @@ internal static class UpdateManager
         {
             MessageBox.Show(owner, "Ошибка обновления: " + ex.Message, "Ollama Control", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+    }
+
+    public static Task RollbackAsync(IWin32Window owner)
+    {
+        var backup = RollbackDirectory;
+        if (!File.Exists(Path.Combine(backup, "OllamaControl.exe")))
+        {
+            MessageBox.Show(owner, "Резервная копия предыдущей версии не найдена. Она появится после следующего успешного обновления с этой функцией.", "Ollama Control");
+            return Task.CompletedTask;
+        }
+
+        if (MessageBox.Show(owner, "Восстановить предыдущую версию Ollama Control? Текущая версия будет заменена.", "Подтверждение отката",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            return Task.CompletedTask;
+
+        var app = Environment.ProcessPath ?? throw new InvalidOperationException("Не найден путь EXE.");
+        var script = Path.Combine(Path.GetTempPath(), "OllamaControl_Rollback_" + Guid.NewGuid().ToString("N") + ".ps1");
+        static string Q(string s) => "'" + s.Replace("'", "''") + "'";
+        var lines = new[]
+        {
+            "$ErrorActionPreference='Stop'",
+            "$pidToWait=" + Environment.ProcessId,
+            "$backup=" + Q(backup),
+            "$dest=" + Q(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)),
+            "try {",
+            " while(Get-Process -Id $pidToWait -ErrorAction SilentlyContinue){Start-Sleep -Milliseconds 300}",
+            " if(-not(Test-Path (Join-Path $backup 'OllamaControl.exe'))){throw 'Резервная копия повреждена или отсутствует'}",
+            " & robocopy.exe $backup $dest /MIR /R:2 /W:1 | Out-Null",
+            " if($LASTEXITCODE -ge 8){throw 'Не удалось скопировать файлы предыдущей версии'}",
+            " Start-Process -FilePath (Join-Path $dest 'OllamaControl.exe')",
+            "} catch {",
+            " Add-Type -AssemblyName PresentationFramework",
+            " [System.Windows.MessageBox]::Show('Откат не выполнен: '+$_,'Ollama Control') | Out-Null",
+            "}",
+            "Remove-Item $PSCommandPath -Force -ErrorAction SilentlyContinue"
+        };
+        File.WriteAllText(script, string.Join(Environment.NewLine, lines), new System.Text.UTF8Encoding(true));
+        Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
+        Application.Exit();
+        return Task.CompletedTask;
     }
 
     private static async Task InstallAsync(string url, string expectedHash, Version version)
@@ -76,6 +119,7 @@ internal static class UpdateManager
             if (!CryptographicOperations.FixedTimeEquals(Convert.FromHexString(actual), Convert.FromHexString(expectedHash)))
                 throw new InvalidDataException("Контрольная сумма SHA-256 не совпала. Обновление отменено.");
         }
+
         static string Q(string s) => "'" + s.Replace("'", "''") + "'";
         var lines = new[]
         {
@@ -85,26 +129,34 @@ internal static class UpdateManager
             "$dest=" + Q(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)),
             "$app=" + Q(app),
             "$version=" + Q(version.ToString()),
+            "$backupRoot=" + Q(RollbackDirectory),
             "$stage=Join-Path $env:TEMP ('OllamaControl_Stage_'+[guid]::NewGuid().ToString('N'))",
-            "$backup=Join-Path $env:TEMP ('OllamaControl_Backup_'+[guid]::NewGuid().ToString('N'))",
+            "$backupTemp=Join-Path $env:TEMP ('OllamaControl_Backup_'+[guid]::NewGuid().ToString('N'))",
             "try {",
             " while(Get-Process -Id $pidToWait -ErrorAction SilentlyContinue){Start-Sleep -Milliseconds 300}",
             " Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force",
             " if(-not(Test-Path (Join-Path $stage 'OllamaControl.exe'))){throw 'EXE отсутствует в пакете'}",
             " if((Get-Content (Join-Path $stage 'version.txt') -Raw).Trim() -ne $version){throw 'Версия пакета не совпадает'}",
-            " New-Item -ItemType Directory -Path $backup -Force | Out-Null",
-            " Copy-Item -Path (Join-Path $dest '*') -Destination $backup -Recurse -Force",
-            " Copy-Item -Path (Join-Path $stage '*') -Destination $dest -Recurse -Force",
+            " New-Item -ItemType Directory -Path (Split-Path $backupRoot -Parent) -Force | Out-Null",
+            " & robocopy.exe $dest $backupTemp /MIR /R:2 /W:1 | Out-Null",
+            " if($LASTEXITCODE -ge 8){throw 'Не удалось создать резервную копию текущей версии'}",
+            " if(Test-Path $backupRoot){Remove-Item $backupRoot -Recurse -Force}",
+            " Move-Item -LiteralPath $backupTemp -Destination $backupRoot",
+            " & robocopy.exe $stage $dest /MIR /R:2 /W:1 | Out-Null",
+            " if($LASTEXITCODE -ge 8){throw 'Не удалось скопировать файлы обновления'}",
             " if((Get-Item (Join-Path $dest 'OllamaControl.exe')).Length -ne (Get-Item (Join-Path $stage 'OllamaControl.exe')).Length){throw 'Проверка EXE после копирования не пройдена'}",
             " Start-Process -FilePath (Join-Path $dest 'OllamaControl.exe')",
-            " Remove-Item $backup -Recurse -Force -ErrorAction SilentlyContinue",
             "} catch {",
-            " if(Test-Path $backup){Get-ChildItem $dest -Force | Remove-Item -Recurse -Force; Copy-Item (Join-Path $backup '*') $dest -Recurse -Force}",
+            " if(Test-Path (Join-Path $backupRoot 'OllamaControl.exe')){",
+            "  & robocopy.exe $backupRoot $dest /MIR /R:2 /W:1 | Out-Null",
+            "  Start-Process -FilePath (Join-Path $dest 'OllamaControl.exe')",
+            " }",
             " Add-Type -AssemblyName PresentationFramework",
             " [System.Windows.MessageBox]::Show('Обновление не удалось. Предыдущая версия восстановлена. '+$_,'Ollama Control') | Out-Null",
             "}",
             "Remove-Item $zip -Force -ErrorAction SilentlyContinue",
             "Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue",
+            "Remove-Item $backupTemp -Recurse -Force -ErrorAction SilentlyContinue",
             "Remove-Item $PSCommandPath -Force -ErrorAction SilentlyContinue"
         };
         await File.WriteAllTextAsync(script, string.Join(Environment.NewLine, lines), new System.Text.UTF8Encoding(true));
