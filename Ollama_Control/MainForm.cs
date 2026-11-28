@@ -355,8 +355,7 @@ internal sealed class MainForm : Form
         else selectedModel.Clear();
 
         status.Text = "Ollama " + version + " · подключено";
-        UpdateRunningDisplay(active);
-        Write("Моделей: " + installed.Count + "; в памяти: " + active.Count);
+        UpdateRunningDisplay(active, installed.Count);
     }
 
     private async Task RefreshSelectedModelInfo()
@@ -420,11 +419,12 @@ internal sealed class MainForm : Form
 
     private async Task RefreshRunning()
     {
+        var installed = await api.ModelsAsync("/api/tags");
         var active = await api.ModelsAsync("/api/ps");
-        UpdateRunningDisplay(active);
+        UpdateRunningDisplay(active, installed.Count);
     }
 
-    private void UpdateRunningDisplay(List<string> modelsInMemory)
+    private void UpdateRunningDisplay(List<string> modelsInMemory, int installedCount)
     {
         activeModels = modelsInMemory
             .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -433,15 +433,19 @@ internal sealed class MainForm : Form
 
         var rtf = new System.Text.StringBuilder();
         rtf.Append(@"{\rtf1\ansi\deff0{\fonttbl{\f0\fnil Segoe UI;}}\fs18 ");
+        rtf.Append("[" + DateTime.Now.ToString("HH:mm:ss") + "] Моделей: " + installedCount +
+            "; в памяти: " + activeModels.Count);
 
-        foreach (var model in activeModels)
+        for (var i = 0; i < activeModels.Count; i++)
         {
+            var model = activeModels[i];
             var escaped = model.Replace(@"\", @"\\").Replace("{", @"\{").Replace("}", @"\}");
+            rtf.Append(i == 0 ? " " : ", ");
             rtf.Append(@"{\field{\*\fldinst HYPERLINK """);
             rtf.Append(escaped);
             rtf.Append(@"""}{\fldrslt\ul\cf1 ");
             rtf.Append(escaped);
-            rtf.Append(@"}}\line ");
+            rtf.Append(@"}}");
         }
         rtf.Append("}");
         running.Rtf = rtf.ToString();
