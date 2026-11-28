@@ -43,7 +43,7 @@ PATTERNS = [
     re.compile(HEX),
     re.compile(FUNCTIONAL, re.IGNORECASE),
     re.compile(r"\b(?:Color|Brushes|Colors)\s*\.\s*[A-Za-z]+\b"),
-    re.compile(r"\\b(?:Color\\.From(?:Argb|Rgb|Rgba|ScRgb|Name|Hex)|ColorTranslator\\.FromHtml)\\s*\\(", re.IGNORECASE),
+    re.compile(r"\b(?:Color\.From(?:Argb|Rgb|Rgba|ScRgb|Name|Hex)|ColorTranslator\.FromHtml)\s*\(", re.IGNORECASE),
     re.compile(rf"\b{PROPERTY}\s*[:=]\s*['\"]?{CSS_NAMED}\b", re.IGNORECASE),
     re.compile(rf"\b{PROPERTY}\s*[:=]\s*['\"]?{HEX}", re.IGNORECASE),
     re.compile(rf"\b{PROPERTY}\s*[:=]\s*['\"]?{FUNCTIONAL}", re.IGNORECASE),
