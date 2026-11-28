@@ -29,6 +29,7 @@ internal static class UpdaterService
     private static string BackupRoot => Path.Combine(DataRoot, "Backups");
     private static string UpdaterRoot => Path.Combine(DataRoot, "Updater");
     private static string DownloadRoot => Path.Combine(DataRoot, "Downloads");
+    private static string SettingsRoot => Path.Combine(DataRoot, "Settings");
 
     public static Version CurrentVersion =>
         Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
@@ -204,6 +205,7 @@ internal static class UpdaterService
             Directory.CreateDirectory(Path.Combine(DataRoot, "Logs"));
             Directory.CreateDirectory(BackupRoot);
             Directory.CreateDirectory(DownloadRoot);
+            Directory.CreateDirectory(SettingsRoot);
             Directory.CreateDirectory(UpdaterRoot);
 
             string rootProbe = Path.Combine(CurrentInstallPath, $".write-test-{Guid.NewGuid():N}");
@@ -374,8 +376,13 @@ try {
         if (!(Test-Path -LiteralPath $cfg.BackupPath)) {
             throw "Резервная копия не найдена: $($cfg.BackupPath)"
         }
-        $safetyBackup = Join-Path $cfg.BackupRoot ("_pre-rollback_" + (Get-Date -Format 'yyyyMMdd_HHmmss'))
-        Copy-Payload $cfg.InstallPath $safetyBackup
+        $safetyBackup = Join-Path $cfg.BackupRoot ("_pre-rollback_" + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + "_" + [Guid]::NewGuid().ToString('N'))
+        try {
+            Copy-Payload $cfg.InstallPath $safetyBackup
+        } catch {
+            if (Test-Path -LiteralPath $safetyBackup) { Remove-Item -LiteralPath $safetyBackup -Recurse -Force }
+            throw
+        }
         try {
             Restore-Payload $cfg.BackupPath
             Start-Process -FilePath (Join-Path $cfg.InstallPath $cfg.ExecutableName)
@@ -413,7 +420,12 @@ try {
     if (Test-Path -LiteralPath $cfg.BackupPath) {
         throw "Папка резервной копии уже существует: $($cfg.BackupPath)"
     }
-    Copy-Payload $cfg.InstallPath $cfg.BackupPath
+    try {
+        Copy-Payload $cfg.InstallPath $cfg.BackupPath
+    } catch {
+        if (Test-Path -LiteralPath $cfg.BackupPath) { Remove-Item -LiteralPath $cfg.BackupPath -Recurse -Force }
+        throw
+    }
 
     try {
         Clear-Payload $cfg.InstallPath
