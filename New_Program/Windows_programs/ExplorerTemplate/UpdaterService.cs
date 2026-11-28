@@ -196,7 +196,9 @@ internal static class UpdaterService
             FileName = "powershell.exe",
             UseShellExecute = false,
             CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden
+            WindowStyle = ProcessWindowStyle.Hidden,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         startInfo.ArgumentList.Add("-NoProfile");
         startInfo.ArgumentList.Add("-NonInteractive");
@@ -207,8 +209,29 @@ internal static class UpdaterService
         startInfo.ArgumentList.Add("-ConfigBase64");
         startInfo.ArgumentList.Add(encoded);
 
-        if (Process.Start(startInfo) is null)
+        var helperProcess = new Process
+        {
+            StartInfo = startInfo,
+            EnableRaisingEvents = true
+        };
+        helperProcess.OutputDataReceived += (_, args) =>
+        {
+            if (!string.IsNullOrWhiteSpace(args.Data))
+                Log($"[HELPER OUT] {args.Data}");
+        };
+        helperProcess.ErrorDataReceived += (_, args) =>
+        {
+            if (!string.IsNullOrWhiteSpace(args.Data))
+                Log($"[HELPER ERROR] {args.Data}");
+        };
+        helperProcess.Exited += (_, _) =>
+            Log($"Вспомогательный процесс завершился с кодом {helperProcess.ExitCode}.");
+
+        if (!helperProcess.Start())
             throw new InvalidOperationException("Не удалось запустить вспомогательный процесс обновления.");
+
+        helperProcess.BeginOutputReadLine();
+        helperProcess.BeginErrorReadLine();
     }
 
     public static void ConfirmSuccessfulStartup(string markerPath)
