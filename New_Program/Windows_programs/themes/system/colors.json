@@ -1,5 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "_comment": "Единственный источник цветов системного интерфейса. Новые цветовые значения добавлять только сюда; назначение каждой переменной описывать в README.md этого каталога.",
-  "colors": {}
+  "colors": {
+    "window.background": "#F0F0F0",
+    "menu.background": "#F0F0F0",
+    "toolbar.background": "#F0F0F0",
+    "address.background": "#F0F0F0",
+    "statusbar.background": "#F0F0F0",
+    "navigation.background": "#FFFFFF",
+    "panel.background": "#F7F7F7",
+    "input.background": "#FFFFFF",
+    "text.primary": "#000000",
+    "border": "#A0A0A0",
+    "splitter.background": "#D6D6D6"
+  }
 }
