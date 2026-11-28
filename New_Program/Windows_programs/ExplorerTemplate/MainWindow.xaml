@@ -21,13 +21,16 @@
             </MenuItem>
             <MenuItem Header="_Вид">
                 <MenuItem Header="Крупные значки"/><MenuItem Header="Таблица"/>
-                <MenuItem Header="Обновить" Click="Refresh_Click"/>
             </MenuItem>
             <MenuItem Header="_Проект">
                 <MenuItem Header="Добавить файл..."/><MenuItem Header="Настройки проекта"/>
                 <Separator/><MenuItem Header="Обновление программы..." Click="Updates_Click"/>
             </MenuItem>
-            <MenuItem Header="_Справка"><MenuItem Header="О программе"/></MenuItem>
+            <MenuItem Header="_Справка">
+                <MenuItem Header="Обновить" Click="Refresh_Click"/>
+                <Separator/>
+                <MenuItem Header="О программе"/>
+            </MenuItem>
         </Menu>
 
         <ToolBarTray DockPanel.Dock="Top" Background="{DynamicResource System.toolbar.background}">
@@ -36,7 +39,6 @@
                 <Button Content="→ Вперёд" Click="Forward_Click" Padding="8,3"/>
                 <Button Content="↑ Вверх" Click="Up_Click" Padding="8,3"/>
                 <Separator/>
-                <Button Content="Обновить" Click="Refresh_Click" Padding="8,3"/>
                 <Separator/>
                 <Button Content="Новый файл" Click="NewFile_Click" Padding="8,3"/>
             </ToolBar>
