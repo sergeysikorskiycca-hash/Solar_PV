@@ -87,6 +87,25 @@ internal sealed class OllamaClient
         return "Модель сейчас не загружена.";
     }
 
+    public async Task<string> ChatAsync(string model, IReadOnlyList<(string Role, string Content)> messages)
+    {
+        var payload = new
+        {
+            model,
+            messages = messages.Select(x => new { role = x.Role, content = x.Content }).ToArray(),
+            stream = false
+        };
+
+        using var r = await http.PostAsJsonAsync(
+            BaseUrl.TrimEnd('/') + "/api/chat",
+            payload);
+
+        r.EnsureSuccessStatusCode();
+
+        using var j = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+        return j.RootElement.GetProperty("message").GetProperty("content").GetString() ?? "";
+    }
+
     public async Task LoadAsync(string model, string keepAlive)
     {
         using var r = await http.PostAsJsonAsync(
