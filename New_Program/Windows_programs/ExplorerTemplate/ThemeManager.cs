@@ -7,6 +7,8 @@ namespace ExplorerTemplate;
 
 internal static class ThemeManager
 {
+    private static readonly ColorConverter Converter = new();
+
     public static void Load()
     {
         LoadPalette(Path.Combine(AppContext.BaseDirectory, "themes", "system", "colors.json"), "System.");
@@ -28,7 +30,7 @@ internal static class ThemeManager
             if (entry.Value.ValueKind != JsonValueKind.String)
                 throw new InvalidDataException($"Цветовая переменная '{entry.Name}' должна содержать строку.");
 
-            object? parsed = ColorConverter.ConvertFromString(entry.Value.GetString());
+            object? parsed = Converter.ConvertFromString(entry.Value.GetString());
             if (parsed is not Color color)
                 throw new InvalidDataException($"Не удалось прочитать цветовую переменную '{entry.Name}'.");
 
