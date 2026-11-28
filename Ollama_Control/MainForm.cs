@@ -15,7 +15,7 @@ internal sealed class MainForm : Form
     private readonly TextBox installedModelsText = CopyableTextBox(420, 210, true);
     private readonly RichTextBox running = new() { ReadOnly = true, DetectUrls = false, BorderStyle = BorderStyle.FixedSingle, ScrollBars = RichTextBoxScrollBars.Vertical, WordWrap = false, TabStop = true };
     private List<string> activeModels = new();
-        private readonly TextBox status = CopyableTextBox(180, 25);
+    private readonly TextBox status = CopyableTextBox(180, 25);
 
     public MainForm()
     {
