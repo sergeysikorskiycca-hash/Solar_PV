@@ -23,7 +23,10 @@
                 <MenuItem Header="Крупные значки"/><MenuItem Header="Таблица"/>
             </MenuItem>
             <MenuItem Header="_Проект">
-                <MenuItem Header="Добавить файл..."/><MenuItem Header="Настройки проекта"/>
+                <MenuItem Header="Добавить файл..."/>
+                <MenuItem Header="Настройки проекта">
+                    <MenuItem Header="Администратор"/>
+                </MenuItem>
             </MenuItem>
             <MenuItem Header="_Справка">
                 <MenuItem Header="Обновление программы..." Click="Updates_Click"/>
