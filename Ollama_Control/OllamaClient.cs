@@ -47,46 +47,6 @@ internal sealed class OllamaClient
         return "неизвестно";
     }
 
-    public async Task<string> ModelDetailsAsync(string model)
-    {
-        using var r = await http.PostAsJsonAsync(
-            BaseUrl.TrimEnd('/') + "/api/show",
-            new { model });
-
-        r.EnsureSuccessStatusCode();
-
-        using var j = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
-        return JsonSerializer.Serialize(j.RootElement, new JsonSerializerOptions
-        {
-            WriteIndented = true
-        });
-    }
-
-    public async Task<string> RunningModelDetailsAsync(string model)
-    {
-        using var r = await http.GetAsync(BaseUrl.TrimEnd('/') + "/api/ps");
-        r.EnsureSuccessStatusCode();
-
-        using var j = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
-        var models = j.RootElement.GetProperty("models");
-
-        foreach (var item in models.EnumerateArray())
-        {
-            var name = item.TryGetProperty("name", out var n) ? n.GetString() : null;
-            var modelName = item.TryGetProperty("model", out var m) ? m.GetString() : null;
-            if (string.Equals(name, model, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(modelName, model, StringComparison.OrdinalIgnoreCase))
-            {
-                return JsonSerializer.Serialize(item, new JsonSerializerOptions
-                {
-                    WriteIndented = true
-                });
-            }
-        }
-
-        return "Модель сейчас не загружена.";
-    }
-
     public async Task<string> ChatAsync(string model, IReadOnlyList<(string Role, string Content)> messages)
     {
         var payload = new
