@@ -275,6 +275,9 @@ try {
     Write-Log "Вспомогательный процесс запущен. Режим: $($cfg.Mode)"
     if ($cfg.ProcessId -gt 0) {
         try { Wait-Process -Id ([int]$cfg.ProcessId) -Timeout 120 -ErrorAction SilentlyContinue } catch {}
+        if (Get-Process -Id ([int]$cfg.ProcessId) -ErrorAction SilentlyContinue) {
+            throw "Основной процесс не завершился за 120 секунд; установка отменена."
+        }
     }
 
     if ($cfg.Mode -eq 'rollback') {
@@ -322,7 +325,7 @@ try {
     $newExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
     if (!(Test-Path -LiteralPath $newExe)) { throw "После распаковки не найден исполняемый файл." }
     if (Test-Path -LiteralPath $cfg.ConfirmPath) { Remove-Item -LiteralPath $cfg.ConfirmPath -Force }
-    Start-Process -FilePath $newExe -ArgumentList @('--update-confirm', $cfg.ConfirmPath)
+    Start-Process -FilePath $newExe -ArgumentList @('--update-confirm', ('"{0}"' -f $cfg.ConfirmPath))
 
     $deadline = (Get-Date).AddSeconds(60)
     while ((Get-Date) -lt $deadline -and !(Test-Path -LiteralPath $cfg.ConfirmPath)) { Start-Sleep -Milliseconds 500 }
@@ -333,11 +336,16 @@ try {
 } catch {
     Write-Log ("ОШИБКА ОБНОВЛЕНИЯ: " + ($_ | Out-String))
     try {
-        if (Test-Path -LiteralPath $cfg.InstallPath) { Remove-Item -LiteralPath $cfg.InstallPath -Recurse -Force }
-        if (Test-Path -LiteralPath $swap) { Move-Item -LiteralPath $swap -Destination $cfg.InstallPath }
+        if (Test-Path -LiteralPath $swap) {
+            if (Test-Path -LiteralPath $cfg.InstallPath) { Remove-Item -LiteralPath $cfg.InstallPath -Recurse -Force }
+            Move-Item -LiteralPath $swap -Destination $cfg.InstallPath
+            Write-Log "Каталог предыдущей версии восстановлен из временной копии."
+        } else {
+            Write-Log "Каталог программы не заменялся; сохранена исходная установка."
+        }
         $oldExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
         if (Test-Path -LiteralPath $oldExe) { Start-Process -FilePath $oldExe }
-        Write-Log "Автоматическое восстановление предыдущей версии выполнено."
+        Write-Log "Предыдущая версия запущена после отмены обновления."
     } catch {
         Write-Log ("КРИТИЧЕСКАЯ ОШИБКА АВТОВОССТАНОВЛЕНИЯ: " + ($_ | Out-String))
     }
