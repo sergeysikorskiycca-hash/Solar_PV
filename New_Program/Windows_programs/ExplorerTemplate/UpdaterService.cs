@@ -24,7 +24,9 @@ internal static class UpdaterService
 
     private static string CurrentInstallPath =>
         Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
-    private static string DataRoot => Path.Combine(CurrentInstallPath, "Data");
+    private static readonly string ResolvedDataRoot = ResolveDataRoot();
+    private static string DataRoot => ResolvedDataRoot;
+    private static string PortableDataRoot => Path.Combine(CurrentInstallPath, "Data");
     private static string LogPath => Path.Combine(DataRoot, "Logs", "updater.log");
     private static string BackupRoot => Path.Combine(DataRoot, "Backups");
     private static string UpdaterRoot => Path.Combine(DataRoot, "Updater");
@@ -35,6 +37,53 @@ internal static class UpdaterService
         Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
 
     public static string LogFilePath => LogPath;
+
+    public static string StorageModeMessage => UsesFallbackStorage
+        ? "ВНИМАНИЕ: папка программы недоступна для записи. Данные хранятся в AppData этого компьютера и не переносятся вместе с папкой программы."
+        : "Данные хранятся рядом с программой.";
+
+    private static bool UsesFallbackStorage =>
+        !string.Equals(DataRoot, PortableDataRoot, StringComparison.OrdinalIgnoreCase);
+
+    private static string ResolveDataRoot()
+    {
+        if (TryPrepareDataRoot(PortableDataRoot))
+            return PortableDataRoot;
+
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localAppData))
+            return PortableDataRoot;
+
+        string installKey = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(CurrentInstallPath)))[..16].ToLowerInvariant();
+        string fallbackRoot = Path.Combine(
+            localAppData, "ExplorerTemplate", "Instances", installKey, "Data");
+
+        TryPrepareDataRoot(fallbackRoot);
+        return fallbackRoot;
+    }
+
+    private static bool TryPrepareDataRoot(string root)
+    {
+        try
+        {
+            Directory.CreateDirectory(root);
+            Directory.CreateDirectory(Path.Combine(root, "Logs"));
+            Directory.CreateDirectory(Path.Combine(root, "Backups"));
+            Directory.CreateDirectory(Path.Combine(root, "Downloads"));
+            Directory.CreateDirectory(Path.Combine(root, "Settings"));
+            Directory.CreateDirectory(Path.Combine(root, "Updater"));
+
+            string probe = Path.Combine(root, $".write-test-{Guid.NewGuid():N}");
+            using (File.Create(probe)) { }
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private static HttpClient CreateHttpClient()
     {
@@ -113,7 +162,7 @@ internal static class UpdaterService
     {
         try
         {
-            EnsurePortableStorage();
+            EnsureDataStorage();
             Log($"Загрузка {release.Tag}: {release.DownloadUrl}");
             using HttpResponseMessage response = await Http.GetAsync(
                 release.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -147,7 +196,8 @@ internal static class UpdaterService
 
     public static void StartUpdate(string archivePath, UpdateRelease release)
     {
-        EnsurePortableStorage();
+        EnsureDataStorage();
+        EnsureInstallDirectoryWritable();
         string backupPath = Path.Combine(BackupRoot,
             $"{CurrentVersion}_{DateTime.Now:yyyyMMdd_HHmmss}");
         StartHelper(new
@@ -170,7 +220,8 @@ internal static class UpdaterService
 
     public static void StartRollback()
     {
-        EnsurePortableStorage();
+        EnsureDataStorage();
+        EnsureInstallDirectoryWritable();
         if (!Directory.Exists(BackupRoot))
             throw new DirectoryNotFoundException("Резервные копии предыдущих версий не найдены.");
 
@@ -197,42 +248,42 @@ internal static class UpdaterService
         Log($"Запрошен ручной откат к резервной копии: {backup}");
     }
 
-    private static void EnsurePortableStorage()
+    private static void EnsureDataStorage()
     {
+        if (!TryPrepareDataRoot(DataRoot))
+            throw new IOException(
+                "Не удалось записать данные ни рядом с программой, ни в резервное хранилище AppData. " +
+                "Проверьте права доступа и свободное место.");
+    }
+
+    private static void EnsureInstallDirectoryWritable()
+    {
+        string probe = Path.Combine(CurrentInstallPath, $".write-test-{Guid.NewGuid():N}");
         try
         {
-            Directory.CreateDirectory(DataRoot);
-            Directory.CreateDirectory(Path.Combine(DataRoot, "Logs"));
-            Directory.CreateDirectory(BackupRoot);
-            Directory.CreateDirectory(DownloadRoot);
-            Directory.CreateDirectory(SettingsRoot);
-            Directory.CreateDirectory(UpdaterRoot);
-
-            string rootProbe = Path.Combine(CurrentInstallPath, $".write-test-{Guid.NewGuid():N}");
-            string dataProbe = Path.Combine(DataRoot, $".write-test-{Guid.NewGuid():N}");
-            try
-            {
-                using (File.Create(rootProbe)) { }
-                using (File.Create(dataProbe)) { }
-            }
-            finally
-            {
-                if (File.Exists(rootProbe)) File.Delete(rootProbe);
-                if (File.Exists(dataProbe)) File.Delete(dataProbe);
-            }
+            using (File.Create(probe)) { }
+            File.Delete(probe);
         }
         catch (Exception ex)
         {
-            LogException("Проверка доступности переносимой папки завершилась ошибкой", ex);
+            try
+            {
+                if (File.Exists(probe))
+                    File.Delete(probe);
+            }
+            catch { }
+
+            LogException("Папка программы недоступна для записи", ex);
             throw new IOException(
-                "Невозможно записывать данные рядом с программой. Проверьте права доступа и свободное место. " +
-                "Обновление или откат не запускались; хранение в профиле Windows не используется.", ex);
+                "Данные программы сохранены, но обновление или откат невозможны: " +
+                "Windows не разрешает изменять файлы в папке программы. " +
+                "Переместите программу в доступный для записи каталог или измените права доступа.", ex);
         }
     }
 
     private static void StartHelper<T>(T configuration)
     {
-        EnsurePortableStorage();
+        EnsureDataStorage();
         string helperPath = Path.Combine(UpdaterRoot, "apply-update.ps1");
         File.WriteAllText(helperPath, HelperScript, new UTF8Encoding(false));
 
