@@ -27,7 +27,10 @@
                 <Separator Margin="0,4,0,8"/><TextBlock Text="Сопоставление полей JSON" FontWeight="SemiBold"/>
                 <TextBlock Text="Напряжение — путь (например, sensors.voltage)"/><TextBox x:Name="VoltagePathBox" Margin="0,3,0,6"/>
                 <TextBlock Text="Мощность — путь (W)"/><TextBox x:Name="PowerPathBox" Margin="0,3,0,6"/>
-                <TextBlock Text="Счётчик энергии — путь (Wh или kWh)"/><TextBox x:Name="EnergyPathBox" Margin="0,3,0,6"/>
+                <TextBlock Text="Счётчик энергии — путь"/><TextBox x:Name="EnergyPathBox" Margin="0,3,0,6"/>
+                <TextBlock Text="Единица энергии"/><ComboBox x:Name="EnergyUnitBox" SelectedIndex="0" Margin="0,3,0,6">
+                    <ComboBoxItem Content="Wh"/><ComboBoxItem Content="kWh"/>
+                </ComboBox>
                 <TextBlock Text="Коэффициент напряжения"/><TextBox x:Name="VoltageMultiplierBox" Text="1" Margin="0,3,0,6"/>
                 <TextBlock Text="Смещение напряжения"/><TextBox x:Name="VoltageOffsetBox" Text="0" Margin="0,3,0,6"/>
                 <CheckBox x:Name="EnabledBox" Content="Устройство активно" IsChecked="True" Margin="0,5,0,8"/>

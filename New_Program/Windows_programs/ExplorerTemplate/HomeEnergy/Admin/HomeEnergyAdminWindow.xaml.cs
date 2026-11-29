@@ -42,7 +42,9 @@ public partial class HomeEnergyAdminWindow : Window
         };
         VoltagePathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "voltage")?.JsonPath ?? "";
         PowerPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "power")?.JsonPath ?? "";
-        EnergyPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "energy_counter")?.JsonPath ?? "";
+        var energyBinding = d.Sensors.FirstOrDefault(x => x.MetricId is "energy_counter" or "energy_interval");
+        EnergyPathBox.Text = energyBinding?.JsonPath ?? "";
+        EnergyUnitBox.SelectedIndex = string.Equals(energyBinding?.Unit, "kWh", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         VoltageMultiplierBox.Text = (voltage?.Multiplier ?? 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         VoltageOffsetBox.Text = (voltage?.Offset ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
         TestResult.Text = "";
@@ -75,7 +77,15 @@ public partial class HomeEnergyAdminWindow : Window
         };
         SetBinding("voltage", "Напряжение", VoltagePathBox.Text, "V");
         SetBinding("power", "Мощность", PowerPathBox.Text, "W");
-        SetBinding("energy_counter", "Счётчик энергии", EnergyPathBox.Text, "Wh");
+        var energyMetric = _selected.EnergyMode switch
+        {
+            EnergyCalculationMode.CumulativeCounter => "energy_counter",
+            EnergyCalculationMode.IntervalEnergy => "energy_interval",
+            _ => ""
+        };
+        SetBinding("energy_counter", "Счётчик энергии", energyMetric == "energy_counter" ? EnergyPathBox.Text : "", "Wh");
+        SetBinding("energy_interval", "Энергия за интервал", energyMetric == "energy_interval" ? EnergyPathBox.Text : "",
+            EnergyUnitBox.SelectedIndex == 1 ? "kWh" : "Wh");
         var voltageBinding = _selected.Sensors.FirstOrDefault(x => x.MetricId == "voltage");
         if (voltageBinding is not null)
         {

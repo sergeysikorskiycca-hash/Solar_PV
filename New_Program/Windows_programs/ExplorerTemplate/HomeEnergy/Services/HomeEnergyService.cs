@@ -16,7 +16,7 @@ public sealed class HomeEnergyService(IHomeTelemetryTransport transport, IHomeEn
         foreach (var device in settings.Devices.Where(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.Host)))
         {
             var now = DateTime.UtcNow;
-            var interval = TimeSpan.FromSeconds(Math.Clamp(device.PollIntervalSeconds, 1, 3600));
+            var interval = TimeSpan.FromSeconds(Math.Clamp(device.PollIntervalSeconds, 5, 3600));
             if (_lastPollUtc.TryGetValue(device.DeviceId, out var last) && now - last < interval)
                 continue;
             _lastPollUtc[device.DeviceId] = now;
