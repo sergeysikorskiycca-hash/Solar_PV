@@ -74,5 +74,11 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+    private void Administrator_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new AdminLoginWindow { Owner = this };
+        window.ShowDialog();
+    }
+
     private sealed record ProjectEntry(string Name, string Type, string Modified, string Description);
 }
