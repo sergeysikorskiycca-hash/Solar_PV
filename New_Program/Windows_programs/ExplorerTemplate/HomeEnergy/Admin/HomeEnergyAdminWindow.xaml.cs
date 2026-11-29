@@ -67,7 +67,7 @@ public partial class HomeEnergyAdminWindow : Window
         _selected.TimestampJsonPath = TimestampPathBox.Text.Trim();
         _selected.Port = int.TryParse(PortBox.Text, out var p) ? Math.Clamp(p, 1, 65535) : 80;
         _selected.TelemetryPath = string.IsNullOrWhiteSpace(PathBox.Text) ? "/" : PathBox.Text.Trim();
-        _selected.PollIntervalSeconds = int.TryParse(IntervalBox.Text, out var n) ? Math.Clamp(n, 1, 3600) : 5;
+        _selected.PollIntervalSeconds = int.TryParse(IntervalBox.Text, out var n) ? Math.Clamp(n, 5, 3600) : 5;
         _selected.IsEnabled = EnabledBox.IsChecked == true;
         _selected.EnergyMode = EnergyModeBox.SelectedIndex switch
         {
@@ -83,7 +83,8 @@ public partial class HomeEnergyAdminWindow : Window
             EnergyCalculationMode.IntervalEnergy => "energy_interval",
             _ => ""
         };
-        SetBinding("energy_counter", "Счётчик энергии", energyMetric == "energy_counter" ? EnergyPathBox.Text : "", "Wh");
+        SetBinding("energy_counter", "Счётчик энергии", energyMetric == "energy_counter" ? EnergyPathBox.Text : "",
+            EnergyUnitBox.SelectedIndex == 1 ? "kWh" : "Wh");
         SetBinding("energy_interval", "Энергия за интервал", energyMetric == "energy_interval" ? EnergyPathBox.Text : "",
             EnergyUnitBox.SelectedIndex == 1 ? "kWh" : "Wh");
         var voltageBinding = _selected.Sensors.FirstOrDefault(x => x.MetricId == "voltage");
