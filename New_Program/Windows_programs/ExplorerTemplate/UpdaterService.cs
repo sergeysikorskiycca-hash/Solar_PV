@@ -301,7 +301,7 @@ internal static class UpdaterService
         var startInfo = new ProcessStartInfo
         {
             FileName = "powershell.exe",
-            UseShellExecute = true,
+            UseShellExecute = false,
             CreateNoWindow = false,
             WindowStyle = ProcessWindowStyle.Normal,
             WorkingDirectory = CurrentInstallPath
@@ -309,6 +309,7 @@ internal static class UpdaterService
         startInfo.ArgumentList.Add("-NoProfile");
         startInfo.ArgumentList.Add("-ExecutionPolicy");
         startInfo.ArgumentList.Add("Bypass");
+        startInfo.ArgumentList.Add("-NoExit");
         startInfo.ArgumentList.Add("-File");
         startInfo.ArgumentList.Add(helperPath);
         startInfo.ArgumentList.Add("-ConfigBase64");
