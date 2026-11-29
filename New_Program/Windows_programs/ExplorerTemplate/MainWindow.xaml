@@ -25,7 +25,7 @@
             <MenuItem Header="_Проект">
                 <MenuItem Header="Добавить файл..."/>
                 <MenuItem Header="Настройки проекта">
-                    <MenuItem Header="Администратор"/>
+                    <MenuItem Header="Администратор" Click="Administrator_Click"/>
                 </MenuItem>
             </MenuItem>
             <MenuItem Header="_Справка">
