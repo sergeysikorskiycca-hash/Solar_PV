@@ -40,7 +40,8 @@ public partial class HomeEnergyAdminWindow : Window
             EnergyCalculationMode.IntervalEnergy => 2,
             _ => 1
         };
-        VoltagePathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "voltage")?.JsonPath ?? "";
+        var voltage = d.Sensors.FirstOrDefault(x => x.MetricId == "voltage");
+        VoltagePathBox.Text = voltage?.JsonPath ?? "";
         PowerPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "power")?.JsonPath ?? "";
         var energyBinding = d.Sensors.FirstOrDefault(x => x.MetricId is "energy_counter" or "energy_interval");
         EnergyPathBox.Text = energyBinding?.JsonPath ?? "";
