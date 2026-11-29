@@ -57,15 +57,18 @@ public static class HomeEnergyChartRenderer
                 case 1:
                     var barWidth = Math.Max(2, Math.Min(12, (width - 16) / values.Length * 0.7));
                     for (var i = 0; i < points.Length; i++)
-                        canvas.Children.Add(new Rectangle
+                    {
+                        var bar = new Rectangle
                         {
                             Width = barWidth,
                             Height = Math.Max(1, height - 12 - points[i].Y),
                             Fill = series.Brush,
-                            Opacity = 0.7,
-                            Canvas.Left = points[i].X - barWidth / 2,
-                            Canvas.Top = points[i].Y
-                        });
+                            Opacity = 0.7
+                        };
+                        Canvas.SetLeft(bar, points[i].X - barWidth / 2);
+                        Canvas.SetTop(bar, points[i].Y);
+                        canvas.Children.Add(bar);
+                    }
                     break;
                 case 2:
                     foreach (var part in segments.Where(x => x.Count >= 2))
@@ -92,8 +95,12 @@ public static class HomeEnergyChartRenderer
                     break;
                 case 4:
                     foreach (var point in points)
-                        canvas.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = series.Brush,
-                            Canvas.Left = point.X - 3, Canvas.Top = point.Y - 3 });
+                    {
+                        var marker = new Ellipse { Width = 6, Height = 6, Fill = series.Brush };
+                        Canvas.SetLeft(marker, point.X - 3);
+                        Canvas.SetTop(marker, point.Y - 3);
+                        canvas.Children.Add(marker);
+                    }
                     break;
                 default:
                     foreach (var part in segments.Where(x => x.Count >= 2))
