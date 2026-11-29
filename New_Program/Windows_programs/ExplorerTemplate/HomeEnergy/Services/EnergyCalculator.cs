@@ -24,7 +24,7 @@ public static class EnergyCalculator
     public static VoltageExtremes GetVoltageExtremes(IEnumerable<TelemetrySample> samples)
     {
         var values = samples.Where(x => x.MetricId.Equals("voltage", StringComparison.OrdinalIgnoreCase) &&
-                                        x.Quality == MeasurementQuality.Valid &&
+                                        x.Quality is MeasurementQuality.Valid or MeasurementQuality.Estimated &&
                                         x.Origin == MeasurementOrigin.Real).ToArray();
         if (values.Length == 0) return new VoltageExtremes(null, null, null, null);
         var min = values.MinBy(x => x.Value)!;

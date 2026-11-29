@@ -6,6 +6,7 @@ namespace ExplorerTemplate.HomeEnergy.Services;
 public sealed class HomeEnergyService(IHomeTelemetryTransport transport, IHomeEnergyStore store)
 {
     private readonly Dictionary<string, DeviceConnectionState> _states = [];
+    private readonly Dictionary<string, DateTime> _lastPollUtc = [];
 
     public IReadOnlyCollection<DeviceConnectionState> ConnectionStates => _states.Values;
 
@@ -14,6 +15,11 @@ public sealed class HomeEnergyService(IHomeTelemetryTransport transport, IHomeEn
         var settings = await store.LoadSettingsAsync(cancellationToken);
         foreach (var device in settings.Devices.Where(x => x.IsEnabled))
         {
+            var now = DateTime.UtcNow;
+            var interval = TimeSpan.FromSeconds(Math.Clamp(device.PollIntervalSeconds, 1, 3600));
+            if (_lastPollUtc.TryGetValue(device.DeviceId, out var last) && now - last < interval)
+                continue;
+            _lastPollUtc[device.DeviceId] = now;
             try
             {
                 var samples = await transport.ReadAsync(device, cancellationToken);

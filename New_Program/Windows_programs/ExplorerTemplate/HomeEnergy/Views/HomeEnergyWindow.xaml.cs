@@ -15,7 +15,8 @@ public partial class HomeEnergyWindow : Window
 {
     private readonly HomeEnergyDataStore _store = new();
     private IReadOnlyList<TelemetrySample> _samples = [];
-    private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly HomeEnergyService _poller;
     private bool _refreshing;
     private DateTime _fromUtc;
     private DateTime _toUtc;
@@ -23,6 +24,7 @@ public partial class HomeEnergyWindow : Window
     public HomeEnergyWindow()
     {
         InitializeComponent();
+        _poller = new HomeEnergyService(new HttpJsonTelemetryTransport(), _store);
         _refreshTimer.Tick += async (_, _) => await RefreshAsync();
         Closed += (_, _) => _refreshTimer.Stop();
     }
@@ -50,9 +52,8 @@ public partial class HomeEnergyWindow : Window
             var settings = await _store.LoadSettingsAsync();
             if (settings.Devices.Any(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.Host)))
             {
-                var poller = new HomeEnergyService(new HttpJsonTelemetryTransport(), _store);
-                await poller.PollOnceAsync();
-                var states = poller.ConnectionStates.ToArray();
+                await _poller.PollOnceAsync();
+                var states = _poller.ConnectionStates.ToArray();
                 ConnectionText.Text = states.Length == 0 ? "Нет активных устройств" :
                     $"На связи: {states.Count(x => x.IsOnline)} из {states.Length}";
             }
@@ -80,7 +81,8 @@ public partial class HomeEnergyWindow : Window
             VoltageExtremesText.Text = extremes.Minimum is null ? "— / — В" : $"{extremes.Minimum:F1} / {extremes.Maximum:F1} {extremes.Unit}";
             ExtremesTimeText.Text = extremes.MinimumAtUtc is null ? "Нет данных" :
                 $"Мин: {extremes.MinimumAtUtc.Value.ToLocalTime():g}; макс: {extremes.MaximumAtUtc!.Value.ToLocalTime():g}";
-            EnergyValue.Text = (CalculateEnergy(real) / 1000d).ToString("F2") + " кВт·ч";
+            var hasEnergy = real.Any(x => IsMetric(x, "energy_counter") || IsMetric(x, "power") || IsMetric(x, "energy_interval"));
+            EnergyValue.Text = hasEnergy ? (CalculateEnergy(real) / 1000d).ToString("F2") + " кВт·ч" : "— кВт·ч";
             DataModeText.Text = real.Length == 0 ? "Нет реальных измерений" : $"Реальных измерений: {real.Length}";
             BuildEnergyBuckets();
             RenderChart();
