@@ -374,17 +374,6 @@ param([Parameter(Mandatory=$true)][string]$ConfigBase64)
 $ErrorActionPreference = 'Stop'
 $cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ConfigBase64)) | ConvertFrom-Json
 $stage = Join-Path $cfg.UpdaterRoot 'Stage'
-
-function Write-Log([string]$Message) {
-    try {
-        $parent = Split-Path -Parent $cfg.LogPath
-        New-Item -ItemType Directory -Force -Path $parent | Out-Null
-        Add-Content -LiteralPath $cfg.LogPath -Encoding UTF8 -Value ("[{0}] [HELPER] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff zzz'), $Message)
-    } catch     private const string HelperScript = """
-param([Parameter(Mandatory=$true)][string]$ConfigBase64)
-$ErrorActionPreference = 'Stop'
-$cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ConfigBase64)) | ConvertFrom-Json
-$stage = Join-Path $cfg.UpdaterRoot 'Stage'
 $backupReady = $false
 $installModified = $false
 $newProcess = $null
