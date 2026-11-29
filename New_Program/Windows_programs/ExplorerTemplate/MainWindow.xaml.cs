@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.IO.Compression;
@@ -24,7 +25,7 @@ public partial class MainWindow : Window
         var path = Path.Combine(AppContext.BaseDirectory, "WorkspaceBackground.xaml.gz.b64");
         var encoded = File.ReadAllText(path);
         using var compressed = new MemoryStream(Convert.FromBase64String(encoded));
-        using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
+        using var gzip = new GZipStream(compressed, CompressionMode.Decompress, leaveOpen: false);
         using var reader = new StreamReader(gzip);
         var dictionary = (ResourceDictionary)XamlReader.Parse(reader.ReadToEnd());
         Resources.MergedDictionaries.Add(dictionary);

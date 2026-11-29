@@ -106,7 +106,7 @@
                                     HorizontalContentAlignment="Stretch"
                                     VerticalContentAlignment="Stretch"/>
                     <ListView x:Name="ProjectList"
-                              Background="Transparent"
+                              Background="{DynamicResource Workspace.list.overlay.background}"
                               Foreground="{DynamicResource Workspace.text.primary}"
                               BorderThickness="0" SelectionMode="Single">
                         <ListView.View>
