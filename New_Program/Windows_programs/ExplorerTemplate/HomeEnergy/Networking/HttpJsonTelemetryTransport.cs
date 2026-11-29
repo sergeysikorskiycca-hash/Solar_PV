@@ -79,7 +79,9 @@ public sealed class HttpJsonTelemetryTransport : IHomeTelemetryTransport
         if (!TryResolve(root, path, out var element)) return false;
         if (element.ValueKind == JsonValueKind.Number && element.TryGetInt64(out var unix))
         {
-            timestamp = DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime;
+            timestamp = (unix > 10_000_000_000L
+                ? DateTimeOffset.FromUnixTimeMilliseconds(unix)
+                : DateTimeOffset.FromUnixTimeSeconds(unix)).UtcDateTime;
             return true;
         }
         if (DateTimeOffset.TryParse(element.ToString(), CultureInfo.InvariantCulture,

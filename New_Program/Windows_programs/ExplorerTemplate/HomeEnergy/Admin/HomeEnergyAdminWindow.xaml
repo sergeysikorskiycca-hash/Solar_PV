@@ -14,8 +14,10 @@
                 <TextBlock Text="Тип контроллера"/><ComboBox x:Name="TypeBox" SelectedIndex="0" Margin="0,3,0,8"><ComboBoxItem Content="ESP32"/><ComboBoxItem Content="ESP8266"/></ComboBox>
                 <TextBlock Text="Режим Wi-Fi"/><ComboBox x:Name="ModeBox" SelectedIndex="1" Margin="0,3,0,8"><ComboBoxItem Content="Точка доступа ESP (AP)"/><ComboBoxItem Content="Домашний роутер (STA)"/></ComboBox>
                 <TextBlock Text="IP-адрес или имя узла"/><TextBox x:Name="HostBox" Margin="0,3,0,8"/>
+                <CheckBox x:Name="HttpsBox" Content="Использовать HTTPS" Margin="0,0,0,8"/>
                 <TextBlock Text="Порт"/><TextBox x:Name="PortBox" Text="80" Margin="0,3,0,8"/>
                 <TextBlock Text="Путь HTTP/JSON телеметрии"/><TextBox x:Name="PathBox" Text="/api/telemetry" Margin="0,3,0,8"/>
+                <TextBlock Text="Путь JSON временной метки"/><TextBox x:Name="TimestampPathBox" Text="timestamp" Margin="0,3,0,8"/>
                 <TextBlock Text="Интервал опроса, секунд"/><TextBox x:Name="IntervalBox" Text="5" Margin="0,3,0,8"/>
                 <TextBlock Text="Источник расчёта потребления"/><ComboBox x:Name="EnergyModeBox" SelectedIndex="1" Margin="0,3,0,8">
                     <ComboBoxItem Content="Накопительный счётчик Wh/kWh"/>
@@ -26,6 +28,8 @@
                 <TextBlock Text="Напряжение — путь (например, sensors.voltage)"/><TextBox x:Name="VoltagePathBox" Margin="0,3,0,6"/>
                 <TextBlock Text="Мощность — путь (W)"/><TextBox x:Name="PowerPathBox" Margin="0,3,0,6"/>
                 <TextBlock Text="Счётчик энергии — путь (Wh или kWh)"/><TextBox x:Name="EnergyPathBox" Margin="0,3,0,6"/>
+                <TextBlock Text="Коэффициент напряжения"/><TextBox x:Name="VoltageMultiplierBox" Text="1" Margin="0,3,0,6"/>
+                <TextBlock Text="Смещение напряжения"/><TextBox x:Name="VoltageOffsetBox" Text="0" Margin="0,3,0,6"/>
                 <CheckBox x:Name="EnabledBox" Content="Устройство активно" IsChecked="True" Margin="0,5,0,8"/>
                 <TextBlock x:Name="TestResult" TextWrapping="Wrap"/>
             </StackPanel></ScrollViewer>

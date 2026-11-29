@@ -31,7 +31,8 @@ public partial class HomeEnergyAdminWindow : Window
         _selected = d;
         NameBox.Text = d.Name; TypeBox.SelectedIndex = d.DeviceType == "ESP8266" ? 1 : 0;
         ModeBox.SelectedIndex = d.ConnectionMode == DeviceConnectionMode.AccessPoint ? 0 : 1;
-        HostBox.Text = d.Host; PortBox.Text = d.Port.ToString(); PathBox.Text = d.TelemetryPath;
+        HostBox.Text = d.Host; HttpsBox.IsChecked = d.UseHttps; PortBox.Text = d.Port.ToString();
+        PathBox.Text = d.TelemetryPath; TimestampPathBox.Text = d.TimestampJsonPath;
         IntervalBox.Text = d.PollIntervalSeconds.ToString(); EnabledBox.IsChecked = d.IsEnabled;
         EnergyModeBox.SelectedIndex = d.EnergyMode switch
         {
@@ -42,6 +43,8 @@ public partial class HomeEnergyAdminWindow : Window
         VoltagePathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "voltage")?.JsonPath ?? "";
         PowerPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "power")?.JsonPath ?? "";
         EnergyPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "energy_counter")?.JsonPath ?? "";
+        VoltageMultiplierBox.Text = (voltage?.Multiplier ?? 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        VoltageOffsetBox.Text = (voltage?.Offset ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
         TestResult.Text = "";
     }
 
@@ -58,6 +61,8 @@ public partial class HomeEnergyAdminWindow : Window
         _selected.DeviceType = TypeBox.SelectedIndex == 1 ? "ESP8266" : "ESP32";
         _selected.ConnectionMode = ModeBox.SelectedIndex == 0 ? DeviceConnectionMode.AccessPoint : DeviceConnectionMode.HomeRouter;
         _selected.Host = HostBox.Text.Trim();
+        _selected.UseHttps = HttpsBox.IsChecked == true;
+        _selected.TimestampJsonPath = TimestampPathBox.Text.Trim();
         _selected.Port = int.TryParse(PortBox.Text, out var p) ? Math.Clamp(p, 1, 65535) : 80;
         _selected.TelemetryPath = string.IsNullOrWhiteSpace(PathBox.Text) ? "/" : PathBox.Text.Trim();
         _selected.PollIntervalSeconds = int.TryParse(IntervalBox.Text, out var n) ? Math.Clamp(n, 1, 3600) : 5;
@@ -71,6 +76,14 @@ public partial class HomeEnergyAdminWindow : Window
         SetBinding("voltage", "Напряжение", VoltagePathBox.Text, "V");
         SetBinding("power", "Мощность", PowerPathBox.Text, "W");
         SetBinding("energy_counter", "Счётчик энергии", EnergyPathBox.Text, "Wh");
+        var voltageBinding = _selected.Sensors.FirstOrDefault(x => x.MetricId == "voltage");
+        if (voltageBinding is not null)
+        {
+            voltageBinding.Multiplier = double.TryParse(VoltageMultiplierBox.Text, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var multiplier) ? multiplier : 1;
+            voltageBinding.Offset = double.TryParse(VoltageOffsetBox.Text, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var offset) ? offset : 0;
+        }
     }
 
     private void SetBinding(string metric, string title, string path, string unit)

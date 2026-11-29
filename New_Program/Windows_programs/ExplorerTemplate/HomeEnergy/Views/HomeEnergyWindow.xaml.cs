@@ -16,7 +16,7 @@ public partial class HomeEnergyWindow : Window
     private readonly HomeEnergyDataStore _store = new();
     private IReadOnlyList<TelemetrySample> _samples = [];
     private HomeEnergySettings _settings = new();
-    private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly HomeEnergyService _poller;
     private bool _refreshing;
     private DateTime _fromUtc;
@@ -83,7 +83,16 @@ public partial class HomeEnergyWindow : Window
             VoltageExtremesText.Text = extremes.Minimum is null ? "— / — В" : $"{extremes.Minimum:F1} / {extremes.Maximum:F1} {extremes.Unit}";
             ExtremesTimeText.Text = extremes.MinimumAtUtc is null ? "Нет данных" :
                 $"Мин: {extremes.MinimumAtUtc.Value.ToLocalTime():g}; макс: {extremes.MaximumAtUtc!.Value.ToLocalTime():g}";
-            var hasEnergy = real.Any(x => IsMetric(x, "energy_counter") || IsMetric(x, "power") || IsMetric(x, "energy_interval"));
+            var hasEnergy = _settings.Devices.Any(d =>
+            {
+                var metric = d.EnergyMode switch
+                {
+                    EnergyCalculationMode.CumulativeCounter => "energy_counter",
+                    EnergyCalculationMode.IntervalEnergy => "energy_interval",
+                    _ => "power"
+                };
+                return real.Any(x => x.DeviceId == d.DeviceId && IsMetric(x, metric));
+            });
             EnergyValue.Text = hasEnergy ? (CalculateEnergy(real, _settings) / 1000d).ToString("F2") + " кВт·ч" : "— кВт·ч";
             DataModeText.Text = real.Length == 0 ? "Нет реальных измерений" : $"Реальных измерений: {real.Length}";
             BuildEnergyBuckets();
