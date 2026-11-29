@@ -16,24 +16,11 @@ public partial class AdminLoginWindow : Window
 
     private void Login_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(AdminLogin.Text) ||
-            string.IsNullOrWhiteSpace(AdminPassword.Password))
-        {
-            MessageBox.Show(
-                this,
-                "Введите логин и пароль администратора.",
-                "Вход в админпанель",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-            return;
-        }
-
-        MessageBox.Show(
-            this,
-            "Форма входа создана, но проверка учётных данных администратора ещё не настроена.",
-            "Вход в админпанель",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+        // На текущем этапе вход без проверки логина и пароля.
+        // Открываем отдельный экземпляр основного окна как рабочую копию админпанели.
+        var adminWindow = new MainWindow();
+        adminWindow.Show();
+        Close();
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
