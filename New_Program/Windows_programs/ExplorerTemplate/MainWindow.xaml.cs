@@ -50,6 +50,12 @@ public partial class MainWindow : Window
     private void NewFile_Click(object sender, RoutedEventArgs e) =>
         StatusText.Text = "Здесь подключается создание нового файла.";
 
+    private void HomeEnergy_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new HomeEnergy.Views.HomeEnergyWindow { Owner = this };
+        window.ShowDialog();
+    }
+
     private void Updates_Click(object sender, RoutedEventArgs e)
     {
         var window = new UpdateWindow { Owner = this };

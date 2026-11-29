@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using ExplorerTemplate.HomeEnergy.Admin;
 using ExplorerTemplate.HomeEnergy.Models;
 using ExplorerTemplate.HomeEnergy.Networking;
@@ -14,14 +15,29 @@ public partial class HomeEnergyWindow : Window
 {
     private readonly HomeEnergyDataStore _store = new();
     private IReadOnlyList<TelemetrySample> _samples = [];
+    private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private bool _refreshing;
 
-    public HomeEnergyWindow() => InitializeComponent();
-    private async void Window_Loaded(object sender, RoutedEventArgs e) => await RefreshAsync();
+    public HomeEnergyWindow()
+    {
+        InitializeComponent();
+        _refreshTimer.Tick += async (_, _) => await RefreshAsync();
+        Closed += (_, _) => _refreshTimer.Stop();
+    }
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        await RefreshAsync();
+        _refreshTimer.Start();
+    }
     private async void Period_Changed(object sender, SelectionChangedEventArgs e) { if (IsLoaded) await RefreshAsync(); }
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => RenderVoltageChart();
 
     private async Task RefreshAsync()
     {
+        if (_refreshing) return;
+        _refreshing = true;
+        try
+        {
         var settings = await _store.LoadSettingsAsync();
         if (settings.Devices.Any(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.Host)))
         {
@@ -52,12 +68,15 @@ public partial class HomeEnergyWindow : Window
         DataModeText.Text = real.Length == 0 ? "Нет реальных измерений" : $"Реальных измерений: {real.Length}";
         ChartCountText.Text = $"Точек напряжения: {voltage.Length}";
         RenderVoltageChart();
+        }
+        finally { _refreshing = false; }
     }
 
     private static double CalculateEnergy(IEnumerable<TelemetrySample> samples)
     {
         double totalWh = 0;
-        foreach (var group in samples.Where(x => x.MetricId.Equals("energy_counter", StringComparison.OrdinalIgnoreCase)).GroupBy(x => x.SensorId))
+        var materialized = samples.ToArray();
+        foreach (var group in materialized.Where(x => x.MetricId.Equals("energy_counter", StringComparison.OrdinalIgnoreCase)).GroupBy(x => x.SensorId))
         {
             var ordered = group.OrderBy(x => x.TimestampUtc).ToArray();
             for (var i = 1; i < ordered.Length; i++)
@@ -65,6 +84,18 @@ public partial class HomeEnergyWindow : Window
                 var a = ordered[i - 1].Unit.Equals("kWh", StringComparison.OrdinalIgnoreCase) ? ordered[i - 1].Value * 1000d : ordered[i - 1].Value;
                 var b = ordered[i].Unit.Equals("kWh", StringComparison.OrdinalIgnoreCase) ? ordered[i].Value * 1000d : ordered[i].Value;
                 var delta = EnergyCalculator.FromCumulativeCounter(a, b);
+                if (delta.HasValue) totalWh += delta.Value;
+            }
+        }
+        foreach (var group in materialized.Where(x => x.MetricId.Equals("power", StringComparison.OrdinalIgnoreCase)).GroupBy(x => x.SensorId))
+        {
+            var ordered = group.OrderBy(x => x.TimestampUtc).ToArray();
+            for (var i = 1; i < ordered.Length; i++)
+            {
+                var a = ordered[i - 1].Unit.Equals("kW", StringComparison.OrdinalIgnoreCase) ? ordered[i - 1].Value * 1000d : ordered[i - 1].Value;
+                var b = ordered[i].Unit.Equals("kW", StringComparison.OrdinalIgnoreCase) ? ordered[i].Value * 1000d : ordered[i].Value;
+                var delta = EnergyCalculator.IntegratePowerWh(a, ordered[i - 1].TimestampUtc, b,
+                    ordered[i].TimestampUtc, TimeSpan.FromMinutes(15));
                 if (delta.HasValue) totalWh += delta.Value;
             }
         }

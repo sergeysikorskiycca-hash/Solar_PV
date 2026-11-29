@@ -24,6 +24,7 @@
             </MenuItem>
             <MenuItem Header="_Проект">
                 <MenuItem Header="Добавить файл..."/>
+                <MenuItem Header="Энергия дома..." Click="HomeEnergy_Click"/>
                 <MenuItem Header="Настройки проекта">
                     <MenuItem Header="Администратор" Click="Administrator_Click"/>
                 </MenuItem>
@@ -96,10 +97,20 @@
             <Grid Grid.Column="2">
                 <Viewbox Stretch="Fill" StretchDirection="Both"
                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                    <ContentControl Content="{StaticResource WorkspaceBackground}"
-                                    IsHitTestVisible="False"
-                                    HorizontalContentAlignment="Stretch"
-                                    VerticalContentAlignment="Stretch"/>
+                    <Grid Width="1500" Height="950">
+                        <ContentControl Content="{StaticResource WorkspaceBackground}"
+                                        IsHitTestVisible="False"
+                                        HorizontalContentAlignment="Stretch"
+                                        VerticalContentAlignment="Stretch"/>
+                        <Canvas>
+                            <Button Canvas.Left="42" Canvas.Top="185" Width="260" Height="205"
+                                    Background="{DynamicResource Workspace.list.overlay.background}"
+                                    BorderBrush="{DynamicResource Workspace.list.overlay.background}"
+                                    Opacity="0" Cursor="Hand" Focusable="False"
+                                    ToolTip="Открыть статистику энергии дома"
+                                    Click="HomeEnergy_Click"/>
+                        </Canvas>
+                    </Grid>
                 </Viewbox>
             </Grid>
         </Grid>
