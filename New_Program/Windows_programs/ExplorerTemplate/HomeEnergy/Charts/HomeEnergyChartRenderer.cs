@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -23,7 +24,7 @@ public static class HomeEnergyChartRenderer
         foreach (var series in groups)
         {
             var values = samples.Where(x => x.Origin == MeasurementOrigin.Real &&
-                x.Quality is MeasurementQuality.Valid or MeasurementQuality.Estimated &&
+                (x.Quality is MeasurementQuality.Valid or MeasurementQuality.Estimated) &&
                 x.MetricId.Equals(series.Metric, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(x => x.TimestampUtc).ToArray();
             if (values.Length == 0) continue;
