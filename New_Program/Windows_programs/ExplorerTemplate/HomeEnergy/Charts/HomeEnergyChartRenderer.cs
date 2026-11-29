@@ -8,6 +8,8 @@ namespace ExplorerTemplate.HomeEnergy.Charts;
 
 public static class HomeEnergyChartRenderer
 {
+    private static readonly TimeSpan MaximumContinuousGap = TimeSpan.FromMinutes(15);
+
     public static void Render(Canvas canvas, IReadOnlyList<TelemetrySample> samples,
         int chartType, bool showVoltage, bool showPower, bool showEnergy,
         Brush voltageBrush, Brush powerBrush, Brush energyBrush)
@@ -31,9 +33,24 @@ public static class HomeEnergyChartRenderer
             var min = values.Min(x => x.Value);
             var max = values.Max(x => x.Value);
             var span = Math.Max(0.0001, max - min);
-            var points = values.Select((x, i) => new Point(
-                8 + (values.Length == 1 ? 0 : i * (width - 16) / (values.Length - 1)),
+            var firstTime = values[0].TimestampUtc;
+            var totalMilliseconds = Math.Max(1d, (values[^1].TimestampUtc - firstTime).TotalMilliseconds);
+            var points = values.Select(x => new Point(
+                8 + (x.TimestampUtc - firstTime).TotalMilliseconds / totalMilliseconds * (width - 16),
                 height - 12 - (x.Value - min) / span * (height - 24))).ToArray();
+
+            var segments = new List<List<Point>>();
+            var segment = new List<Point>();
+            for (var i = 0; i < points.Length; i++)
+            {
+                if (i > 0 && values[i].TimestampUtc - values[i - 1].TimestampUtc > MaximumContinuousGap)
+                {
+                    if (segment.Count > 0) segments.Add(segment);
+                    segment = [];
+                }
+                segment.Add(points[i]);
+            }
+            if (segment.Count > 0) segments.Add(segment);
 
             switch (chartType)
             {
@@ -51,21 +68,27 @@ public static class HomeEnergyChartRenderer
                         });
                     break;
                 case 2:
-                    var area = new Polygon { Fill = series.Brush, Opacity = 0.22 };
-                    foreach (var point in points) area.Points.Add(point);
-                    area.Points.Add(new Point(points[^1].X, height - 12));
-                    area.Points.Add(new Point(points[0].X, height - 12));
-                    canvas.Children.Add(area);
-                    canvas.Children.Add(new Polyline { Stroke = series.Brush, StrokeThickness = 1.8, Points = new PointCollection(points) });
+                    foreach (var part in segments.Where(x => x.Count >= 2))
+                    {
+                        var area = new Polygon { Fill = series.Brush, Opacity = 0.22 };
+                        foreach (var point in part) area.Points.Add(point);
+                        area.Points.Add(new Point(part[^1].X, height - 12));
+                        area.Points.Add(new Point(part[0].X, height - 12));
+                        canvas.Children.Add(area);
+                        canvas.Children.Add(new Polyline { Stroke = series.Brush, StrokeThickness = 1.8, Points = new PointCollection(part) });
+                    }
                     break;
                 case 3:
-                    var stepPoints = new List<Point>();
-                    for (var i = 0; i < points.Length; i++)
+                    foreach (var part in segments.Where(x => x.Count >= 2))
                     {
-                        if (i > 0) stepPoints.Add(new Point(points[i].X, points[i - 1].Y));
-                        stepPoints.Add(points[i]);
+                        var stepPoints = new List<Point>();
+                        for (var i = 0; i < part.Count; i++)
+                        {
+                            if (i > 0) stepPoints.Add(new Point(part[i].X, part[i - 1].Y));
+                            stepPoints.Add(part[i]);
+                        }
+                        canvas.Children.Add(new Polyline { Stroke = series.Brush, StrokeThickness = 2, Points = new PointCollection(stepPoints) });
                     }
-                    canvas.Children.Add(new Polyline { Stroke = series.Brush, StrokeThickness = 2, Points = new PointCollection(stepPoints) });
                     break;
                 case 4:
                     foreach (var point in points)
@@ -73,7 +96,8 @@ public static class HomeEnergyChartRenderer
                             Canvas.Left = point.X - 3, Canvas.Top = point.Y - 3 });
                     break;
                 default:
-                    canvas.Children.Add(new Polyline { Stroke = series.Brush, StrokeThickness = 2, Points = new PointCollection(points) });
+                    foreach (var part in segments.Where(x => x.Count >= 2))
+                        canvas.Children.Add(new Polyline { Stroke = series.Brush, StrokeThickness = 2, Points = new PointCollection(part) });
                     break;
             }
         }
