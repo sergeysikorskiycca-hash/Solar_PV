@@ -94,13 +94,14 @@
                           VerticalAlignment="Stretch" Background="{DynamicResource System.splitter.background}"
                           ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
             <Grid Grid.Column="2" Background="{DynamicResource Workspace.list.background}">
-                <ContentControl Content="{StaticResource WorkspaceBackground}"
-                                Opacity="0.28"
-                                IsHitTestVisible="False"
-                                HorizontalContentAlignment="Stretch"
-                                VerticalContentAlignment="Stretch"
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Stretch"/>
+                <Viewbox Stretch="Fill" StretchDirection="Both"
+                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                    <ContentControl Content="{StaticResource WorkspaceBackground}"
+                                    Opacity="0.28"
+                                    IsHitTestVisible="False"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch"/>
+                </Viewbox>
             </Grid>
         </Grid>
     </DockPanel>
