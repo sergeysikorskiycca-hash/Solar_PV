@@ -294,7 +294,7 @@ internal static class UpdaterService
     {
         EnsureDataStorage();
         string helperPath = Path.Combine(UpdaterRoot, "apply-update.ps1");
-        File.WriteAllText(helperPath, HelperScript, new UTF8Encoding(false));
+        File.WriteAllText(helperPath, HelperScript, new UTF8Encoding(true));
 
         string json = JsonSerializer.Serialize(configuration);
         string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
