@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.IO.Compression;
+using System.Windows.Markup;
 
 namespace ExplorerTemplate;
 
@@ -10,10 +12,22 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        LoadWorkspaceBackground();
         InitializeComponent();
         ProjectList.ItemsSource = _entries;
         ShowProjectRoot();
         StatusText.Text = UpdaterService.StorageModeMessage;
+    }
+
+    private void LoadWorkspaceBackground()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "WorkspaceBackground.xaml.gz.b64");
+        var encoded = File.ReadAllText(path);
+        using var compressed = new MemoryStream(Convert.FromBase64String(encoded));
+        using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip);
+        var dictionary = (ResourceDictionary)XamlReader.Parse(reader.ReadToEnd());
+        Resources.MergedDictionaries.Add(dictionary);
     }
 
     private void ShowProjectRoot()

@@ -99,19 +99,26 @@
                         BorderBrush="{DynamicResource System.border}" BorderThickness="0,0,0,1" Padding="9,6">
                     <TextBlock Text="Содержимое проекта" FontWeight="SemiBold"/>
                 </Border>
-                <ListView x:Name="ProjectList" Grid.Row="1"
-                          Background="{DynamicResource Workspace.list.background}"
-                          Foreground="{DynamicResource Workspace.text.primary}"
-                          BorderThickness="0" SelectionMode="Single">
-                    <ListView.View>
-                        <GridView>
-                            <GridViewColumn Header="Имя" Width="220" DisplayMemberBinding="{Binding Name}"/>
-                            <GridViewColumn Header="Тип" Width="145" DisplayMemberBinding="{Binding Type}"/>
-                            <GridViewColumn Header="Изменён" Width="145" DisplayMemberBinding="{Binding Modified}"/>
-                            <GridViewColumn Header="Описание" Width="360" DisplayMemberBinding="{Binding Description}"/>
-                        </GridView>
-                    </ListView.View>
-                </ListView>
+                <Grid Grid.Row="1">
+                    <ContentControl Content="{StaticResource WorkspaceBackground}"
+                                    Opacity="0.28"
+                                    IsHitTestVisible="False"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch"/>
+                    <ListView x:Name="ProjectList"
+                              Background="Transparent"
+                              Foreground="{DynamicResource Workspace.text.primary}"
+                              BorderThickness="0" SelectionMode="Single">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Имя" Width="220" DisplayMemberBinding="{Binding Name}"/>
+                                <GridViewColumn Header="Тип" Width="145" DisplayMemberBinding="{Binding Type}"/>
+                                <GridViewColumn Header="Изменён" Width="145" DisplayMemberBinding="{Binding Modified}"/>
+                                <GridViewColumn Header="Описание" Width="360" DisplayMemberBinding="{Binding Description}"/>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </Grid>
             </Grid>
         </Grid>
     </DockPanel>
