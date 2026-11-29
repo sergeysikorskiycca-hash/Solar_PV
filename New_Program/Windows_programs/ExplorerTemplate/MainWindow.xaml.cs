@@ -8,8 +8,11 @@ namespace ExplorerTemplate;
 
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    private readonly bool _isAdministratorMode;
+
+    public MainWindow(bool isAdministratorMode = false)
     {
+        _isAdministratorMode = isAdministratorMode;
         LoadWorkspaceBackground();
         InitializeComponent();
         StatusText.Text = UpdaterService.StorageModeMessage;
@@ -52,7 +55,7 @@ public partial class MainWindow : Window
 
     private void HomeEnergy_Click(object sender, RoutedEventArgs e)
     {
-        var window = new HomeEnergy.Views.HomeEnergyWindow { Owner = this };
+        var window = new HomeEnergy.Views.HomeEnergyWindow(_isAdministratorMode) { Owner = this };
         window.ShowDialog();
     }
 

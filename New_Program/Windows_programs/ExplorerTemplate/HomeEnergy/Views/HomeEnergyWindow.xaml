@@ -20,7 +20,7 @@
                 <TextBlock Text="По:" VerticalAlignment="Center" Margin="0,0,4,0"/>
                 <DatePicker x:Name="ToDatePicker" Width="130" Margin="0,0,8,0"/>
                 <Button Content="Показать" Padding="10,4" Margin="0,0,10,0" Click="ApplyPeriod_Click"/>
-                <Button Content="Настроить источники..." Padding="10,4" Click="Settings_Click"/>
+                <Button x:Name="SettingsButton" Content="Настроить источники..." Padding="10,4" Click="Settings_Click"/>
                 <TextBlock x:Name="RangeText" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </WrapPanel>
         </Border>

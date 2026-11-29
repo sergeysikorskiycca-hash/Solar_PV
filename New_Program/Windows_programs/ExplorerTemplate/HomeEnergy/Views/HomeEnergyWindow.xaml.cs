@@ -22,9 +22,10 @@ public partial class HomeEnergyWindow : Window
     private DateTime _fromUtc;
     private DateTime _toUtc;
 
-    public HomeEnergyWindow()
+    public HomeEnergyWindow(bool isAdministratorMode = false)
     {
         InitializeComponent();
+        SettingsButton.Visibility = isAdministratorMode ? Visibility.Visible : Visibility.Collapsed;
         _poller = new HomeEnergyService(new HttpJsonTelemetryTransport(), _store);
         _refreshTimer.Tick += async (_, _) => await RefreshAsync();
         Closed += (_, _) => _refreshTimer.Stop();

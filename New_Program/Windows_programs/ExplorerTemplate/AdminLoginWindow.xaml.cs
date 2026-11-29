@@ -18,7 +18,7 @@ public partial class AdminLoginWindow : Window
     {
         // На текущем этапе вход без проверки логина и пароля.
         // Открываем отдельный экземпляр основного окна как рабочую копию админпанели.
-        var adminWindow = new MainWindow();
+        var adminWindow = new MainWindow(isAdministratorMode: true);
         adminWindow.Show();
         Close();
     }
