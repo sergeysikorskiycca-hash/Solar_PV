@@ -13,7 +13,7 @@ public sealed class HomeEnergyService(IHomeTelemetryTransport transport, IHomeEn
     public async Task PollOnceAsync(CancellationToken cancellationToken = default)
     {
         var settings = await store.LoadSettingsAsync(cancellationToken);
-        foreach (var device in settings.Devices.Where(x => x.IsEnabled))
+        foreach (var device in settings.Devices.Where(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.Host)))
         {
             var now = DateTime.UtcNow;
             var interval = TimeSpan.FromSeconds(Math.Clamp(device.PollIntervalSeconds, 1, 3600));
