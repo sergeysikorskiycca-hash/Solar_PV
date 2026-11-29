@@ -4,6 +4,11 @@
   "colors": {
     "list.background": "#FFFFFF",
     "list.overlay.background": "#00FFFFFF",
-    "text.primary": "#000000"
+    "text.primary": "#000000",
+    "chart.series.voltage": "DodgerBlue",
+    "chart.series.power": "OrangeRed",
+    "chart.series.energy": "ForestGreen",
+    "chart.grid": "LightGray",
+    "chart.axis": "DimGray"
   }
 }

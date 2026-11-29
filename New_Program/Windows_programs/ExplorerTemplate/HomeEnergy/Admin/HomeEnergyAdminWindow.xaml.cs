@@ -1,0 +1,89 @@
+using System.Windows;
+using System.Windows.Controls;
+using ExplorerTemplate.HomeEnergy.Models;
+using ExplorerTemplate.HomeEnergy.Networking;
+using ExplorerTemplate.HomeEnergy.Storage;
+
+namespace ExplorerTemplate.HomeEnergy.Admin;
+
+public partial class HomeEnergyAdminWindow : Window
+{
+    private readonly HomeEnergyDataStore _store = new();
+    private HomeEnergySettings _settings = new();
+    private HomeEnergyDevice? _selected;
+
+    public HomeEnergyAdminWindow()
+    {
+        InitializeComponent();
+        Loaded += async (_, _) => { _settings = await _store.LoadSettingsAsync(); RefreshList(); };
+    }
+
+    private void RefreshList()
+    {
+        DevicesList.ItemsSource = null;
+        DevicesList.ItemsSource = _settings.Devices;
+        DevicesList.DisplayMemberPath = "Name";
+    }
+
+    private void DevicesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DevicesList.SelectedItem is not HomeEnergyDevice d) return;
+        _selected = d;
+        NameBox.Text = d.Name; TypeBox.SelectedIndex = d.DeviceType == "ESP8266" ? 1 : 0;
+        ModeBox.SelectedIndex = d.ConnectionMode == DeviceConnectionMode.AccessPoint ? 0 : 1;
+        HostBox.Text = d.Host; PortBox.Text = d.Port.ToString(); PathBox.Text = d.TelemetryPath;
+        IntervalBox.Text = d.PollIntervalSeconds.ToString(); EnabledBox.IsChecked = d.IsEnabled;
+        VoltagePathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "voltage")?.JsonPath ?? "";
+        PowerPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "power")?.JsonPath ?? "";
+        EnergyPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "energy_counter")?.JsonPath ?? "";
+        TestResult.Text = "";
+    }
+
+    private void Add_Click(object sender, RoutedEventArgs e)
+    {
+        _selected = new HomeEnergyDevice { Name = "Новый контроллер" };
+        _settings.Devices.Add(_selected); RefreshList(); DevicesList.SelectedItem = _selected;
+    }
+
+    private void ApplyFields()
+    {
+        if (_selected is null) throw new InvalidOperationException("Сначала выберите или добавьте контроллер.");
+        _selected.Name = NameBox.Text.Trim();
+        _selected.DeviceType = TypeBox.SelectedIndex == 1 ? "ESP8266" : "ESP32";
+        _selected.ConnectionMode = ModeBox.SelectedIndex == 0 ? DeviceConnectionMode.AccessPoint : DeviceConnectionMode.HomeRouter;
+        _selected.Host = HostBox.Text.Trim();
+        _selected.Port = int.TryParse(PortBox.Text, out var p) ? Math.Clamp(p, 1, 65535) : 80;
+        _selected.TelemetryPath = string.IsNullOrWhiteSpace(PathBox.Text) ? "/" : PathBox.Text.Trim();
+        _selected.PollIntervalSeconds = int.TryParse(IntervalBox.Text, out var n) ? Math.Clamp(n, 1, 3600) : 5;
+        _selected.IsEnabled = EnabledBox.IsChecked == true;
+        SetBinding("voltage", "Напряжение", VoltagePathBox.Text, "V");
+        SetBinding("power", "Мощность", PowerPathBox.Text, "W");
+        SetBinding("energy_counter", "Счётчик энергии", EnergyPathBox.Text, "Wh");
+    }
+
+    private void SetBinding(string metric, string title, string path, string unit)
+    {
+        var item = _selected!.Sensors.FirstOrDefault(x => x.MetricId == metric);
+        if (string.IsNullOrWhiteSpace(path)) { if (item is not null) _selected.Sensors.Remove(item); return; }
+        if (item is null) { item = new HomeEnergySensorBinding { MetricId = metric, DisplayName = title, Unit = unit }; _selected.Sensors.Add(item); }
+        item.JsonPath = path.Trim(); item.Unit = unit;
+    }
+
+    private async void Save_Click(object sender, RoutedEventArgs e)
+    {
+        try { ApplyFields(); await _store.SaveSettingsAsync(_settings); RefreshList(); TestResult.Text = "Настройки сохранены."; }
+        catch (Exception ex) { TestResult.Text = ex.Message; }
+    }
+
+    private async void Test_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            ApplyFields();
+            if (string.IsNullOrWhiteSpace(_selected!.Host)) throw new InvalidOperationException("Укажите IP-адрес или имя устройства.");
+            var ok = await new HttpJsonTelemetryTransport().TestConnectionAsync(_selected, CancellationToken.None);
+            TestResult.Text = ok ? "Устройство отвечает по HTTP." : "Устройство вернуло ошибку HTTP.";
+        }
+        catch (Exception ex) { TestResult.Text = $"Ошибка связи: {ex.Message}"; }
+    }
+}

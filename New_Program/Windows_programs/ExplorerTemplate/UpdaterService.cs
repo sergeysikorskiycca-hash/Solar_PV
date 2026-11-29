@@ -40,6 +40,8 @@ internal static class UpdaterService
 
     public static string DataDirectory => DataRoot;
 
+    public static string DataDirectory => DataRoot;
+
     public static string StorageModeMessage
     {
         get

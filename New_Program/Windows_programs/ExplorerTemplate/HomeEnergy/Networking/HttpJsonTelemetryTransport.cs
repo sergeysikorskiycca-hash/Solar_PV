@@ -17,11 +17,9 @@ public sealed class HttpJsonTelemetryTransport : IHomeTelemetryTransport
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
         var root = document.RootElement;
-        var timestamp = TryReadTimestamp(root, device.TimestampJsonPath, out var sourceTime)
-            ? sourceTime
-            : DateTime.UtcNow;
-        var timeQuality = timestamp == DateTime.MinValue ? MeasurementQuality.Estimated : MeasurementQuality.Valid;
-        if (timestamp == DateTime.MinValue) timestamp = DateTime.UtcNow;
+        var hasSourceTimestamp = TryReadTimestamp(root, device.TimestampJsonPath, out var sourceTime);
+        var timestamp = hasSourceTimestamp ? sourceTime : DateTime.UtcNow;
+        var timeQuality = hasSourceTimestamp ? MeasurementQuality.Valid : MeasurementQuality.Estimated;
 
         var result = new List<TelemetrySample>();
         foreach (var binding in device.Sensors)
