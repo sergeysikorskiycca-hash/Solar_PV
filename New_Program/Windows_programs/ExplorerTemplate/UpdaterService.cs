@@ -301,13 +301,12 @@ internal static class UpdaterService
         var startInfo = new ProcessStartInfo
         {
             FileName = "powershell.exe",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden,
+            UseShellExecute = true,
+            CreateNoWindow = false,
+            WindowStyle = ProcessWindowStyle.Normal,
             WorkingDirectory = CurrentInstallPath
         };
         startInfo.ArgumentList.Add("-NoProfile");
-        startInfo.ArgumentList.Add("-NonInteractive");
         startInfo.ArgumentList.Add("-ExecutionPolicy");
         startInfo.ArgumentList.Add("Bypass");
         startInfo.ArgumentList.Add("-File");
@@ -381,12 +380,22 @@ $safetyBackup = $null
 $mainProcessAlive = $false
 $step = 'Инициализация'
 
+$Host.UI.RawUI.WindowTitle = 'ExplorerTemplate — процесс обновления'
 function Write-Log([string]$Message) {
+    $line = "[{0}] [HELPER] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff zzz'), $Message
+    Write-Host $line
     try {
         $parent = Split-Path -Parent $cfg.LogPath
         New-Item -ItemType Directory -Force -Path $parent | Out-Null
-        Add-Content -LiteralPath $cfg.LogPath -Encoding UTF8 -Value ("[{0}] [HELPER] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff zzz'), $Message)
-    } catch {}
+        Add-Content -LiteralPath $cfg.LogPath -Encoding UTF8 -Value $line
+    } catch {
+        Write-Host ("НЕ УДАЛОСЬ ЗАПИСАТЬ ЖУРНАЛ: " + ($_ | Out-String))
+    }
+}
+function Set-Step([string]$Message, [int]$Percent) {
+    $script:step = $Message
+    Write-Log ("ЭТАП: " + $Message)
+    Write-Progress -Activity 'Обновление ExplorerTemplate' -Status $Message -PercentComplete $Percent
 }
 function Clear-Payload([string]$Destination) {
     Get-ChildItem -LiteralPath $Destination -Force |
@@ -440,13 +449,20 @@ function Stop-NewProcess {
 
 try {
     Write-Log "Помощник запущен. Режим: $($cfg.Mode). PID основного приложения: $($cfg.ProcessId)"
-    $step = 'Ожидание завершения основной программы'
+    Write-Log "Папка программы: $($cfg.InstallPath)"
+    Write-Log "Журнал: $($cfg.LogPath)"
+    Set-Step 'Ожидание завершения основной программы' 5
     if ($cfg.ProcessId -gt 0) {
         $waitDeadline = (Get-Date).AddSeconds(120)
+        $nextWaitLog = (Get-Date).AddSeconds(5)
         while (Get-Process -Id ([int]$cfg.ProcessId) -ErrorAction SilentlyContinue) {
             if ((Get-Date) -ge $waitDeadline) {
                 $mainProcessAlive = $true
                 throw "Основной процесс не завершился за 120 секунд; файлы не изменялись."
+            }
+            if ((Get-Date) -ge $nextWaitLog) {
+                Write-Log "Основная программа ещё закрывается; ожидание продолжается."
+                $nextWaitLog = (Get-Date).AddSeconds(5)
             }
             Start-Sleep -Milliseconds 300
         }
@@ -454,16 +470,16 @@ try {
     Write-Log "Основная программа закрыта."
 
     if ($cfg.Mode -eq 'rollback') {
-        $step = 'Подготовка безопасной копии перед ручным откатом'
+        Set-Step 'Подготовка безопасной копии перед ручным откатом' 10
         if (!(Test-Path -LiteralPath $cfg.BackupPath -PathType Container)) {
             throw "Резервная копия для отката не найдена: $($cfg.BackupPath)"
         }
         $safetyBackup = Join-Path $cfg.BackupRoot ("_pre-rollback_" + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + "_" + [Guid]::NewGuid().ToString('N'))
         Copy-Payload $cfg.InstallPath $safetyBackup
-        $step = 'Восстановление выбранной версии'
+        Set-Step 'Восстановление выбранной версии' 55
         try {
             Restore-Payload $cfg.BackupPath
-            $step = 'Запуск восстановленной версии'
+            Set-Step 'Запуск восстановленной версии' 90
             $rollbackProcess = Start-InstalledApp
             Start-Sleep -Seconds 3
             $rollbackProcess.Refresh()
@@ -474,7 +490,7 @@ try {
             exit 0
         } catch {
             Write-Log ("Ошибка ручного отката: " + ($_ | Out-String))
-            $step = 'Восстановление состояния до ручного отката'
+            Set-Step 'Восстановление состояния до ручного отката' 75
             Restore-Payload $safetyBackup
             $recoveryProcess = Start-InstalledApp
             Write-Log "Исходная версия восстановлена после неудачного ручного отката. PID: $($recoveryProcess.Id)."
@@ -482,7 +498,7 @@ try {
         }
     }
 
-    $step = 'Проверка архива обновления'
+    Set-Step 'Проверка архива обновления' 15
     if (!(Test-Path -LiteralPath $cfg.ArchivePath -PathType Leaf)) {
         throw "Архив обновления не найден: $($cfg.ArchivePath)"
     }
@@ -490,7 +506,7 @@ try {
         Remove-Item -LiteralPath $stage -Recurse -Force
     }
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    $step = 'Распаковка архива'
+    Set-Step 'Распаковка архива' 25
     Expand-Archive -LiteralPath $cfg.ArchivePath -DestinationPath $stage -Force
 
     $payload = $stage
@@ -510,7 +526,7 @@ try {
     }
     Write-Log "Архив распакован. Папка содержимого: $payload"
 
-    $step = 'Создание резервной копии'
+    Set-Step 'Создание резервной копии' 45
     New-Item -ItemType Directory -Force -Path $cfg.BackupRoot | Out-Null
     if (Test-Path -LiteralPath $cfg.BackupPath) {
         throw "Папка резервной копии уже существует: $($cfg.BackupPath)"
@@ -522,7 +538,7 @@ try {
     $backupReady = $true
     Write-Log "Резервная копия создана: $($cfg.BackupPath)"
 
-    $step = 'Замена файлов программы'
+    Set-Step 'Замена файлов программы' 70
     $installModified = $true
     Clear-Payload $cfg.InstallPath
     Copy-Payload $payload $cfg.InstallPath
@@ -536,7 +552,7 @@ try {
     }
     Write-Log "Файлы новой версии скопированы и проверены."
 
-    $step = 'Запуск и проверка новой версии'
+    Set-Step 'Запуск и проверка новой версии' 90
     if (Test-Path -LiteralPath $cfg.ConfirmPath) {
         Remove-Item -LiteralPath $cfg.ConfirmPath -Force
     }
@@ -560,6 +576,7 @@ try {
         throw "Новая версия завершилась сразу после отправки подтверждения. Код завершения: $($newProcess.ExitCode)."
     }
     Write-Log "Обновление до версии $($cfg.TargetVersion) завершено. Новая программа работает (PID $($newProcess.Id)). Data сохранён."
+    Write-Progress -Activity 'Обновление ExplorerTemplate' -Completed
 }
 catch {
     Write-Log ("КРИТИЧЕСКАЯ ОШИБКА на этапе '$step': " + ($_ | Out-String))
@@ -567,7 +584,7 @@ catch {
         Stop-NewProcess
         $recoverySucceeded = $true
         if ($backupReady -and $installModified) {
-            $step = 'Автоматическое восстановление предыдущей версии'
+            Set-Step 'Автоматическое восстановление предыдущей версии' 75
             try {
                 Restore-Payload $cfg.BackupPath
                 Write-Log "Предыдущая версия восстановлена из резервной копии."
@@ -584,7 +601,7 @@ catch {
             }
             if (!$mainStillRunning -and (Test-Path -LiteralPath $oldExe -PathType Leaf)) {
                 try {
-                    $step = 'Повторный запуск предыдущей версии'
+                    Set-Step 'Повторный запуск предыдущей версии' 90
                     $oldProcess = Start-InstalledApp
                     Start-Sleep -Seconds 3
                     $oldProcess.Refresh()
@@ -609,6 +626,10 @@ finally {
             Write-Log ("Не удалось удалить временную папку: " + ($_ | Out-String))
         }
     }
+    Write-Host ''
+    Write-Host 'Работа помощника завершена. Журнал:'
+    Write-Host $cfg.LogPath
+    Read-Host 'Нажмите Enter, чтобы закрыть это окно'
 }
 """;
 }
