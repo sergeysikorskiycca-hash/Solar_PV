@@ -1,22 +1,17 @@
-using System.Collections.ObjectModel;
 using System.IO;
+using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
-using System.IO.Compression;
 using System.Windows.Markup;
 
 namespace ExplorerTemplate;
 
 public partial class MainWindow : Window
 {
-    private readonly ObservableCollection<ProjectEntry> _entries = new();
-
     public MainWindow()
     {
         LoadWorkspaceBackground();
         InitializeComponent();
-        ProjectList.ItemsSource = _entries;
-        ShowProjectRoot();
         StatusText.Text = UpdaterService.StorageModeMessage;
     }
 
@@ -31,17 +26,6 @@ public partial class MainWindow : Window
         Resources.MergedDictionaries.Add(dictionary);
     }
 
-    private void ShowProjectRoot()
-    {
-        _entries.Clear();
-        _entries.Add(new ProjectEntry("Решение", "Папка", "Сегодня", "Основная структура проекта"));
-        _entries.Add(new ProjectEntry("Исходный код", "Папка", "Сегодня", "Файлы программы"));
-        _entries.Add(new ProjectEntry("Ресурсы", "Папка", "Сегодня", "Изображения и другие ресурсы"));
-        _entries.Add(new ProjectEntry("Документация", "Папка", "Сегодня", "Описание и инструкции"));
-        _entries.Add(new ProjectEntry("Настройки", "Папка", "Сегодня", "Конфигурация проекта"));
-        ItemsCountText.Text = $"Элементов: {_entries.Count}";
-    }
-
     private void ProjectTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         if (e.NewValue is not TreeViewItem item)
@@ -49,7 +33,6 @@ public partial class MainWindow : Window
         string path = item.Tag?.ToString() ?? item.Header?.ToString() ?? "Проект";
         AddressBox.Text = path;
         StatusText.Text = $"Открыт раздел: {item.Header}";
-        ShowProjectRoot();
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) =>
@@ -61,7 +44,6 @@ public partial class MainWindow : Window
     private void Up_Click(object sender, RoutedEventArgs e)
     {
         AddressBox.Text = "Проект";
-        ShowProjectRoot();
         StatusText.Text = "Переход к корню проекта.";
     }
 
@@ -79,6 +61,4 @@ public partial class MainWindow : Window
         var window = new AdminLoginWindow { Owner = this };
         window.ShowDialog();
     }
-
-    private sealed record ProjectEntry(string Name, string Type, string Modified, string Description);
 }
