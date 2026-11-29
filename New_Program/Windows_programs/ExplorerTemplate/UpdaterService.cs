@@ -417,7 +417,11 @@ function Start-InstalledApp([string[]]$Arguments = @()) {
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {
         throw "Не найден исполняемый файл: $exe"
     }
-    Start-Process -FilePath $exe -WorkingDirectory $cfg.InstallPath -ArgumentList $Arguments -PassThru
+    if ($Arguments.Count -gt 0) {
+        Start-Process -FilePath $exe -WorkingDirectory $cfg.InstallPath -ArgumentList $Arguments -PassThru
+    } else {
+        Start-Process -FilePath $exe -WorkingDirectory $cfg.InstallPath -PassThru
+    }
 }
 function Stop-NewProcess {
     if ($null -ne $newProcess) {
