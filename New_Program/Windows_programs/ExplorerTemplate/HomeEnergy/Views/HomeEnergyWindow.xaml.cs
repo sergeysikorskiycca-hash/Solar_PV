@@ -15,6 +15,7 @@ public partial class HomeEnergyWindow : Window
 {
     private readonly HomeEnergyDataStore _store = new();
     private IReadOnlyList<TelemetrySample> _samples = [];
+    private HomeEnergySettings _settings = new();
     private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly HomeEnergyService _poller;
     private bool _refreshing;
@@ -50,6 +51,7 @@ public partial class HomeEnergyWindow : Window
         try
         {
             var settings = await _store.LoadSettingsAsync();
+            _settings = settings;
             if (settings.Devices.Any(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.Host)))
             {
                 await _poller.PollOnceAsync();
@@ -82,7 +84,7 @@ public partial class HomeEnergyWindow : Window
             ExtremesTimeText.Text = extremes.MinimumAtUtc is null ? "Нет данных" :
                 $"Мин: {extremes.MinimumAtUtc.Value.ToLocalTime():g}; макс: {extremes.MaximumAtUtc!.Value.ToLocalTime():g}";
             var hasEnergy = real.Any(x => IsMetric(x, "energy_counter") || IsMetric(x, "power") || IsMetric(x, "energy_interval"));
-            EnergyValue.Text = hasEnergy ? (CalculateEnergy(real) / 1000d).ToString("F2") + " кВт·ч" : "— кВт·ч";
+            EnergyValue.Text = hasEnergy ? (CalculateEnergy(real, _settings) / 1000d).ToString("F2") + " кВт·ч" : "— кВт·ч";
             DataModeText.Text = real.Length == 0 ? "Нет реальных измерений" : $"Реальных измерений: {real.Length}";
             BuildEnergyBuckets();
             RenderChart();
@@ -103,40 +105,56 @@ public partial class HomeEnergyWindow : Window
     private static double ToWatts(TelemetrySample x) =>
         x.Unit.Equals("kW", StringComparison.OrdinalIgnoreCase) ? x.Value * 1000d : x.Value;
 
-    private static IEnumerable<(DateTime AtLocal, double Wh)> EnergyIntervals(IEnumerable<TelemetrySample> samples)
+    private static IEnumerable<(DateTime AtLocal, double Wh)> EnergyIntervals(
+        IEnumerable<TelemetrySample> samples, HomeEnergySettings settings)
     {
         var items = samples.ToArray();
-        foreach (var group in items.Where(x => IsMetric(x, "energy_counter")).GroupBy(x => x.SensorId))
+        foreach (var device in settings.Devices)
         {
-            var ordered = group.OrderBy(x => x.TimestampUtc).ToArray();
-            for (var i = 1; i < ordered.Length; i++)
+            var deviceSamples = items.Where(x => x.DeviceId == device.DeviceId).ToArray();
+            var metric = device.EnergyMode switch
             {
-                var delta = EnergyCalculator.FromCumulativeCounter(ToWh(ordered[i - 1]), ToWh(ordered[i]));
-                if (delta.HasValue) yield return (ordered[i].TimestampUtc.ToLocalTime(), delta.Value);
+                EnergyCalculationMode.CumulativeCounter => "energy_counter",
+                EnergyCalculationMode.IntervalEnergy => "energy_interval",
+                _ => "power"
+            };
+            foreach (var group in deviceSamples.Where(x => IsMetric(x, metric)).GroupBy(x => x.SensorId))
+            {
+                var ordered = group.OrderBy(x => x.TimestampUtc).ToArray();
+                if (device.EnergyMode == EnergyCalculationMode.CumulativeCounter)
+                {
+                    for (var i = 1; i < ordered.Length; i++)
+                    {
+                        var delta = EnergyCalculator.FromCumulativeCounter(ToWh(ordered[i - 1]), ToWh(ordered[i]));
+                        if (delta.HasValue) yield return (ordered[i].TimestampUtc.ToLocalTime(), delta.Value);
+                    }
+                }
+                else if (device.EnergyMode == EnergyCalculationMode.IntegratePower)
+                {
+                    for (var i = 1; i < ordered.Length; i++)
+                    {
+                        var delta = EnergyCalculator.IntegratePowerWh(ToWatts(ordered[i - 1]), ordered[i - 1].TimestampUtc,
+                            ToWatts(ordered[i]), ordered[i].TimestampUtc, TimeSpan.FromMinutes(15));
+                        if (delta.HasValue) yield return (ordered[i].TimestampUtc.ToLocalTime(), delta.Value);
+                    }
+                }
+                else
+                {
+                    foreach (var sample in ordered)
+                        yield return (sample.TimestampUtc.ToLocalTime(), ToWh(sample));
+                }
             }
         }
-        foreach (var group in items.Where(x => IsMetric(x, "power")).GroupBy(x => x.SensorId))
-        {
-            var ordered = group.OrderBy(x => x.TimestampUtc).ToArray();
-            for (var i = 1; i < ordered.Length; i++)
-            {
-                var delta = EnergyCalculator.IntegratePowerWh(ToWatts(ordered[i - 1]), ordered[i - 1].TimestampUtc,
-                    ToWatts(ordered[i]), ordered[i].TimestampUtc, TimeSpan.FromMinutes(15));
-                if (delta.HasValue) yield return (ordered[i].TimestampUtc.ToLocalTime(), delta.Value);
-            }
-        }
-        foreach (var sample in items.Where(x => IsMetric(x, "energy_interval")))
-            yield return (sample.TimestampUtc.ToLocalTime(), ToWh(sample));
     }
 
-    private static double CalculateEnergy(IEnumerable<TelemetrySample> samples) =>
-        EnergyIntervals(samples).Sum(x => x.Wh);
+    private static double CalculateEnergy(IEnumerable<TelemetrySample> samples, HomeEnergySettings settings) =>
+        EnergyIntervals(samples, settings).Sum(x => x.Wh);
 
     private void BuildEnergyBuckets()
     {
         if (!IsLoaded) return;
         var buckets = new SortedDictionary<DateTime, double>();
-        foreach (var item in EnergyIntervals(_samples.Where(IsUsableReal)))
+        foreach (var item in EnergyIntervals(_samples.Where(IsUsableReal), _settings))
         {
             var key = AggregationBox.SelectedIndex switch
             {

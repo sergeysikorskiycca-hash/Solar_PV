@@ -17,6 +17,11 @@
                 <TextBlock Text="Порт"/><TextBox x:Name="PortBox" Text="80" Margin="0,3,0,8"/>
                 <TextBlock Text="Путь HTTP/JSON телеметрии"/><TextBox x:Name="PathBox" Text="/api/telemetry" Margin="0,3,0,8"/>
                 <TextBlock Text="Интервал опроса, секунд"/><TextBox x:Name="IntervalBox" Text="5" Margin="0,3,0,8"/>
+                <TextBlock Text="Источник расчёта потребления"/><ComboBox x:Name="EnergyModeBox" SelectedIndex="1" Margin="0,3,0,8">
+                    <ComboBoxItem Content="Накопительный счётчик Wh/kWh"/>
+                    <ComboBoxItem Content="Интегрирование мощности W/kW"/>
+                    <ComboBoxItem Content="Энергия за интервал"/>
+                </ComboBox>
                 <Separator Margin="0,4,0,8"/><TextBlock Text="Сопоставление полей JSON" FontWeight="SemiBold"/>
                 <TextBlock Text="Напряжение — путь (например, sensors.voltage)"/><TextBox x:Name="VoltagePathBox" Margin="0,3,0,6"/>
                 <TextBlock Text="Мощность — путь (W)"/><TextBox x:Name="PowerPathBox" Margin="0,3,0,6"/>

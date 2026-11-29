@@ -28,6 +28,7 @@ public sealed class HomeEnergyDevice
     public int PollIntervalSeconds { get; set; } = 5;
     public int TimeoutSeconds { get; set; } = 4;
     public bool IsEnabled { get; set; } = true;
+    public EnergyCalculationMode EnergyMode { get; set; } = EnergyCalculationMode.IntegratePower;
     public List<HomeEnergySensorBinding> Sensors { get; set; } = [];
 }
 

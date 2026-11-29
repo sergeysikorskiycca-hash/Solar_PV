@@ -33,6 +33,12 @@ public partial class HomeEnergyAdminWindow : Window
         ModeBox.SelectedIndex = d.ConnectionMode == DeviceConnectionMode.AccessPoint ? 0 : 1;
         HostBox.Text = d.Host; PortBox.Text = d.Port.ToString(); PathBox.Text = d.TelemetryPath;
         IntervalBox.Text = d.PollIntervalSeconds.ToString(); EnabledBox.IsChecked = d.IsEnabled;
+        EnergyModeBox.SelectedIndex = d.EnergyMode switch
+        {
+            EnergyCalculationMode.CumulativeCounter => 0,
+            EnergyCalculationMode.IntervalEnergy => 2,
+            _ => 1
+        };
         VoltagePathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "voltage")?.JsonPath ?? "";
         PowerPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "power")?.JsonPath ?? "";
         EnergyPathBox.Text = d.Sensors.FirstOrDefault(x => x.MetricId == "energy_counter")?.JsonPath ?? "";
@@ -56,6 +62,12 @@ public partial class HomeEnergyAdminWindow : Window
         _selected.TelemetryPath = string.IsNullOrWhiteSpace(PathBox.Text) ? "/" : PathBox.Text.Trim();
         _selected.PollIntervalSeconds = int.TryParse(IntervalBox.Text, out var n) ? Math.Clamp(n, 1, 3600) : 5;
         _selected.IsEnabled = EnabledBox.IsChecked == true;
+        _selected.EnergyMode = EnergyModeBox.SelectedIndex switch
+        {
+            0 => EnergyCalculationMode.CumulativeCounter,
+            2 => EnergyCalculationMode.IntervalEnergy,
+            _ => EnergyCalculationMode.IntegratePower
+        };
         SetBinding("voltage", "Напряжение", VoltagePathBox.Text, "V");
         SetBinding("power", "Мощность", PowerPathBox.Text, "W");
         SetBinding("energy_counter", "Счётчик энергии", EnergyPathBox.Text, "Wh");

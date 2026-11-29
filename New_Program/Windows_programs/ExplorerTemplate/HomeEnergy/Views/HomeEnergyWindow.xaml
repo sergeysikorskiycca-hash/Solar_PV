@@ -78,7 +78,7 @@
                                   CanUserAddRows="False" HeadersVisibility="Column" Height="180">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Период" Binding="{Binding Period}" Width="*"/>
-                                <DataGridTextColumn Header="Потребление, кВт·ч" Binding="{Binding ConsumptionKWh, StringFormat=F3}" Width="180"/>
+                                <DataGridTextColumn Header="Потребление, кВт·ч" Binding="{Binding ConsumptionKWh, StringFormat={}{0:F3}}" Width="180"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>
