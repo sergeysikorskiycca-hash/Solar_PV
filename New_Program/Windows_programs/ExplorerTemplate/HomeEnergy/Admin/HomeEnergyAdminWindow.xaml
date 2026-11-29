@@ -34,6 +34,23 @@
                 <TextBlock Text="Коэффициент напряжения"/><TextBox x:Name="VoltageMultiplierBox" Text="1" Margin="0,3,0,6"/>
                 <TextBlock Text="Смещение напряжения"/><TextBox x:Name="VoltageOffsetBox" Text="0" Margin="0,3,0,6"/>
                 <CheckBox x:Name="EnabledBox" Content="Устройство активно" IsChecked="True" Margin="0,5,0,8"/>
+                <Separator Margin="0,8,0,8"/>
+                <TextBlock Text="Дополнительные датчики" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <DataGrid x:Name="SensorsGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                          IsReadOnly="False" Height="150" Margin="0,0,0,5">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Имя" Binding="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                        <DataGridTextColumn Header="Показатель" Binding="{Binding MetricId, UpdateSourceTrigger=PropertyChanged}" Width="110"/>
+                        <DataGridTextColumn Header="JSON-путь" Binding="{Binding JsonPath, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                        <DataGridTextColumn Header="Ед." Binding="{Binding Unit, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                        <DataGridTextColumn Header="Коэфф." Binding="{Binding Multiplier, UpdateSourceTrigger=PropertyChanged}" Width="65"/>
+                        <DataGridTextColumn Header="Смещение" Binding="{Binding Offset, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Content="Добавить датчик" Padding="8,4" Margin="0,0,6,0" Click="AddSensor_Click"/>
+                    <Button Content="Удалить выбранный" Padding="8,4" Click="RemoveSensor_Click"/>
+                </StackPanel>
                 <TextBlock x:Name="TestResult" TextWrapping="Wrap"/>
             </StackPanel></ScrollViewer>
         </Grid>

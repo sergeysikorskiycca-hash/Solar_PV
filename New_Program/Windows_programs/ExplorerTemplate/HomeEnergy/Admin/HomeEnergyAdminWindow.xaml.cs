@@ -47,7 +47,31 @@ public partial class HomeEnergyAdminWindow : Window
         EnergyUnitBox.SelectedIndex = string.Equals(energyBinding?.Unit, "kWh", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         VoltageMultiplierBox.Text = (voltage?.Multiplier ?? 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         VoltageOffsetBox.Text = (voltage?.Offset ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        SensorsGrid.ItemsSource = d.Sensors;
         TestResult.Text = "";
+    }
+
+    private void AddSensor_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected is null) { TestResult.Text = "Сначала выберите контроллер."; return; }
+        var sensor = new HomeEnergySensorBinding
+        {
+            DisplayName = "Новый датчик",
+            MetricId = "custom",
+            Unit = "",
+            JsonPath = ""
+        };
+        _selected.Sensors.Add(sensor);
+        SensorsGrid.ItemsSource = null;
+        SensorsGrid.ItemsSource = _selected.Sensors;
+    }
+
+    private void RemoveSensor_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected is null || SensorsGrid.SelectedItem is not HomeEnergySensorBinding sensor) return;
+        _selected.Sensors.Remove(sensor);
+        SensorsGrid.ItemsSource = null;
+        SensorsGrid.ItemsSource = _selected.Sensors;
     }
 
     private void Add_Click(object sender, RoutedEventArgs e)
@@ -107,7 +131,15 @@ public partial class HomeEnergyAdminWindow : Window
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        try { ApplyFields(); await _store.SaveSettingsAsync(_settings); RefreshList(); TestResult.Text = "Настройки сохранены."; }
+        try
+        {
+            SensorsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+            SensorsGrid.CommitEdit(DataGridEditingUnit.Row, true);
+            ApplyFields();
+            await _store.SaveSettingsAsync(_settings);
+            RefreshList();
+            TestResult.Text = "Настройки сохранены.";
+        }
         catch (Exception ex) { TestResult.Text = ex.Message; }
     }
 
