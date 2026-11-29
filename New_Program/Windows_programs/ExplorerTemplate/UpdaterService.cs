@@ -38,6 +38,8 @@ internal static class UpdaterService
 
     public static string LogFilePath => LogPath;
 
+    public static string DataDirectory => DataRoot;
+
     public static string StorageModeMessage
     {
         get
