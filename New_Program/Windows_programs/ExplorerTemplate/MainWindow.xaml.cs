@@ -2,20 +2,24 @@ using System.IO;
 using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Markup;
+using ExplorerTemplate.WorkspaceAdmin;
 
 namespace ExplorerTemplate;
 
 public partial class MainWindow : Window
 {
-    private readonly bool _isAdministratorMode;
+    private bool _isAdministratorMode;
+    private WorkspaceAdminSettings _workspaceAdminSettings = new();
 
-    public MainWindow(bool isAdministratorMode = false)
+    public MainWindow()
     {
-        _isAdministratorMode = isAdministratorMode;
         LoadWorkspaceBackground();
         InitializeComponent();
         StatusText.Text = UpdaterService.StorageModeMessage;
+        _workspaceAdminSettings = WorkspaceAdminStore.Load();
+        WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
     }
 
     private void LoadWorkspaceBackground()
@@ -27,6 +31,50 @@ public partial class MainWindow : Window
         using var reader = new StreamReader(gzip);
         var dictionary = (ResourceDictionary)XamlReader.Parse(reader.ReadToEnd());
         Resources.MergedDictionaries.Add(dictionary);
+    }
+
+    internal void EnableWorkspaceAdminMode()
+    {
+        _isAdministratorMode = true;
+        WorkspaceBackgroundHost.IsHitTestVisible = true;
+        HomeEnergyHitTarget.IsEnabled = false;
+        StatusText.Text = "Режим администратора: двойной щелчок по объекту открывает его свойства. Повторный выбор пункта «Администратор» выключит режим.";
+    }
+
+    internal void DisableWorkspaceAdminMode()
+    {
+        _isAdministratorMode = false;
+        WorkspaceBackgroundHost.IsHitTestVisible = false;
+        HomeEnergyHitTarget.IsEnabled = true;
+        StatusText.Text = "Режим администратора выключен.";
+    }
+
+    internal void ApplyWorkspaceAdminSettings(WorkspaceAdminSettings settings)
+    {
+        _workspaceAdminSettings = settings;
+        WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+    }
+
+    private void WorkspaceBackground_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_isAdministratorMode)
+            return;
+
+        string? objectId = WorkspaceSceneController.FindObjectId(e.OriginalSource as DependencyObject);
+        if (objectId is null)
+            return;
+
+        var descriptor = WorkspaceObjectRegistry.Find(objectId);
+        if (e.ClickCount >= 2)
+        {
+            var window = new WorkspaceAdminWindow(this, objectId) { Owner = this };
+            window.ShowDialog();
+        }
+        else
+        {
+            StatusText.Text = $"Выбран объект: {descriptor?.DisplayName ?? objectId}. Двойной щелчок — свойства.";
+        }
+        e.Handled = true;
     }
 
     private void ProjectTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -67,6 +115,12 @@ public partial class MainWindow : Window
 
     private void Administrator_Click(object sender, RoutedEventArgs e)
     {
+        if (_isAdministratorMode)
+        {
+            DisableWorkspaceAdminMode();
+            return;
+        }
+
         var window = new AdminLoginWindow { Owner = this };
         window.ShowDialog();
     }
