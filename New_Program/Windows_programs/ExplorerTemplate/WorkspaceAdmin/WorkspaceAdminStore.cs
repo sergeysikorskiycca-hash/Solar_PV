@@ -86,8 +86,9 @@ internal static class WorkspaceAdminStore
             throw new InvalidOperationException("Нет действий для отмены.");
 
         Snapshot current = Capture();
-        Snapshot previous = UndoHistory.Pop();
+        Snapshot previous = UndoHistory.Peek();
         Restore(previous);
+        UndoHistory.Pop();
         RedoHistory.Push(current);
         HistoryChanged?.Invoke(null, EventArgs.Empty);
         return Load();
@@ -99,8 +100,9 @@ internal static class WorkspaceAdminStore
             throw new InvalidOperationException("Нет действий для повтора.");
 
         Snapshot current = Capture();
-        Snapshot next = RedoHistory.Pop();
+        Snapshot next = RedoHistory.Peek();
         Restore(next);
+        RedoHistory.Pop();
         UndoHistory.Push(current);
         HistoryChanged?.Invoke(null, EventArgs.Empty);
         return Load();
