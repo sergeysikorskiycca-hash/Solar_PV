@@ -34,6 +34,7 @@ internal static class ThemeManager
                 throw new InvalidDataException($"Не удалось прочитать цветовую переменную '{entry.Name}'.");
 
             Application.Current.Resources[resourcePrefix + entry.Name] = new SolidColorBrush(color);
+            Application.Current.Resources[resourcePrefix + entry.Name + ".Color"] = color;
         }
     }
 }
