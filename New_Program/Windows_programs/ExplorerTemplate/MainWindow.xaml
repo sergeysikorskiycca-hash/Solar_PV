@@ -16,7 +16,7 @@
                 <Separator/><MenuItem Header="Сохранить"/><Separator/><MenuItem Header="Выход"/>
             </MenuItem>
             <MenuItem Header="_Правка">
-                <MenuItem Header="Отменить"/><MenuItem Header="Вырезать"/>
+                <MenuItem Header="Отменить" Click="Undo_Click"/><MenuItem Header="Вырезать"/>
                 <MenuItem Header="Копировать"/><MenuItem Header="Вставить"/>
             </MenuItem>
             <MenuItem Header="_Вид">
