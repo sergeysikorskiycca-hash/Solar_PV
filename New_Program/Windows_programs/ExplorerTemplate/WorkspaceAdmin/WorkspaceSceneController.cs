@@ -29,6 +29,28 @@ internal static class WorkspaceSceneController
                 canvas.RenderTransform = transform;
             }
         }
+
+        foreach (TextBlock textBlock in FindTaggedTextBlocks(root))
+        {
+            if (textBlock.Tag is not string id ||
+                !settings.Texts.TryGetValue(id, out WorkspaceTextSettings? textSettings))
+                continue;
+
+            if (textSettings.Text is not null)
+                textBlock.Text = textSettings.Text;
+            if (textSettings.FontSize.HasValue)
+                textBlock.FontSize = textSettings.FontSize.Value;
+            if (!string.IsNullOrWhiteSpace(textSettings.FontFamily))
+                textBlock.FontFamily = new FontFamily(textSettings.FontFamily);
+            if (!string.IsNullOrWhiteSpace(textSettings.ForegroundPaletteKey))
+                textBlock.SetResourceReference(TextBlock.ForegroundProperty,
+                    "Workspace." + textSettings.ForegroundPaletteKey);
+            if (!string.IsNullOrWhiteSpace(textSettings.BackgroundPaletteKey))
+                textBlock.SetResourceReference(TextBlock.BackgroundProperty,
+                    "Workspace." + textSettings.BackgroundPaletteKey);
+            if (textSettings.IsVisible.HasValue)
+                textBlock.Visibility = textSettings.IsVisible.Value ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     public static string? FindObjectId(DependencyObject? source)
@@ -42,7 +64,19 @@ internal static class WorkspaceSceneController
                 return WorkspaceObjectRegistry.All
                     .FirstOrDefault(x => x.VisualTags.Contains(tag, StringComparer.Ordinal))?.Id;
             }
+            current = GetParent(current);
+        }
+        return null;
+    }
 
+    public static string? FindTextId(DependencyObject? source)
+    {
+        DependencyObject? current = source;
+        while (current is not null)
+        {
+            if (current is TextBlock textBlock && textBlock.Tag is string tag &&
+                tag.StartsWith("workspace-text:", StringComparison.Ordinal))
+                return tag;
             current = GetParent(current);
         }
         return null;
@@ -58,6 +92,20 @@ internal static class WorkspaceSceneController
         for (int i = 0; i < count; i++)
         {
             foreach (Canvas child in FindTaggedCanvases(VisualTreeHelper.GetChild(root, i)))
+                yield return child;
+        }
+    }
+
+    private static IEnumerable<TextBlock> FindTaggedTextBlocks(DependencyObject root)
+    {
+        if (root is TextBlock textBlock && textBlock.Tag is string tag &&
+            tag.StartsWith("workspace-text:", StringComparison.Ordinal))
+            yield return textBlock;
+
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            foreach (TextBlock child in FindTaggedTextBlocks(VisualTreeHelper.GetChild(root, i)))
                 yield return child;
         }
     }
