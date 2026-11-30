@@ -1,5 +1,7 @@
 using System.IO;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Media;
 
@@ -7,11 +9,58 @@ namespace ExplorerTemplate;
 
 internal static class ThemeManager
 {
+    private static string SystemPalettePath =>
+        Path.Combine(AppContext.BaseDirectory, "themes", "system", "colors.json");
+
+    private static string WorkspacePalettePath =>
+        Path.Combine(AppContext.BaseDirectory, "themes", "workspace", "colors.json");
 
     public static void Load()
     {
-        LoadPalette(Path.Combine(AppContext.BaseDirectory, "themes", "system", "colors.json"), "System.");
-        LoadPalette(Path.Combine(AppContext.BaseDirectory, "themes", "workspace", "colors.json"), "Workspace.");
+        LoadPalette(SystemPalettePath, "System.");
+        LoadPalette(WorkspacePalettePath, "Workspace.");
+    }
+
+    public static IReadOnlyDictionary<string, string> ReadWorkspaceColors()
+    {
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(WorkspacePalettePath));
+        if (!document.RootElement.TryGetProperty("colors", out JsonElement colors) ||
+            colors.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"Файл палитры имеет неверную структуру: {WorkspacePalettePath}");
+
+        return colors.EnumerateObject().ToDictionary(
+            entry => entry.Name,
+            entry => entry.Value.GetString() ?? string.Empty,
+            StringComparer.Ordinal);
+    }
+
+    public static void UpdateWorkspaceColor(string key, string value)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            throw new ArgumentException("Не задан ключ цветового параметра.", nameof(key));
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException("Не задано значение цвета.", nameof(value));
+
+        object? parsed = ColorConverter.ConvertFromString(value);
+        if (parsed is not Color color)
+            throw new InvalidDataException($"Не удалось распознать цвет '{value}'.");
+
+        JsonObject root = JsonNode.Parse(File.ReadAllText(WorkspacePalettePath)) as JsonObject
+            ?? throw new InvalidDataException("Корень файла палитры должен быть JSON-объектом.");
+        JsonObject colors = root["colors"] as JsonObject
+            ?? throw new InvalidDataException("В файле палитры отсутствует объект colors.");
+        if (!colors.ContainsKey(key))
+            throw new KeyNotFoundException($"Параметр '{key}' отсутствует в утверждённой палитре.");
+
+        colors[key] = value;
+        string temporaryPath = WorkspacePalettePath + ".tmp";
+        File.WriteAllText(temporaryPath,
+            root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine,
+            new UTF8Encoding(false));
+        File.Move(temporaryPath, WorkspacePalettePath, true);
+
+        Application.Current.Resources["Workspace." + key] = new SolidColorBrush(color);
+        Application.Current.Resources["Workspace." + key + ".Color"] = color;
     }
 
     private static void LoadPalette(string filePath, string resourcePrefix)
