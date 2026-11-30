@@ -311,7 +311,6 @@ internal static class UpdaterService
         startInfo.ArgumentList.Add("-NoProfile");
         startInfo.ArgumentList.Add("-ExecutionPolicy");
         startInfo.ArgumentList.Add("Bypass");
-        startInfo.ArgumentList.Add("-NoExit");
         startInfo.ArgumentList.Add("-File");
         startInfo.ArgumentList.Add(helperPath);
         startInfo.ArgumentList.Add("-ConfigBase64");
@@ -697,10 +696,7 @@ finally {
             Write-Log ("Не удалось удалить временную папку: " + ($_ | Out-String))
         }
     }
-    Write-Host ''
-    Write-Host 'Работа помощника завершена. Журнал:'
-    Write-Host $cfg.LogPath
-    Read-Host 'Нажмите Enter, чтобы закрыть это окно'
+    Write-Log "Работа помощника завершена. Окно PowerShell будет закрыто автоматически."
 }
 """;
 }
