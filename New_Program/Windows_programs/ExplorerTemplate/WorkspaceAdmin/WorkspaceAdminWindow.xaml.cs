@@ -19,7 +19,10 @@ public partial class WorkspaceAdminWindow : Window
             ObjectsList.SelectedIndex = 0;
     }
 
-    private void ObjectsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ObjectsList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        LoadSelectedObject();
+
+    private void LoadSelectedObject()
     {
         if (ObjectsList.SelectedItem is not WorkspaceObjectDescriptor descriptor)
             return;
@@ -57,8 +60,10 @@ public partial class WorkspaceAdminWindow : Window
         try
         {
             ThemeManager.UpdateWorkspaceColor(entry.Key, ColorValueBox.Text.Trim());
-            ObjectsList_SelectionChanged(ObjectsList, new SelectionChangedEventArgs(
-                Selector.SelectionChangedEvent, new object[0], new object[0]));
+            LoadSelectedObject();
+            PaletteList.SelectedItem = PaletteList.Items
+                .Cast<WorkspacePaletteEntry>()
+                .FirstOrDefault(x => string.Equals(x.Key, entry.Key, StringComparison.Ordinal));
             StatusText.Text = $"Сохранено: {entry.Key}. Изменение применено к открытой рабочей зоне.";
         }
         catch (Exception ex)
