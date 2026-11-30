@@ -5,9 +5,10 @@ namespace ExplorerTemplate;
 
 public partial class AdminRecoveryWindow : Window
 {
-    public AdminRecoveryWindow()
+    public AdminRecoveryWindow(string? username = null)
     {
         InitializeComponent();
+        RecoveryLogin.Text = username ?? "";
     }
 
     private void Reset_Click(object sender, RoutedEventArgs e)
