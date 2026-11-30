@@ -13,7 +13,7 @@ public partial class MainWindow : Window
     private bool _isAdministratorMode;
     private WorkspaceAdminSettings _workspaceAdminSettings = new();
 
-    public MainWindow()
+    public MainWindow(bool isAdministratorMode = false)
     {
         LoadWorkspaceBackground();
         InitializeComponent();
@@ -21,6 +21,8 @@ public partial class MainWindow : Window
         _workspaceAdminSettings = WorkspaceAdminStore.Load();
         WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
         WorkspaceBackgroundHost.Loaded += (_, _) => WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+        if (isAdministratorMode)
+            EnableWorkspaceAdminMode();
     }
 
     private void LoadWorkspaceBackground()
