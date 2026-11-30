@@ -10,6 +10,37 @@ namespace ExplorerTemplate.WorkspaceAdmin;
 
 internal static class WorkspaceSceneController
 {
+    private static UIElement? _selectedElement;
+    private static double _previousOpacity = 1;
+
+    public static void Highlight(UIElement element)
+    {
+        ClearHighlight();
+        _selectedElement = element;
+        _previousOpacity = element.Opacity;
+        element.Opacity = 0.65;
+    }
+
+    public static void HighlightObject(DependencyObject root, string objectId)
+    {
+        var descriptor = WorkspaceObjectRegistry.Find(objectId);
+        if (descriptor is null)
+            return;
+
+        Canvas? canvas = FindTaggedCanvases(root).FirstOrDefault(x =>
+            x.Tag is string tag && descriptor.VisualTags.Contains(tag, StringComparer.Ordinal));
+        if (canvas is not null)
+            Highlight(canvas);
+    }
+
+    public static void ClearHighlight()
+    {
+        if (_selectedElement is not null)
+            _selectedElement.Opacity = _previousOpacity;
+        _selectedElement = null;
+        _previousOpacity = 1;
+    }
+
     public static void Apply(DependencyObject root, WorkspaceAdminSettings settings)
     {
         var canvases = FindTaggedCanvases(root).ToArray();
