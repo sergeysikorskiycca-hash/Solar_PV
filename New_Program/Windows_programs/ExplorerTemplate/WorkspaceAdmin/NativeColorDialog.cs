@@ -11,9 +11,9 @@ internal static class NativeColorDialog
 {
     private const uint ChooseColorRgbInit = 0x00000001;
 
-    public static bool TryChoose(MediaColor initialColor, IntPtr ownerHandle, out MediaColor selectedColor)
+    public static bool TryChoose(MediaColor initialColor, IntPtr ownerHandle, out string selectedColorValue)
     {
-        selectedColor = initialColor;
+        selectedColorValue = string.Empty;
         IntPtr customColors = Marshal.AllocHGlobal(16 * sizeof(uint));
 
         try
@@ -37,7 +37,7 @@ internal static class NativeColorDialog
             byte red = (byte)(colorRef & 0xFF);
             byte green = (byte)((colorRef >> 8) & 0xFF);
             byte blue = (byte)((colorRef >> 16) & 0xFF);
-            selectedColor = MediaColor.FromArgb(initialColor.A, red, green, blue);
+            selectedColorValue = $"#{initialColor.A:X2}{red:X2}{green:X2}{blue:X2}";
             return true;
         }
         finally
