@@ -69,14 +69,14 @@ internal static class WorkspaceSceneController
         return null;
     }
 
-    public static string? FindTextId(DependencyObject? source)
+    public static TextBlock? FindTextBlock(DependencyObject? source)
     {
         DependencyObject? current = source;
         while (current is not null)
         {
             if (current is TextBlock textBlock && textBlock.Tag is string tag &&
                 tag.StartsWith("workspace-text:", StringComparison.Ordinal))
-                return tag;
+                return textBlock;
             current = GetParent(current);
         }
         return null;
