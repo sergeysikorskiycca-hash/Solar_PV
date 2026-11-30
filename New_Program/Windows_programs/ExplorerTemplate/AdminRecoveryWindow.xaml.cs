@@ -53,7 +53,6 @@ public partial class AdminRecoveryWindow : Window
                 "\n\nЗапишите его и храните отдельно от компьютера. Повторно программа его не покажет.",
                 "Доступ восстановлен", MessageBoxButton.OK, MessageBoxImage.Information);
             DialogResult = true;
-            Close();
         }
         catch (Exception ex)
         {
