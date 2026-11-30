@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using MediaColor = System.Windows.Media.Color;
 using MediaColorConverter = System.Windows.Media.ColorConverter;
+using MediaSolidColorBrush = System.Windows.Media.SolidColorBrush;
 
 namespace ExplorerTemplate.WorkspaceAdmin;
 
@@ -117,7 +118,7 @@ public partial class WorkspaceAdminWindow : Window
                 x.Key,
                 GetPaletteDisplayName(x.Key, descriptor.PalettePrefix),
                 x.Value,
-                new SolidColorBrush(ParseColor(x.Value))))
+                new MediaSolidColorBrush(ParseColor(x.Value))))
             .ToArray();
 
         SelectedColorNameText.Text = "";
