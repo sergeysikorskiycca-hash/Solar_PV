@@ -129,21 +129,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Back_Click(object sender, RoutedEventArgs e) =>
-        StatusText.Text = "Добавьте сюда историю переходов для кнопки «Назад».";
-
-    private void Forward_Click(object sender, RoutedEventArgs e) =>
-        StatusText.Text = "Добавьте сюда историю переходов для кнопки «Вперёд».";
-
-    private void Up_Click(object sender, RoutedEventArgs e)
-    {
-        AddressBox.Text = "Проект";
-        StatusText.Text = "Переход к корню проекта.";
-    }
-
-    private void NewFile_Click(object sender, RoutedEventArgs e) =>
-        StatusText.Text = "Здесь подключается создание нового файла.";
-
     private void HomeEnergy_Click(object sender, RoutedEventArgs e)
     {
         var window = new HomeEnergy.Views.HomeEnergyWindow(_isAdministratorMode) { Owner = this };
