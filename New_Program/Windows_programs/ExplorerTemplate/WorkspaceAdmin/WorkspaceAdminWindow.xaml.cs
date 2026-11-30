@@ -22,6 +22,22 @@ public partial class WorkspaceAdminWindow : Window
     private static readonly IReadOnlyDictionary<string, string> PalettePartNames =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["scene"] = "Сцена",
+            ["trees"] = "Деревья",
+            ["tree1"] = "Дерево 1",
+            ["tree2"] = "Дерево 2",
+            ["tree3"] = "Дерево 3",
+            ["house"] = "Дом",
+            ["solarPanels"] = "Солнечные панели",
+            ["panel1"] = "Панель 1",
+            ["panel2"] = "Панель 2",
+            ["inverter"] = "Инвертор",
+            ["grid"] = "Электросеть",
+            ["battery"] = "Аккумулятор",
+            ["chart"] = "График",
+            ["list"] = "Список",
+            ["overlay"] = "Наложение",
+            ["background"] = "Фон",
             ["sky"] = "Небо",
             ["sun"] = "Солнце",
             ["ray"] = "Лучи",
@@ -179,7 +195,7 @@ public partial class WorkspaceAdminWindow : Window
         }
     }
 
-    private static MediaColor ParseColor(string value)
+    internal static MediaColor ParseColor(string value)
     {
         object? parsed = MediaColorConverter.ConvertFromString(value);
         return parsed is MediaColor color
@@ -187,7 +203,7 @@ public partial class WorkspaceAdminWindow : Window
             : throw new InvalidDataException($"Не удалось прочитать цвет «{value}».");
     }
 
-    private static string GetPaletteDisplayName(string key, string prefix)
+    internal static string GetPaletteDisplayName(string key, string prefix)
     {
         if (ExactPaletteNames.TryGetValue(key, out string? exactName))
             return exactName;
