@@ -15,6 +15,9 @@ internal static class ThemeManager
     private static string WorkspacePalettePath =>
         Path.Combine(AppContext.BaseDirectory, "themes", "workspace", "colors.json");
 
+    private static string WorkspaceReadmePath =>
+        Path.Combine(AppContext.BaseDirectory, "themes", "workspace", "README.md");
+
     public static void Load()
     {
         LoadPalette(SystemPalettePath, "System.");
@@ -52,15 +55,50 @@ internal static class ThemeManager
         if (!colors.ContainsKey(key))
             throw new KeyNotFoundException($"Параметр '{key}' отсутствует в утверждённой палитре.");
 
+        string updatedReadme = UpdateWorkspaceReadmeValue(key, value);
         colors[key] = value;
-        string temporaryPath = WorkspacePalettePath + ".tmp";
-        File.WriteAllText(temporaryPath,
+        string paletteTemporaryPath = WorkspacePalettePath + ".tmp";
+        string readmeTemporaryPath = WorkspaceReadmePath + ".tmp";
+        File.WriteAllText(paletteTemporaryPath,
             root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine,
             new UTF8Encoding(false));
-        File.Move(temporaryPath, WorkspacePalettePath, true);
+        File.WriteAllText(readmeTemporaryPath, updatedReadme, new UTF8Encoding(false));
+        File.Move(paletteTemporaryPath, WorkspacePalettePath, true);
+        File.Move(readmeTemporaryPath, WorkspaceReadmePath, true);
 
         Application.Current.Resources["Workspace." + key] = new SolidColorBrush(color);
         Application.Current.Resources["Workspace." + key + ".Color"] = color;
+    }
+
+    private static string UpdateWorkspaceReadmeValue(string key, string value)
+    {
+        if (!File.Exists(WorkspaceReadmePath))
+            throw new FileNotFoundException(
+                "Не найден README центральной палитры WORKSPACE_THEME.", WorkspaceReadmePath);
+
+        string[] lines = File.ReadAllLines(WorkspaceReadmePath);
+        bool found = false;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (!lines[i].StartsWith("|", StringComparison.Ordinal))
+                continue;
+
+            string[] columns = lines[i].Split('|');
+            if (columns.Length < 7 ||
+                !string.Equals(columns[1].Trim(), "`" + key + "`", StringComparison.Ordinal))
+                continue;
+
+            columns[2] = " `" + value + "` ";
+            lines[i] = string.Join("|", columns);
+            found = true;
+            break;
+        }
+
+        if (!found)
+            throw new InvalidDataException(
+                $"Для переменной '{key}' не найдена строка документации в WORKSPACE_THEME README.");
+
+        return string.Join(Environment.NewLine, lines) + Environment.NewLine;
     }
 
     private static void LoadPalette(string filePath, string resourcePrefix)
