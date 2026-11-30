@@ -39,9 +39,11 @@ public partial class MainWindow : Window
     internal void EnableWorkspaceAdminMode()
     {
         _isAdministratorMode = true;
+        AdminModeSeparator.Visibility = Visibility.Visible;
+        ReturnToWorkspaceMenuItem.Visibility = Visibility.Visible;
         WorkspaceBackgroundHost.IsHitTestVisible = true;
         HomeEnergyHitTarget.Visibility = Visibility.Collapsed;
-        StatusText.Text = "Режим администратора: двойной щелчок по объекту или тексту открывает редактор. Повторный выбор пункта «Администратор» выключит режим.";
+        StatusText.Text = "Режим администратора: двойной щелчок по объекту или тексту открывает редактор.";
     }
 
     internal void DisableWorkspaceAdminMode()
@@ -50,7 +52,9 @@ public partial class MainWindow : Window
         WorkspaceSceneController.ClearHighlight();
         WorkspaceBackgroundHost.IsHitTestVisible = false;
         HomeEnergyHitTarget.Visibility = Visibility.Visible;
-        StatusText.Text = "Режим администратора выключен.";
+        ReturnToWorkspaceMenuItem.Visibility = Visibility.Collapsed;
+        AdminModeSeparator.Visibility = Visibility.Collapsed;
+        StatusText.Text = "Режим администратора выключен. Рабочая программа готова.";
     }
 
     internal void ApplyWorkspaceAdminSettings(WorkspaceAdminSettings settings)
@@ -161,4 +165,7 @@ public partial class MainWindow : Window
         var window = new AdminLoginWindow { Owner = this };
         window.ShowDialog();
     }
+
+    private void ReturnToWorkspace_Click(object sender, RoutedEventArgs e) =>
+        DisableWorkspaceAdminMode();
 }
