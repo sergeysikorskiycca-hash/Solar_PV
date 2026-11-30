@@ -413,12 +413,45 @@ function Copy-Payload([string]$Source, [string]$Destination) {
             Copy-Item -LiteralPath $_.FullName -Destination $Destination -Recurse -Force
         }
 }
+$script:PaletteValues = @{}
+function Capture-PaletteValues {
+    foreach ($relativePath in @('themes/system/colors.json', 'themes/workspace/colors.json')) {
+        $fullPath = Join-Path $cfg.InstallPath $relativePath
+        if (Test-Path -LiteralPath $fullPath -PathType Leaf) {
+            $script:PaletteValues[$relativePath] = [System.IO.File]::ReadAllText($fullPath)
+        }
+    }
+}
+function Merge-PaletteValues {
+    foreach ($relativePath in @('themes/system/colors.json', 'themes/workspace/colors.json')) {
+        if (!$script:PaletteValues.ContainsKey($relativePath)) { continue }
+        $targetPath = Join-Path $cfg.InstallPath $relativePath
+        if (!(Test-Path -LiteralPath $targetPath -PathType Leaf)) { continue }
+        $previous = $script:PaletteValues[$relativePath] | ConvertFrom-Json
+        $current = [System.IO.File]::ReadAllText($targetPath) | ConvertFrom-Json
+        if ($null -eq $previous.colors -or $null -eq $current.colors) {
+            throw "Неверная структура центральной палитры: $relativePath"
+        }
+        foreach ($property in $current.colors.PSObject.Properties) {
+            $oldProperty = $previous.colors.PSObject.Properties[$property.Name]
+            if ($null -ne $oldProperty) {
+                $property.Value = $oldProperty.Value
+            }
+        }
+        $json = $current | ConvertTo-Json -Depth 100
+        [System.IO.File]::WriteAllText($targetPath, $json, [System.Text.UTF8Encoding]::new($false))
+    }
+}
 function Restore-Payload([string]$Backup) {
     if (!(Test-Path -LiteralPath $Backup -PathType Container)) {
         throw "Резервная копия не найдена: $Backup"
     }
+    if ($script:PaletteValues.Count -eq 0) {
+        Capture-PaletteValues
+    }
     Clear-Payload $cfg.InstallPath
     Copy-Payload $Backup $cfg.InstallPath
+    Merge-PaletteValues
     $exe = Join-Path $cfg.InstallPath $cfg.ExecutableName
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {
         throw "В восстановленной копии отсутствует $($cfg.ExecutableName)"
@@ -543,8 +576,10 @@ try {
 
     Set-Step 'Замена файлов программы' 70
     $installModified = $true
+    Capture-PaletteValues
     Clear-Payload $cfg.InstallPath
     Copy-Payload $payload $cfg.InstallPath
+    Merge-PaletteValues
 
     $newExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
     if (!(Test-Path -LiteralPath $newExe -PathType Leaf)) {
