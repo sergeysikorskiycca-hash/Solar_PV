@@ -165,7 +165,7 @@ public partial class WorkspaceAdminWindow : Window
                 return;
 
             // Системный диалог выбирает RGB; исходная прозрачность параметра сохраняется.
-            ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColorValue);
+            WorkspaceAdminStore.ExecuteChange(() => ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColorValue));
 
             LoadSelectedObject();
             PaletteList.SelectedItem = PaletteList.Items
