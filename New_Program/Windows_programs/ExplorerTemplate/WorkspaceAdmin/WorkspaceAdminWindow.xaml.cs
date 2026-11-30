@@ -170,8 +170,9 @@ public partial class WorkspaceAdminWindow : Window
                 return;
 
             // Диалог Windows выбирает RGB; исходная прозрачность параметра сохраняется.
+            var chosenRgb = dialog.Color;
             string selectedColorValue =
-                $"#{currentColor.A:X2}{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}";
+                $"#{currentColor.A:X2}{chosenRgb.R:X2}{chosenRgb.G:X2}{chosenRgb.B:X2}";
             ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColorValue);
 
             LoadSelectedObject();
