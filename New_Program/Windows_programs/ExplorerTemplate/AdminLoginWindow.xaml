@@ -28,11 +28,10 @@
                  Foreground="{DynamicResource System.text.primary}"
                  BorderBrush="{DynamicResource System.border}"/>
         <TextBlock Grid.Row="3" Text="Пароль" Margin="0,12,0,5"/>
-        <PasswordBox x:Name="AdminPassword" Grid.Row="4" Height="30"
-                     VerticalAlignment="Top" Padding="7,4"
-                     Background="{DynamicResource System.input.background}"
-                     Foreground="{DynamicResource System.text.primary}"
-                     BorderBrush="{DynamicResource System.border}"/>
+        <TextBox x:Name="AdminPassword" Grid.Row="4" Height="30" Padding="7,4"
+                 Background="{DynamicResource System.input.background}"
+                 Foreground="{DynamicResource System.text.primary}"
+                 BorderBrush="{DynamicResource System.border}"/>
         <TextBlock x:Name="HintText" Grid.Row="5" Margin="0,8,0,0"
                    TextWrapping="Wrap" Opacity="0.85"/>
         <Grid Grid.Row="6" Margin="0,14,0,0">
