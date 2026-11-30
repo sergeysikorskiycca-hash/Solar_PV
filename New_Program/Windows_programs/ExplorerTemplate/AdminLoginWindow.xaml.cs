@@ -38,8 +38,20 @@ public partial class AdminLoginWindow : Window
                 string heading = created
                     ? "Учётная запись администратора создана."
                     : "Для этой учётной записи создан код восстановления.";
+                bool copied = false;
+                try
+                {
+                    Clipboard.SetText(recoveryCode);
+                    copied = true;
+                }
+                catch
+                {
+                    // The code remains visible in the message if clipboard access is unavailable.
+                }
+
                 MessageBox.Show(
                     heading + "\n\nКОД ВОССТАНОВЛЕНИЯ:\n" + recoveryCode +
+                    (copied ? "\n\nКод также скопирован в буфер обмена." : "") +
                     "\n\nЗапишите его и храните отдельно от компьютера. " +
                     "Программа хранит только защищённый хэш и больше не покажет этот код.",
                     "Сохраните код восстановления", MessageBoxButton.OK, MessageBoxImage.Information);
