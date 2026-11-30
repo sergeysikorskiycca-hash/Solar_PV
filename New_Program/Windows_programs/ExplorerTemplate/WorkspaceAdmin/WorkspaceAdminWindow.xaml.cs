@@ -160,12 +160,10 @@ public partial class WorkspaceAdminWindow : Window
         {
             MediaColor currentColor = ParseColor(entry.Value);
             var ownerHandle = new WindowInteropHelper(this).Handle;
-            if (!NativeColorDialog.TryChoose(currentColor, ownerHandle, out MediaColor chosenColor))
+            if (!NativeColorDialog.TryChoose(currentColor, ownerHandle, out string selectedColorValue))
                 return;
 
             // Системный диалог выбирает RGB; исходная прозрачность параметра сохраняется.
-            string selectedColorValue =
-                $"#{currentColor.A:X2}{chosenColor.R:X2}{chosenColor.G:X2}{chosenColor.B:X2}";
             ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColorValue);
 
             LoadSelectedObject();
