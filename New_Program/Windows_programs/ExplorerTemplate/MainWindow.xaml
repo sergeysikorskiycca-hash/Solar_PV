@@ -26,7 +26,7 @@
                 <MenuItem Header="Добавить файл..."/>
                 <MenuItem Header="Энергия дома..." Click="HomeEnergy_Click"/>
                 <MenuItem Header="Настройки проекта">
-                    <MenuItem Header="Администратор" Click="Administrator_Click"/>
+                    <MenuItem x:Name="AdministratorMenuItem" Header="Администратор" Click="Administrator_Click"/>
                     <Separator x:Name="AdminModeSeparator" Visibility="Collapsed"/>
                     <MenuItem x:Name="ReturnToWorkspaceMenuItem"
                               Header="Вернуться в рабочую программу"
