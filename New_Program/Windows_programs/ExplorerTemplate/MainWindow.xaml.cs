@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     internal void EnableWorkspaceAdminMode()
     {
         _isAdministratorMode = true;
+        AdministratorMenuItem.Visibility = Visibility.Collapsed;
         AdminModeSeparator.Visibility = Visibility.Visible;
         ReturnToWorkspaceMenuItem.Visibility = Visibility.Visible;
         WorkspaceBackgroundHost.IsHitTestVisible = true;
@@ -49,6 +50,7 @@ public partial class MainWindow : Window
     internal void DisableWorkspaceAdminMode()
     {
         _isAdministratorMode = false;
+        AdministratorMenuItem.Visibility = Visibility.Visible;
         WorkspaceSceneController.ClearHighlight();
         WorkspaceBackgroundHost.IsHitTestVisible = false;
         HomeEnergyHitTarget.Visibility = Visibility.Visible;
