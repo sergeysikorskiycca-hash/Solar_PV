@@ -27,6 +27,11 @@
                 <MenuItem Header="Энергия дома..." Click="HomeEnergy_Click"/>
                 <MenuItem Header="Настройки проекта">
                     <MenuItem Header="Администратор" Click="Administrator_Click"/>
+                    <Separator x:Name="AdminModeSeparator" Visibility="Collapsed"/>
+                    <MenuItem x:Name="ReturnToWorkspaceMenuItem"
+                              Header="Вернуться в рабочую программу"
+                              Click="ReturnToWorkspace_Click"
+                              Visibility="Collapsed"/>
                 </MenuItem>
             </MenuItem>
             <MenuItem Header="_Справка">
