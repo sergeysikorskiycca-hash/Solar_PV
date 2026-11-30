@@ -23,7 +23,7 @@ public partial class AdminLoginWindow : Window
         try
         {
             if (!AdminCredentialsStore.AuthenticateOrCreate(
-                    AdminLogin.Text, AdminPassword.Password,
+                    AdminLogin.Text, AdminPassword.Text,
                     out bool created, out string? recoveryCode))
             {
                 MessageBox.Show("Неверный логин или пароль.", "Вход не выполнен",
