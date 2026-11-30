@@ -6,4 +6,4 @@ internal sealed record WorkspacePaletteEntry(
     string Key,
     string DisplayName,
     string Value,
-    MediaBrush PreviewBrush);
+    MediaBrush? PreviewBrush);
