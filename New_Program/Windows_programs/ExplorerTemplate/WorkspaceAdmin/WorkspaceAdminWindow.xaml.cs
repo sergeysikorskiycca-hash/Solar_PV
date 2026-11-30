@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace ExplorerTemplate.WorkspaceAdmin;
 
@@ -13,6 +14,73 @@ public partial class WorkspaceAdminWindow : Window
     private readonly WorkspaceAdminSettings _settings;
     private IReadOnlyDictionary<string, string> _workspaceColors =
         new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private static readonly IReadOnlyDictionary<string, string> PalettePartNames =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["sky"] = "Небо",
+            ["sun"] = "Солнце",
+            ["ray"] = "Лучи",
+            ["landscape"] = "Ландшафт",
+            ["far"] = "Дальний план",
+            ["front"] = "Передний план",
+            ["middle"] = "Средний план",
+            ["title"] = "Заголовок",
+            ["status"] = "Статус",
+            ["indicator"] = "Индикатор",
+            ["wall"] = "Стены",
+            ["roof"] = "Крыша",
+            ["leftWindow"] = "Левое окно",
+            ["rightWindow"] = "Правое окно",
+            ["sideWindow"] = "Боковое окно",
+            ["window"] = "Окно",
+            ["detail"] = "Детали",
+            ["door"] = "Дверь",
+            ["handle"] = "Ручка",
+            ["trunk"] = "Ствол",
+            ["shadow"] = "Тень",
+            ["foliage"] = "Листва",
+            ["dark"] = "Тёмная часть",
+            ["base"] = "Основная часть",
+            ["highlight"] = "Светлый акцент",
+            ["frame"] = "Рамка",
+            ["surface"] = "Поверхность",
+            ["cells"] = "Ячейки",
+            ["mount"] = "Опоры",
+            ["label"] = "Подпись",
+            ["power"] = "Мощность",
+            ["body"] = "Корпус",
+            ["display"] = "Дисплей",
+            ["warning"] = "Предупреждение",
+            ["ok"] = "Норма",
+            ["button"] = "Кнопки",
+            ["caption"] = "Подпись",
+            ["tower"] = "Опора ЛЭП",
+            ["wire"] = "Провода",
+            ["insulator"] = "Изоляторы",
+            ["grid"] = "Сетка",
+            ["axis"] = "Ось",
+            ["series"] = "Ряд",
+            ["voltage"] = "Напряжение",
+            ["energy"] = "Энергия",
+            ["number"] = "Номер",
+            ["soc"] = "Уровень заряда",
+            ["track"] = "Шкала",
+            ["fill"] = "Заливка",
+            ["stroke"] = "Контур",
+            ["gradient"] = "Градиент",
+            ["top"] = "Верхняя часть",
+            ["bottom"] = "Нижняя часть",
+            ["primary"] = "Основной текст"
+        };
+
+    private static readonly IReadOnlyDictionary<string, string> ExactPaletteNames =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["house.window.detail.fill"] = "Детали окон — заливка",
+            ["house.leftWindow.detail.stroke"] = "Левое окно — детали — контур",
+            ["house.rightWindow.detail.stroke"] = "Правое окно — детали — контур"
+        };
 
     public WorkspaceAdminWindow(MainWindow owner, string? selectedObjectId = null)
     {
@@ -40,10 +108,17 @@ public partial class WorkspaceAdminWindow : Window
         PaletteList.ItemsSource = _workspaceColors
             .Where(x => x.Key.StartsWith(descriptor.PalettePrefix, StringComparison.Ordinal))
             .OrderBy(x => x.Key, StringComparer.Ordinal)
-            .Select(x => new WorkspacePaletteEntry(x.Key, x.Value))
+            .Select(x => new WorkspacePaletteEntry(
+                x.Key,
+                GetPaletteDisplayName(x.Key, descriptor.PalettePrefix),
+                x.Value,
+                new SolidColorBrush(ParseColor(x.Value))))
             .ToArray();
+
+        SelectedColorNameText.Text = "";
         SelectedKeyText.Text = "";
-        ColorValueBox.Text = "";
+        SelectedValueText.Text = "";
+        SelectedColorPreview.Background = null;
 
         if (!_settings.Objects.TryGetValue(descriptor.Id, out WorkspaceObjectLayout? layout))
             layout = new WorkspaceObjectLayout();
@@ -52,7 +127,7 @@ public partial class WorkspaceAdminWindow : Window
         ScaleXBox.Text = layout.ScaleX.ToString(CultureInfo.InvariantCulture);
         ScaleYBox.Text = layout.ScaleY.ToString(CultureInfo.InvariantCulture);
         VisibleBox.IsChecked = layout.IsVisible;
-        StatusText.Text = $"Параметров палитры: {PaletteList.Items.Count}.";
+        StatusText.Text = $"Настраиваемых цветов: {PaletteList.Items.Count}.";
     }
 
     private void PaletteList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -60,31 +135,80 @@ public partial class WorkspaceAdminWindow : Window
         if (PaletteList.SelectedItem is not WorkspacePaletteEntry entry)
             return;
 
+        SelectedColorNameText.Text = entry.DisplayName;
         SelectedKeyText.Text = entry.Key;
-        ColorValueBox.Text = entry.Value;
+        SelectedValueText.Text = entry.Value;
+        SelectedColorPreview.Background = entry.PreviewBrush;
     }
 
-    private void SaveColor_Click(object sender, RoutedEventArgs e)
+    private void ChooseColor_Click(object sender, RoutedEventArgs e)
     {
         if (PaletteList.SelectedItem is not WorkspacePaletteEntry entry)
         {
-            StatusText.Text = "Сначала выберите параметр цвета.";
+            StatusText.Text = "Сначала выберите часть объекта.";
             return;
         }
 
         try
         {
-            ThemeManager.UpdateWorkspaceColor(entry.Key, ColorValueBox.Text.Trim());
+            Color currentColor = ParseColor(entry.Value);
+            using var dialog = new System.Windows.Forms.ColorDialog
+            {
+                Color = System.Drawing.Color.FromArgb(
+                    currentColor.R, currentColor.G, currentColor.B),
+                AllowFullOpen = true,
+                AnyColor = true,
+                FullOpen = true,
+                SolidColorOnly = true
+            };
+
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                return;
+
+            // Диалог Windows выбирает RGB; исходная прозрачность параметра сохраняется.
+            Color selectedColor = Color.FromArgb(
+                currentColor.A, dialog.Color.R, dialog.Color.G, dialog.Color.B);
+            ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColor.ToString());
+
             LoadSelectedObject();
             PaletteList.SelectedItem = PaletteList.Items
                 .Cast<WorkspacePaletteEntry>()
                 .FirstOrDefault(x => string.Equals(x.Key, entry.Key, StringComparison.Ordinal));
-            StatusText.Text = $"Сохранено: {entry.Key}. Изменение применено к открытой рабочей зоне.";
+            StatusText.Text = $"Цвет «{entry.DisplayName}» применён и сохранён.";
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"Не удалось сохранить цвет: {ex.Message}";
+            StatusText.Text = $"Не удалось изменить цвет: {ex.Message}";
         }
+    }
+
+    private static Color ParseColor(string value)
+    {
+        object? parsed = ColorConverter.ConvertFromString(value);
+        return parsed is Color color
+            ? color
+            : throw new InvalidDataException($"Не удалось прочитать цвет «{value}».");
+    }
+
+    private static string GetPaletteDisplayName(string key, string prefix)
+    {
+        if (ExactPaletteNames.TryGetValue(key, out string? exactName))
+            return exactName;
+
+        string relativeKey = key.StartsWith(prefix, StringComparison.Ordinal)
+            ? key[prefix.Length..]
+            : key;
+        string[] parts = relativeKey.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        string[] names = parts
+            .Select(part => PalettePartNames.TryGetValue(part, out string? name) ? name : part)
+            .ToArray();
+
+        if (names.Length == 0)
+            return "Цвет объекта";
+
+        names[0] = char.ToUpper(names[0][0], CultureInfo.GetCultureInfo("ru-RU")) +
+                   names[0][1..];
+        return string.Join(" — ", names);
     }
 
     private void SaveLayout_Click(object sender, RoutedEventArgs e)
