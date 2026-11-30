@@ -59,6 +59,8 @@ internal static class WorkspaceAdminStore
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
         if (File.Exists(SettingsPath))
             File.Copy(SettingsPath, UndoPath, true);
+        else
+            File.WriteAllText(UndoPath, JsonSerializer.Serialize(new WorkspaceAdminSettings(), Options));
 
         string temporaryPath = SettingsPath + ".tmp";
         File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, Options));
