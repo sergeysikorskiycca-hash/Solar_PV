@@ -4,7 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
+using MediaColor = System.Windows.Media.Color;
+using MediaColorConverter = System.Windows.Media.ColorConverter;
 
 namespace ExplorerTemplate.WorkspaceAdmin;
 
@@ -79,7 +80,8 @@ public partial class WorkspaceAdminWindow : Window
         {
             ["house.window.detail.fill"] = "Детали окон — заливка",
             ["house.leftWindow.detail.stroke"] = "Левое окно — детали — контур",
-            ["house.rightWindow.detail.stroke"] = "Правое окно — детали — контур"
+            ["house.rightWindow.detail.stroke"] = "Правое окно — детали — контур",
+            ["scene.sky.gradient.middle"] = "Небо — градиент — средняя часть"
         };
 
     public WorkspaceAdminWindow(MainWindow owner, string? selectedObjectId = null)
@@ -151,7 +153,7 @@ public partial class WorkspaceAdminWindow : Window
 
         try
         {
-            Color currentColor = ParseColor(entry.Value);
+            MediaColor currentColor = ParseColor(entry.Value);
             using var dialog = new System.Windows.Forms.ColorDialog
             {
                 Color = System.Drawing.Color.FromArgb(
@@ -166,7 +168,7 @@ public partial class WorkspaceAdminWindow : Window
                 return;
 
             // Диалог Windows выбирает RGB; исходная прозрачность параметра сохраняется.
-            Color selectedColor = Color.FromArgb(
+            MediaColor selectedColor = MediaColor.FromArgb(
                 currentColor.A, dialog.Color.R, dialog.Color.G, dialog.Color.B);
             ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColor.ToString());
 
@@ -182,10 +184,10 @@ public partial class WorkspaceAdminWindow : Window
         }
     }
 
-    private static Color ParseColor(string value)
+    private static MediaColor ParseColor(string value)
     {
-        object? parsed = ColorConverter.ConvertFromString(value);
-        return parsed is Color color
+        object? parsed = MediaColorConverter.ConvertFromString(value);
+        return parsed is MediaColor color
             ? color
             : throw new InvalidDataException($"Не удалось прочитать цвет «{value}».");
     }
@@ -200,7 +202,9 @@ public partial class WorkspaceAdminWindow : Window
             : key;
         string[] parts = relativeKey.Split('.', StringSplitOptions.RemoveEmptyEntries);
         string[] names = parts
-            .Select(part => PalettePartNames.TryGetValue(part, out string? name) ? name : part)
+            .Select((part, index) => part == "middle" && index > 0
+                ? parts[index - 1] == "landscape" ? "Средний план" : "Средняя часть"
+                : PalettePartNames.TryGetValue(part, out string? name) ? name : part)
             .ToArray();
 
         if (names.Length == 0)
