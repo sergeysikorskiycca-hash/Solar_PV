@@ -33,10 +33,21 @@ internal sealed class WorkspaceAdminSettings
 
 internal static class WorkspaceAdminStore
 {
+    private sealed record Snapshot(
+        string SettingsJson,
+        string WorkspaceColorsJson,
+        string WorkspaceReadme);
+
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private static readonly Stack<Snapshot> UndoHistory = new();
+    private static readonly Stack<Snapshot> RedoHistory = new();
+
     private static string SettingsPath =>
         Path.Combine(UpdaterService.DataDirectory, "Settings", "workspace-admin.json");
-    private static string UndoPath => SettingsPath + ".undo";
+
+    public static event EventHandler? HistoryChanged;
+    public static bool CanUndo => UndoHistory.Count > 0;
+    public static bool CanRedo => RedoHistory.Count > 0;
 
     public static WorkspaceAdminSettings Load()
     {
@@ -56,34 +67,71 @@ internal static class WorkspaceAdminStore
 
     public static void Save(WorkspaceAdminSettings settings)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-        if (File.Exists(SettingsPath))
-            File.Copy(SettingsPath, UndoPath, true);
-        else
-            File.WriteAllText(UndoPath, JsonSerializer.Serialize(new WorkspaceAdminSettings(), Options));
+        ExecuteChange(() => WriteSettings(settings));
+    }
 
-        string temporaryPath = SettingsPath + ".tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, Options));
-        File.Move(temporaryPath, SettingsPath, true);
+    public static void ExecuteChange(Action change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        Snapshot before = Capture();
+        change();
+        UndoHistory.Push(before);
+        RedoHistory.Clear();
+        HistoryChanged?.Invoke(null, EventArgs.Empty);
     }
 
     public static WorkspaceAdminSettings Undo()
     {
-        if (!File.Exists(UndoPath))
-            throw new InvalidOperationException("Нет сохранённого изменения макета или текста для отмены.");
+        if (!CanUndo)
+            throw new InvalidOperationException("Нет действий для отмены.");
 
-        WorkspaceAdminSettings previous;
-        try
-        {
-            previous = JsonSerializer.Deserialize<WorkspaceAdminSettings>(File.ReadAllText(UndoPath), Options)
-                ?? throw new InvalidDataException("Файл отмены пуст.");
-        }
-        catch (JsonException ex)
-        {
-            throw new InvalidDataException("Файл отмены настроек рабочей зоны повреждён.", ex);
-        }
+        Snapshot current = Capture();
+        Snapshot previous = UndoHistory.Pop();
+        Restore(previous);
+        RedoHistory.Push(current);
+        HistoryChanged?.Invoke(null, EventArgs.Empty);
+        return Load();
+    }
 
-        File.Move(UndoPath, SettingsPath, true);
-        return previous;
+    public static WorkspaceAdminSettings Redo()
+    {
+        if (!CanRedo)
+            throw new InvalidOperationException("Нет действий для повтора.");
+
+        Snapshot current = Capture();
+        Snapshot next = RedoHistory.Pop();
+        Restore(next);
+        UndoHistory.Push(current);
+        HistoryChanged?.Invoke(null, EventArgs.Empty);
+        return Load();
+    }
+
+    private static Snapshot Capture()
+    {
+        string settingsJson = File.Exists(SettingsPath)
+            ? File.ReadAllText(SettingsPath)
+            : JsonSerializer.Serialize(new WorkspaceAdminSettings(), Options);
+        (string colorsJson, string readme) = ThemeManager.CaptureWorkspacePaletteState();
+        return new Snapshot(settingsJson, colorsJson, readme);
+    }
+
+    private static void Restore(Snapshot snapshot)
+    {
+        WriteTextAtomically(SettingsPath, snapshot.SettingsJson);
+        ThemeManager.RestoreWorkspacePaletteState(snapshot.WorkspaceColorsJson, snapshot.WorkspaceReadme);
+    }
+
+    private static void WriteSettings(WorkspaceAdminSettings settings)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        WriteTextAtomically(SettingsPath, JsonSerializer.Serialize(settings, Options));
+    }
+
+    private static void WriteTextAtomically(string path, string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temporaryPath = path + ".tmp";
+        File.WriteAllText(temporaryPath, content);
+        File.Move(temporaryPath, path, true);
     }
 }
