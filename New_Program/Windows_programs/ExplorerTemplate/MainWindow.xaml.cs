@@ -19,7 +19,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         StatusText.Text = UpdaterService.StorageModeMessage;
         _workspaceAdminSettings = WorkspaceAdminStore.Load();
+        WorkspaceAdminStore.HistoryChanged += WorkspaceAdminStore_HistoryChanged;
         WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+        RefreshAdminHistoryControls();
         WorkspaceBackgroundHost.Loaded += (_, _) => WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
         if (isAdministratorMode)
             EnableWorkspaceAdminMode();
@@ -42,6 +44,10 @@ public partial class MainWindow : Window
         AdministratorMenuItem.Visibility = Visibility.Collapsed;
         AdminModeSeparator.Visibility = Visibility.Visible;
         ReturnToWorkspaceMenuItem.Visibility = Visibility.Visible;
+        AdminHistoryToolbar.Visibility = Visibility.Visible;
+        AdminUndoMenuItem.Visibility = Visibility.Visible;
+        AdminRedoMenuItem.Visibility = Visibility.Visible;
+        RefreshAdminHistoryControls();
         WorkspaceBackgroundHost.IsHitTestVisible = true;
         HomeEnergyHitTarget.Visibility = Visibility.Collapsed;
         StatusText.Text = "Режим администратора: двойной щелчок по объекту или тексту открывает редактор.";
@@ -56,6 +62,9 @@ public partial class MainWindow : Window
         HomeEnergyHitTarget.Visibility = Visibility.Visible;
         ReturnToWorkspaceMenuItem.Visibility = Visibility.Collapsed;
         AdminModeSeparator.Visibility = Visibility.Collapsed;
+        AdminHistoryToolbar.Visibility = Visibility.Collapsed;
+        AdminUndoMenuItem.Visibility = Visibility.Collapsed;
+        AdminRedoMenuItem.Visibility = Visibility.Collapsed;
         StatusText.Text = "Режим администратора выключен. Рабочая программа готова.";
     }
 
@@ -121,12 +130,41 @@ public partial class MainWindow : Window
         {
             _workspaceAdminSettings = WorkspaceAdminStore.Undo();
             WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
-            StatusText.Text = "Последнее сохранённое изменение расположения или текста отменено.";
+            StatusText.Text = "Последнее изменение отменено.";
         }
         catch (Exception ex)
         {
             StatusText.Text = ex.Message;
         }
+        RefreshAdminHistoryControls();
+    }
+
+    private void Redo_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _workspaceAdminSettings = WorkspaceAdminStore.Redo();
+            WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+            StatusText.Text = "Отменённое изменение восстановлено.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+        RefreshAdminHistoryControls();
+    }
+
+    private void WorkspaceAdminStore_HistoryChanged(object? sender, EventArgs e) =>
+        RefreshAdminHistoryControls();
+
+    private void RefreshAdminHistoryControls()
+    {
+        bool canUndo = WorkspaceAdminStore.CanUndo;
+        bool canRedo = WorkspaceAdminStore.CanRedo;
+        AdminUndoButton.IsEnabled = canUndo;
+        AdminRedoButton.IsEnabled = canRedo;
+        AdminUndoMenuItem.IsEnabled = canUndo;
+        AdminRedoMenuItem.IsEnabled = canRedo;
     }
 
     private void HomeEnergy_Click(object sender, RoutedEventArgs e)
