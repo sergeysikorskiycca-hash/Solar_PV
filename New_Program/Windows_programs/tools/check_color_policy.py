@@ -9,6 +9,7 @@ import gzip
 import json
 import re
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,6 +81,8 @@ def validate_theme_files() -> list[str]:
             continue
         if not isinstance(data, dict) or not isinstance(data.get("colors"), dict):
             errors.append(f"{relative}: ожидается JSON-объект с объектом 'colors'")
+        elif any(not isinstance(value, str) or not value.strip() for value in data["colors"].values()):
+            errors.append(f"{relative}: каждое значение colors должно быть непустой строкой")
     for relative in sorted(THEME_READMES):
         if not (ROOT / relative).is_file():
             errors.append(f"{relative}: обязательная документация палитры отсутствует")
