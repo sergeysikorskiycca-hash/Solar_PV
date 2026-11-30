@@ -61,7 +61,24 @@ public partial class MainWindow : Window
         if (!_isAdministratorMode)
             return;
 
-        string? objectId = WorkspaceSceneController.FindObjectId(e.OriginalSource as DependencyObject);
+        DependencyObject? source = e.OriginalSource as DependencyObject;
+        TextBlock? textBlock = WorkspaceSceneController.FindTextBlock(source);
+        if (textBlock?.Tag is string textId)
+        {
+            if (e.ClickCount >= 2)
+            {
+                var textWindow = new WorkspaceTextAdminWindow(this, textBlock, textId) { Owner = this };
+                textWindow.ShowDialog();
+            }
+            else
+            {
+                StatusText.Text = "Выбран текстовый элемент. Двойной щелчок — редактор текста.";
+            }
+            e.Handled = true;
+            return;
+        }
+
+        string? objectId = WorkspaceSceneController.FindObjectId(source);
         if (objectId is null)
             return;
 
