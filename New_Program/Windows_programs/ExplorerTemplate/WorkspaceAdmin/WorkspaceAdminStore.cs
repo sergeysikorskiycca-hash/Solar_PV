@@ -14,10 +14,21 @@ internal sealed class WorkspaceObjectLayout
     public bool IsVisible { get; set; } = true;
 }
 
+internal sealed class WorkspaceTextSettings
+{
+    public string? Text { get; set; }
+    public double? FontSize { get; set; }
+    public string? FontFamily { get; set; }
+    public string? ForegroundPaletteKey { get; set; }
+    public string? BackgroundPaletteKey { get; set; }
+    public bool? IsVisible { get; set; }
+}
+
 internal sealed class WorkspaceAdminSettings
 {
     public int SchemaVersion { get; set; } = 1;
     public Dictionary<string, WorkspaceObjectLayout> Objects { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, WorkspaceTextSettings> Texts { get; set; } = new(StringComparer.Ordinal);
 }
 
 internal static class WorkspaceAdminStore
