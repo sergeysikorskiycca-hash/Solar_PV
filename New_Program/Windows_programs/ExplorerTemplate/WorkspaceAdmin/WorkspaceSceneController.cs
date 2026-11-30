@@ -54,10 +54,7 @@ internal static class WorkspaceSceneController
             tag.StartsWith("workspace:", StringComparison.Ordinal))
             yield return canvas;
 
-        int count;
-        try { count = VisualTreeHelper.GetChildrenCount(root); }
-        catch (InvalidOperationException) { yield break; }
-
+        int count = VisualTreeHelper.GetChildrenCount(root);
         for (int i = 0; i < count; i++)
         {
             foreach (Canvas child in FindTaggedCanvases(VisualTreeHelper.GetChild(root, i)))
@@ -65,10 +62,8 @@ internal static class WorkspaceSceneController
         }
     }
 
-    private static DependencyObject? GetParent(DependencyObject current)
-    {
-        if (current is Visual or Visual3D)
-            return VisualTreeHelper.GetParent(current);
-        return LogicalTreeHelper.GetParent(current);
-    }
+    private static DependencyObject? GetParent(DependencyObject current) =>
+        current is Visual or Visual3D
+            ? VisualTreeHelper.GetParent(current)
+            : LogicalTreeHelper.GetParent(current);
 }
