@@ -20,7 +20,7 @@
                           Visibility="Collapsed"/>
                 <MenuItem x:Name="AdminRedoMenuItem" Header="Вперёд — повторить" Click="Redo_Click"
                           Visibility="Collapsed"/>
-                <Separator/>
+                <Separator x:Name="AdminHistoryMenuSeparator" Visibility="Collapsed"/>
                 <MenuItem Header="Вырезать"/>
                 <MenuItem Header="Копировать"/><MenuItem Header="Вставить"/>
             </MenuItem>
