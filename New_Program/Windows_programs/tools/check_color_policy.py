@@ -25,6 +25,8 @@ FORBIDDEN_COLOR_STORAGE_NAMES = {
     "colors.toml", "palette.yaml", "palette.yml", "palette.toml",
     "theme-colors.json", "color-palette.json",
 }
+COLOR_STORAGE_NAME_RE = re.compile(r"(?:^|[-_.])(?:colors?|palette|theme)(?:[-_.]|$)", re.IGNORECASE)
+COLOR_STORAGE_SUFFIXES = {".json", ".yaml", ".yml", ".toml", ".xml", ".ini", ".cfg", ".properties"}
 IGNORED_DIRS = {
     ".git", ".venv", "venv", "__pycache__", "bin", "obj",
     "node_modules", "dist", "build", "publish", "coverage",
@@ -91,7 +93,11 @@ def validate_color_storage_names() -> list[str]:
             continue
         relative = path.relative_to(ROOT)
         name = path.name.lower()
-        if name in FORBIDDEN_COLOR_STORAGE_NAMES:
+        if name in FORBIDDEN_COLOR_STORAGE_NAMES or (
+            path.suffix.lower() in COLOR_STORAGE_SUFFIXES
+            and COLOR_STORAGE_NAME_RE.search(path.stem)
+            and relative not in APPROVED_THEME_FILES
+        ):
             errors.append(f"{relative}: запрещён дополнительный файл-хранилище цветовых значений")
         if name == "colors.json" and relative not in APPROVED_THEME_FILES:
             errors.append(f"{relative}: colors.json находится вне двух утверждённых каталогов")
@@ -138,7 +144,10 @@ def scan_sources() -> list[str]:
         if relative.as_posix() == "tools/check_color_policy.py":
             continue
 
-        content = decode_text_asset(path)
+        content, decode_error = decode_text_asset(path)
+        if decode_error:
+            errors.append(f"{relative}: {decode_error}; содержимое не может быть проверено")
+            continue
         if content is None:
             continue
 
