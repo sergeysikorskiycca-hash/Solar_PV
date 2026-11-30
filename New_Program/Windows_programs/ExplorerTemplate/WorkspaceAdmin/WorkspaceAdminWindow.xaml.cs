@@ -27,6 +27,9 @@ public partial class WorkspaceAdminWindow : Window
             ["front"] = "Передний план",
             ["middle"] = "Средний план",
             ["title"] = "Заголовок",
+            ["text"] = "Текст",
+            ["cell"] = "Ячейка",
+            ["footer"] = "Нижняя строка",
             ["status"] = "Статус",
             ["indicator"] = "Индикатор",
             ["wall"] = "Стены",
@@ -156,8 +159,6 @@ public partial class WorkspaceAdminWindow : Window
             MediaColor currentColor = ParseColor(entry.Value);
             using var dialog = new System.Windows.Forms.ColorDialog
             {
-                Color = System.Drawing.Color.FromArgb(
-                    currentColor.R, currentColor.G, currentColor.B),
                 AllowFullOpen = true,
                 AnyColor = true,
                 FullOpen = true,
@@ -168,9 +169,9 @@ public partial class WorkspaceAdminWindow : Window
                 return;
 
             // Диалог Windows выбирает RGB; исходная прозрачность параметра сохраняется.
-            MediaColor selectedColor = MediaColor.FromArgb(
-                currentColor.A, dialog.Color.R, dialog.Color.G, dialog.Color.B);
-            ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColor.ToString());
+            string selectedColorValue =
+                $"#{currentColor.A:X2}{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}";
+            ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColorValue);
 
             LoadSelectedObject();
             PaletteList.SelectedItem = PaletteList.Items
