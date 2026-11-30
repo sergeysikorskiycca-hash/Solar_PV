@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace ExplorerTemplate.WorkspaceAdmin;
 
@@ -12,6 +14,8 @@ public partial class WorkspaceTextAdminWindow : Window
     private readonly TextBlock _target;
     private readonly string _textId;
     private readonly WorkspaceAdminSettings _settings;
+    private WorkspacePaletteEntry _originalForegroundEntry = null!;
+    private WorkspacePaletteEntry _originalBackgroundEntry = null!;
 
     public WorkspaceTextAdminWindow(MainWindow owner, TextBlock target, string textId)
     {
@@ -21,30 +25,85 @@ public partial class WorkspaceTextAdminWindow : Window
         _settings = WorkspaceAdminStore.Load();
         InitializeComponent();
 
-        var colors = ThemeManager.ReadWorkspaceColors();
-        var paletteKeys = new[] { "" }.Concat(colors.Keys.OrderBy(x => x, StringComparer.Ordinal)).ToArray();
-        ForegroundKeyBox.ItemsSource = paletteKeys;
-        BackgroundKeyBox.ItemsSource = paletteKeys;
-
         FontFamilyBox.ItemsSource = new[]
         {
             "Segoe UI", "Arial", "Tahoma", "Verdana", "Consolas", "Times New Roman"
         };
         TextValueBox.Text = _target.Text;
+        TargetTitleText.Text = string.IsNullOrWhiteSpace(_target.Text)
+            ? "Текстовый элемент рабочей зоны"
+            : _target.Text;
+        Title = $"Редактор текста — {TargetTitleText.Text}";
         FontSizeBox.Text = _target.FontSize.ToString(CultureInfo.InvariantCulture);
         FontFamilyBox.Text = _target.FontFamily.Source;
 
-        if (_settings.Texts.TryGetValue(_textId, out WorkspaceTextSettings? saved))
+        _settings.Texts.TryGetValue(_textId, out WorkspaceTextSettings? saved);
+        PopulatePaletteSelectors(saved?.ForegroundPaletteKey, saved?.BackgroundPaletteKey);
+        VisibleBox.IsChecked = saved?.IsVisible ?? _target.Visibility == Visibility.Visible;
+    }
+
+    private void PopulatePaletteSelectors(string? foregroundKey, string? backgroundKey)
+    {
+        var colors = ThemeManager.ReadWorkspaceColors();
+        WorkspacePaletteEntry[] paletteEntries = colors
+            .OrderBy(x => x.Key, StringComparer.Ordinal)
+            .Select(x => new WorkspacePaletteEntry(
+                x.Key,
+                WorkspaceAdminWindow.GetPaletteDisplayName(x.Key, string.Empty),
+                x.Value,
+                new SolidColorBrush(WorkspaceAdminWindow.ParseColor(x.Value))))
+            .ToArray();
+
+        _originalForegroundEntry = new WorkspacePaletteEntry(
+            string.Empty, "Исходный цвет текста (без изменения)", string.Empty, _target.Foreground);
+        _originalBackgroundEntry = new WorkspacePaletteEntry(
+            string.Empty, "Исходный фон (без изменения)", string.Empty, _target.Background);
+
+        ForegroundPaletteBox.ItemsSource = new[] { _originalForegroundEntry }.Concat(paletteEntries).ToArray();
+        BackgroundPaletteBox.ItemsSource = new[] { _originalBackgroundEntry }.Concat(paletteEntries).ToArray();
+
+        ForegroundPaletteBox.SelectedItem = paletteEntries.FirstOrDefault(x =>
+            string.Equals(x.Key, foregroundKey, StringComparison.Ordinal)) ?? _originalForegroundEntry;
+        BackgroundPaletteBox.SelectedItem = paletteEntries.FirstOrDefault(x =>
+            string.Equals(x.Key, backgroundKey, StringComparison.Ordinal)) ?? _originalBackgroundEntry;
+    }
+
+    private void ChooseForegroundColor_Click(object sender, RoutedEventArgs e) =>
+        ChoosePaletteColor(ForegroundPaletteBox);
+
+    private void ChooseBackgroundColor_Click(object sender, RoutedEventArgs e) =>
+        ChoosePaletteColor(BackgroundPaletteBox);
+
+    private void ChoosePaletteColor(ComboBox paletteSelector)
+    {
+        if (paletteSelector.SelectedItem is not WorkspacePaletteEntry entry ||
+            string.IsNullOrWhiteSpace(entry.Key))
         {
-            ForegroundKeyBox.SelectedItem = saved.ForegroundPaletteKey ?? "";
-            BackgroundKeyBox.SelectedItem = saved.BackgroundPaletteKey ?? "";
-            VisibleBox.IsChecked = saved.IsVisible ?? _target.Visibility == Visibility.Visible;
+            StatusText.Text = "Сначала выберите цветной образец из списка.";
+            return;
         }
-        else
+
+        try
         {
-            ForegroundKeyBox.SelectedIndex = 0;
-            BackgroundKeyBox.SelectedIndex = 0;
-            VisibleBox.IsChecked = _target.Visibility == Visibility.Visible;
+            var ownerHandle = new WindowInteropHelper(this).Handle;
+            if (!NativeColorDialog.TryChoose(
+                    WorkspaceAdminWindow.ParseColor(entry.Value),
+                    ownerHandle,
+                    out string selectedColorValue))
+                return;
+
+            string? foregroundKey = (ForegroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key;
+            string? backgroundKey = (BackgroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key;
+
+            WorkspaceAdminStore.ExecuteChange(() =>
+                ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColorValue));
+
+            PopulatePaletteSelectors(foregroundKey, backgroundKey);
+            StatusText.Text = $"Цвет «{entry.DisplayName}» изменён и сохранён в общей палитре.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Не удалось изменить цвет: {ex.Message}";
         }
     }
 
@@ -65,13 +124,15 @@ public partial class WorkspaceTextAdminWindow : Window
             return;
         }
 
+        string? foregroundKey = (ForegroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key;
+        string? backgroundKey = (BackgroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key;
         _settings.Texts[_textId] = new WorkspaceTextSettings
         {
             Text = TextValueBox.Text,
             FontSize = fontSize,
             FontFamily = fontFamily,
-            ForegroundPaletteKey = ForegroundKeyBox.SelectedItem as string,
-            BackgroundPaletteKey = BackgroundKeyBox.SelectedItem as string,
+            ForegroundPaletteKey = string.IsNullOrWhiteSpace(foregroundKey) ? null : foregroundKey,
+            BackgroundPaletteKey = string.IsNullOrWhiteSpace(backgroundKey) ? null : backgroundKey,
             IsVisible = VisibleBox.IsChecked == true
         };
 
