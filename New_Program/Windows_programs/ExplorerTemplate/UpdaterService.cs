@@ -434,6 +434,525 @@ function Merge-PaletteValues {
         }
         foreach ($property in $current.colors.PSObject.Properties) {
             $oldProperty = $previous.colors.PSObject.Properties[$property.Name]
+            if ($null -eq $oldProperty) {
+                $legacyKey = $property.Name
+                if ($legacyKey -match '^trees\.tree[123]\.(.+)
+        $json = $current | ConvertTo-Json -Depth 100
+        [System.IO.File]::WriteAllText($targetPath, $json, [System.Text.UTF8Encoding]::new($false))
+
+        if ($relativePath -eq 'themes/workspace/colors.json') {
+            $readmePath = Join-Path $cfg.InstallPath 'themes/workspace/README.md'
+            if (Test-Path -LiteralPath $readmePath -PathType Leaf) {
+                $lines = [System.IO.File]::ReadAllLines($readmePath)
+                foreach ($paletteEntry in $current.colors.PSObject.Properties) {
+                    for ($lineIndex = 0; $lineIndex -lt $lines.Length; $lineIndex++) {
+                        if (!$lines[$lineIndex].StartsWith('|')) { continue }
+                        $columns = $lines[$lineIndex].Split('|')
+                        if ($columns.Length -ge 7 -and
+                            $columns[1].Trim() -eq ('`' + $paletteEntry.Name + '`')) {
+                            $columns[2] = ' `' + [string]$paletteEntry.Value + '` '
+                            $lines[$lineIndex] = [string]::Join('|', $columns)
+                            break
+                        }
+                    }
+                }
+                [System.IO.File]::WriteAllLines(
+                    $readmePath, $lines, [System.Text.UTF8Encoding]::new($false))
+            }
+        }
+    }
+}
+function Restore-Payload([string]$Backup) {
+    if (!(Test-Path -LiteralPath $Backup -PathType Container)) {
+        throw "Резервная копия не найдена: $Backup"
+    }
+    if ($script:PaletteValues.Count -eq 0) {
+        Capture-PaletteValues
+    }
+    Clear-Payload $cfg.InstallPath
+    Copy-Payload $Backup $cfg.InstallPath
+    Merge-PaletteValues
+    $exe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {
+        throw "В восстановленной копии отсутствует $($cfg.ExecutableName)"
+    }
+}
+function Start-InstalledApp([string[]]$Arguments = @()) {
+    $exe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {
+        throw "Не найден исполняемый файл: $exe"
+    }
+    if ($Arguments.Count -gt 0) {
+        Start-Process -FilePath $exe -WorkingDirectory $cfg.InstallPath -ArgumentList $Arguments -PassThru
+    } else {
+        Start-Process -FilePath $exe -WorkingDirectory $cfg.InstallPath -PassThru
+    }
+}
+function Stop-NewProcess {
+    if ($null -ne $newProcess) {
+        try {
+            $newProcess.Refresh()
+            if (!$newProcess.HasExited) {
+                Write-Log "Новая версия всё ещё работает; завершаю её перед восстановлением файлов."
+                Stop-Process -Id $newProcess.Id -Force -ErrorAction Stop
+                $newProcess.WaitForExit(10000) | Out-Null
+            }
+        } catch {
+            Write-Log ("Не удалось завершить процесс новой версии: " + ($_ | Out-String))
+        }
+    }
+}
+
+try {
+    Write-Log "Помощник запущен. Режим: $($cfg.Mode). PID основного приложения: $($cfg.ProcessId)"
+    Write-Log "Папка программы: $($cfg.InstallPath)"
+    Write-Log "Журнал: $($cfg.LogPath)"
+    Set-Step 'Ожидание завершения основной программы' 5
+    if ($cfg.ProcessId -gt 0) {
+        $waitDeadline = (Get-Date).AddSeconds(120)
+        $nextWaitLog = (Get-Date).AddSeconds(5)
+        while (Get-Process -Id ([int]$cfg.ProcessId) -ErrorAction SilentlyContinue) {
+            if ((Get-Date) -ge $waitDeadline) {
+                $mainProcessAlive = $true
+                throw "Основной процесс не завершился за 120 секунд; файлы не изменялись."
+            }
+            if ((Get-Date) -ge $nextWaitLog) {
+                Write-Log "Основная программа ещё закрывается; ожидание продолжается."
+                $nextWaitLog = (Get-Date).AddSeconds(5)
+            }
+            Start-Sleep -Milliseconds 300
+        }
+    }
+    Write-Log "Основная программа закрыта."
+
+    if ($cfg.Mode -eq 'rollback') {
+        Set-Step 'Подготовка безопасной копии перед ручным откатом' 10
+        if (!(Test-Path -LiteralPath $cfg.BackupPath -PathType Container)) {
+            throw "Резервная копия для отката не найдена: $($cfg.BackupPath)"
+        }
+        $safetyBackup = Join-Path $cfg.BackupRoot ("_pre-rollback_" + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + "_" + [Guid]::NewGuid().ToString('N'))
+        Copy-Payload $cfg.InstallPath $safetyBackup
+        Set-Step 'Восстановление выбранной версии' 55
+        try {
+            Restore-Payload $cfg.BackupPath
+            Set-Step 'Запуск восстановленной версии' 90
+            $rollbackProcess = Start-InstalledApp
+            Start-Sleep -Seconds 3
+            $rollbackProcess.Refresh()
+            if ($rollbackProcess.HasExited) {
+                throw "Восстановленная программа завершилась сразу после запуска (код $($rollbackProcess.ExitCode))."
+            }
+            Write-Log "Ручной откат завершён. PID запущенной программы: $($rollbackProcess.Id). Data сохранён."
+            exit 0
+        } catch {
+            Write-Log ("Ошибка ручного отката: " + ($_ | Out-String))
+            Set-Step 'Восстановление состояния до ручного отката' 75
+            Restore-Payload $safetyBackup
+            $recoveryProcess = Start-InstalledApp
+            Write-Log "Исходная версия восстановлена после неудачного ручного отката. PID: $($recoveryProcess.Id)."
+            throw
+        }
+    }
+
+    Set-Step 'Проверка архива обновления' 15
+    if (!(Test-Path -LiteralPath $cfg.ArchivePath -PathType Leaf)) {
+        throw "Архив обновления не найден: $($cfg.ArchivePath)"
+    }
+    if (Test-Path -LiteralPath $stage) {
+        Remove-Item -LiteralPath $stage -Recurse -Force
+    }
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    Set-Step 'Распаковка архива' 25
+    Expand-Archive -LiteralPath $cfg.ArchivePath -DestinationPath $stage -Force
+
+    $payload = $stage
+    $exeInStage = Join-Path $payload $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $exeInStage -PathType Leaf)) {
+        $nested = @(Get-ChildItem -LiteralPath $stage -Directory)
+        if ($nested.Count -eq 1 -and
+            (Test-Path -LiteralPath (Join-Path $nested[0].FullName $cfg.ExecutableName) -PathType Leaf)) {
+            $payload = $nested[0].FullName
+            $exeInStage = Join-Path $payload $cfg.ExecutableName
+        } else {
+            throw "В архиве отсутствует $($cfg.ExecutableName) в корне или единственной вложенной папке."
+        }
+    }
+    if ((Get-Item -LiteralPath $exeInStage).Length -le 0) {
+        throw "Исполняемый файл в архиве пуст."
+    }
+    Write-Log "Архив распакован. Папка содержимого: $payload"
+
+    Set-Step 'Создание резервной копии' 45
+    New-Item -ItemType Directory -Force -Path $cfg.BackupRoot | Out-Null
+    if (Test-Path -LiteralPath $cfg.BackupPath) {
+        throw "Папка резервной копии уже существует: $($cfg.BackupPath)"
+    }
+    Copy-Payload $cfg.InstallPath $cfg.BackupPath
+    if (!(Test-Path -LiteralPath (Join-Path $cfg.BackupPath $cfg.ExecutableName) -PathType Leaf)) {
+        throw "Не удалось создать полную резервную копию программы."
+    }
+    $backupReady = $true
+    Write-Log "Резервная копия создана: $($cfg.BackupPath)"
+
+    Set-Step 'Замена файлов программы' 70
+    $installModified = $true
+    Capture-PaletteValues
+    Clear-Payload $cfg.InstallPath
+    Copy-Payload $payload $cfg.InstallPath
+    Merge-PaletteValues
+
+    $newExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $newExe -PathType Leaf)) {
+        throw "После копирования не найден $($cfg.ExecutableName)."
+    }
+    if ((Get-Item -LiteralPath $newExe).Length -ne (Get-Item -LiteralPath $exeInStage).Length) {
+        throw "Размер установленного EXE не совпадает с файлом из архива."
+    }
+    Write-Log "Файлы новой версии скопированы и проверены."
+
+    Set-Step 'Запуск и проверка новой версии' 90
+    if (Test-Path -LiteralPath $cfg.ConfirmPath) {
+        Remove-Item -LiteralPath $cfg.ConfirmPath -Force
+    }
+    $confirmArgument = '"' + $cfg.ConfirmPath + '"'
+    $newProcess = Start-Process -FilePath $newExe -WorkingDirectory $cfg.InstallPath -ArgumentList @('--update-confirm', $confirmArgument) -PassThru
+    Write-Log "Новая версия запущена. PID: $($newProcess.Id). Ожидается подтверждение запуска."
+
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline -and !(Test-Path -LiteralPath $cfg.ConfirmPath -PathType Leaf)) {
+        $newProcess.Refresh()
+        if ($newProcess.HasExited) {
+            throw "Новая версия завершилась до подтверждения запуска. Код завершения: $($newProcess.ExitCode)."
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    if (!(Test-Path -LiteralPath $cfg.ConfirmPath -PathType Leaf)) {
+        throw "Новая версия не подтвердила успешный запуск за 60 секунд."
+    }
+    $newProcess.Refresh()
+    if ($newProcess.HasExited) {
+        throw "Новая версия завершилась сразу после отправки подтверждения. Код завершения: $($newProcess.ExitCode)."
+    }
+    Write-Log "Обновление до версии $($cfg.TargetVersion) завершено. Новая программа работает (PID $($newProcess.Id)). Data сохранён."
+    Write-Progress -Activity 'Обновление ExplorerTemplate' -Completed
+}
+catch {
+    Write-Log ("КРИТИЧЕСКАЯ ОШИБКА на этапе '$step': " + ($_ | Out-String))
+    if ($cfg.Mode -eq 'update') {
+        Stop-NewProcess
+        $recoverySucceeded = $true
+        if ($backupReady -and $installModified) {
+            Set-Step 'Автоматическое восстановление предыдущей версии' 75
+            try {
+                Restore-Payload $cfg.BackupPath
+                Write-Log "Предыдущая версия восстановлена из резервной копии."
+            } catch {
+                $recoverySucceeded = $false
+                Write-Log ("ОШИБКА ВОССТАНОВЛЕНИЯ предыдущей версии: " + ($_ | Out-String))
+            }
+        }
+        if ($recoverySucceeded) {
+            $oldExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+            $mainStillRunning = $false
+            if ($cfg.ProcessId -gt 0 -and (Get-Process -Id ([int]$cfg.ProcessId) -ErrorAction SilentlyContinue)) {
+                $mainStillRunning = $true
+            }
+            if (!$mainStillRunning -and (Test-Path -LiteralPath $oldExe -PathType Leaf)) {
+                try {
+                    Set-Step 'Повторный запуск предыдущей версии' 90
+                    $oldProcess = Start-InstalledApp
+                    Start-Sleep -Seconds 3
+                    $oldProcess.Refresh()
+                    if ($oldProcess.HasExited) {
+                        throw "Предыдущая версия завершилась сразу после запуска (код $($oldProcess.ExitCode))."
+                    }
+                    Write-Log "Предыдущая версия успешно запущена после сбоя обновления. PID: $($oldProcess.Id)."
+                } catch {
+                    Write-Log ("Не удалось повторно запустить предыдущую версию: " + ($_ | Out-String))
+                }
+            } elseif ($mainStillRunning) {
+                Write-Log "Основной процесс всё ещё работает; повторный запуск не требуется."
+            }
+        } else {
+            Write-Log "Автоматическое восстановление не подтверждено. Не запускаю потенциально повреждённую установку."
+        }
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $stage) {
+        try { Remove-Item -LiteralPath $stage -Recurse -Force } catch {
+            Write-Log ("Не удалось удалить временную папку: " + ($_ | Out-String))
+        }
+    }
+    Write-Host ''
+    Write-Host 'Работа помощника завершена. Журнал:'
+    Write-Host $cfg.LogPath
+    Read-Host 'Нажмите Enter, чтобы закрыть это окно'
+}
+""";
+}
+) {
+                    $legacyKey = 'trees.' + $Matches[1]
+                } elseif ($legacyKey -match '^solarPanels\.panel[12]\.(.+)
+        $json = $current | ConvertTo-Json -Depth 100
+        [System.IO.File]::WriteAllText($targetPath, $json, [System.Text.UTF8Encoding]::new($false))
+
+        if ($relativePath -eq 'themes/workspace/colors.json') {
+            $readmePath = Join-Path $cfg.InstallPath 'themes/workspace/README.md'
+            if (Test-Path -LiteralPath $readmePath -PathType Leaf) {
+                $lines = [System.IO.File]::ReadAllLines($readmePath)
+                foreach ($paletteEntry in $current.colors.PSObject.Properties) {
+                    for ($lineIndex = 0; $lineIndex -lt $lines.Length; $lineIndex++) {
+                        if (!$lines[$lineIndex].StartsWith('|')) { continue }
+                        $columns = $lines[$lineIndex].Split('|')
+                        if ($columns.Length -ge 7 -and
+                            $columns[1].Trim() -eq ('`' + $paletteEntry.Name + '`')) {
+                            $columns[2] = ' `' + [string]$paletteEntry.Value + '` '
+                            $lines[$lineIndex] = [string]::Join('|', $columns)
+                            break
+                        }
+                    }
+                }
+                [System.IO.File]::WriteAllLines(
+                    $readmePath, $lines, [System.Text.UTF8Encoding]::new($false))
+            }
+        }
+    }
+}
+function Restore-Payload([string]$Backup) {
+    if (!(Test-Path -LiteralPath $Backup -PathType Container)) {
+        throw "Резервная копия не найдена: $Backup"
+    }
+    if ($script:PaletteValues.Count -eq 0) {
+        Capture-PaletteValues
+    }
+    Clear-Payload $cfg.InstallPath
+    Copy-Payload $Backup $cfg.InstallPath
+    Merge-PaletteValues
+    $exe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {
+        throw "В восстановленной копии отсутствует $($cfg.ExecutableName)"
+    }
+}
+function Start-InstalledApp([string[]]$Arguments = @()) {
+    $exe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {
+        throw "Не найден исполняемый файл: $exe"
+    }
+    if ($Arguments.Count -gt 0) {
+        Start-Process -FilePath $exe -WorkingDirectory $cfg.InstallPath -ArgumentList $Arguments -PassThru
+    } else {
+        Start-Process -FilePath $exe -WorkingDirectory $cfg.InstallPath -PassThru
+    }
+}
+function Stop-NewProcess {
+    if ($null -ne $newProcess) {
+        try {
+            $newProcess.Refresh()
+            if (!$newProcess.HasExited) {
+                Write-Log "Новая версия всё ещё работает; завершаю её перед восстановлением файлов."
+                Stop-Process -Id $newProcess.Id -Force -ErrorAction Stop
+                $newProcess.WaitForExit(10000) | Out-Null
+            }
+        } catch {
+            Write-Log ("Не удалось завершить процесс новой версии: " + ($_ | Out-String))
+        }
+    }
+}
+
+try {
+    Write-Log "Помощник запущен. Режим: $($cfg.Mode). PID основного приложения: $($cfg.ProcessId)"
+    Write-Log "Папка программы: $($cfg.InstallPath)"
+    Write-Log "Журнал: $($cfg.LogPath)"
+    Set-Step 'Ожидание завершения основной программы' 5
+    if ($cfg.ProcessId -gt 0) {
+        $waitDeadline = (Get-Date).AddSeconds(120)
+        $nextWaitLog = (Get-Date).AddSeconds(5)
+        while (Get-Process -Id ([int]$cfg.ProcessId) -ErrorAction SilentlyContinue) {
+            if ((Get-Date) -ge $waitDeadline) {
+                $mainProcessAlive = $true
+                throw "Основной процесс не завершился за 120 секунд; файлы не изменялись."
+            }
+            if ((Get-Date) -ge $nextWaitLog) {
+                Write-Log "Основная программа ещё закрывается; ожидание продолжается."
+                $nextWaitLog = (Get-Date).AddSeconds(5)
+            }
+            Start-Sleep -Milliseconds 300
+        }
+    }
+    Write-Log "Основная программа закрыта."
+
+    if ($cfg.Mode -eq 'rollback') {
+        Set-Step 'Подготовка безопасной копии перед ручным откатом' 10
+        if (!(Test-Path -LiteralPath $cfg.BackupPath -PathType Container)) {
+            throw "Резервная копия для отката не найдена: $($cfg.BackupPath)"
+        }
+        $safetyBackup = Join-Path $cfg.BackupRoot ("_pre-rollback_" + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + "_" + [Guid]::NewGuid().ToString('N'))
+        Copy-Payload $cfg.InstallPath $safetyBackup
+        Set-Step 'Восстановление выбранной версии' 55
+        try {
+            Restore-Payload $cfg.BackupPath
+            Set-Step 'Запуск восстановленной версии' 90
+            $rollbackProcess = Start-InstalledApp
+            Start-Sleep -Seconds 3
+            $rollbackProcess.Refresh()
+            if ($rollbackProcess.HasExited) {
+                throw "Восстановленная программа завершилась сразу после запуска (код $($rollbackProcess.ExitCode))."
+            }
+            Write-Log "Ручной откат завершён. PID запущенной программы: $($rollbackProcess.Id). Data сохранён."
+            exit 0
+        } catch {
+            Write-Log ("Ошибка ручного отката: " + ($_ | Out-String))
+            Set-Step 'Восстановление состояния до ручного отката' 75
+            Restore-Payload $safetyBackup
+            $recoveryProcess = Start-InstalledApp
+            Write-Log "Исходная версия восстановлена после неудачного ручного отката. PID: $($recoveryProcess.Id)."
+            throw
+        }
+    }
+
+    Set-Step 'Проверка архива обновления' 15
+    if (!(Test-Path -LiteralPath $cfg.ArchivePath -PathType Leaf)) {
+        throw "Архив обновления не найден: $($cfg.ArchivePath)"
+    }
+    if (Test-Path -LiteralPath $stage) {
+        Remove-Item -LiteralPath $stage -Recurse -Force
+    }
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    Set-Step 'Распаковка архива' 25
+    Expand-Archive -LiteralPath $cfg.ArchivePath -DestinationPath $stage -Force
+
+    $payload = $stage
+    $exeInStage = Join-Path $payload $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $exeInStage -PathType Leaf)) {
+        $nested = @(Get-ChildItem -LiteralPath $stage -Directory)
+        if ($nested.Count -eq 1 -and
+            (Test-Path -LiteralPath (Join-Path $nested[0].FullName $cfg.ExecutableName) -PathType Leaf)) {
+            $payload = $nested[0].FullName
+            $exeInStage = Join-Path $payload $cfg.ExecutableName
+        } else {
+            throw "В архиве отсутствует $($cfg.ExecutableName) в корне или единственной вложенной папке."
+        }
+    }
+    if ((Get-Item -LiteralPath $exeInStage).Length -le 0) {
+        throw "Исполняемый файл в архиве пуст."
+    }
+    Write-Log "Архив распакован. Папка содержимого: $payload"
+
+    Set-Step 'Создание резервной копии' 45
+    New-Item -ItemType Directory -Force -Path $cfg.BackupRoot | Out-Null
+    if (Test-Path -LiteralPath $cfg.BackupPath) {
+        throw "Папка резервной копии уже существует: $($cfg.BackupPath)"
+    }
+    Copy-Payload $cfg.InstallPath $cfg.BackupPath
+    if (!(Test-Path -LiteralPath (Join-Path $cfg.BackupPath $cfg.ExecutableName) -PathType Leaf)) {
+        throw "Не удалось создать полную резервную копию программы."
+    }
+    $backupReady = $true
+    Write-Log "Резервная копия создана: $($cfg.BackupPath)"
+
+    Set-Step 'Замена файлов программы' 70
+    $installModified = $true
+    Capture-PaletteValues
+    Clear-Payload $cfg.InstallPath
+    Copy-Payload $payload $cfg.InstallPath
+    Merge-PaletteValues
+
+    $newExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+    if (!(Test-Path -LiteralPath $newExe -PathType Leaf)) {
+        throw "После копирования не найден $($cfg.ExecutableName)."
+    }
+    if ((Get-Item -LiteralPath $newExe).Length -ne (Get-Item -LiteralPath $exeInStage).Length) {
+        throw "Размер установленного EXE не совпадает с файлом из архива."
+    }
+    Write-Log "Файлы новой версии скопированы и проверены."
+
+    Set-Step 'Запуск и проверка новой версии' 90
+    if (Test-Path -LiteralPath $cfg.ConfirmPath) {
+        Remove-Item -LiteralPath $cfg.ConfirmPath -Force
+    }
+    $confirmArgument = '"' + $cfg.ConfirmPath + '"'
+    $newProcess = Start-Process -FilePath $newExe -WorkingDirectory $cfg.InstallPath -ArgumentList @('--update-confirm', $confirmArgument) -PassThru
+    Write-Log "Новая версия запущена. PID: $($newProcess.Id). Ожидается подтверждение запуска."
+
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline -and !(Test-Path -LiteralPath $cfg.ConfirmPath -PathType Leaf)) {
+        $newProcess.Refresh()
+        if ($newProcess.HasExited) {
+            throw "Новая версия завершилась до подтверждения запуска. Код завершения: $($newProcess.ExitCode)."
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    if (!(Test-Path -LiteralPath $cfg.ConfirmPath -PathType Leaf)) {
+        throw "Новая версия не подтвердила успешный запуск за 60 секунд."
+    }
+    $newProcess.Refresh()
+    if ($newProcess.HasExited) {
+        throw "Новая версия завершилась сразу после отправки подтверждения. Код завершения: $($newProcess.ExitCode)."
+    }
+    Write-Log "Обновление до версии $($cfg.TargetVersion) завершено. Новая программа работает (PID $($newProcess.Id)). Data сохранён."
+    Write-Progress -Activity 'Обновление ExplorerTemplate' -Completed
+}
+catch {
+    Write-Log ("КРИТИЧЕСКАЯ ОШИБКА на этапе '$step': " + ($_ | Out-String))
+    if ($cfg.Mode -eq 'update') {
+        Stop-NewProcess
+        $recoverySucceeded = $true
+        if ($backupReady -and $installModified) {
+            Set-Step 'Автоматическое восстановление предыдущей версии' 75
+            try {
+                Restore-Payload $cfg.BackupPath
+                Write-Log "Предыдущая версия восстановлена из резервной копии."
+            } catch {
+                $recoverySucceeded = $false
+                Write-Log ("ОШИБКА ВОССТАНОВЛЕНИЯ предыдущей версии: " + ($_ | Out-String))
+            }
+        }
+        if ($recoverySucceeded) {
+            $oldExe = Join-Path $cfg.InstallPath $cfg.ExecutableName
+            $mainStillRunning = $false
+            if ($cfg.ProcessId -gt 0 -and (Get-Process -Id ([int]$cfg.ProcessId) -ErrorAction SilentlyContinue)) {
+                $mainStillRunning = $true
+            }
+            if (!$mainStillRunning -and (Test-Path -LiteralPath $oldExe -PathType Leaf)) {
+                try {
+                    Set-Step 'Повторный запуск предыдущей версии' 90
+                    $oldProcess = Start-InstalledApp
+                    Start-Sleep -Seconds 3
+                    $oldProcess.Refresh()
+                    if ($oldProcess.HasExited) {
+                        throw "Предыдущая версия завершилась сразу после запуска (код $($oldProcess.ExitCode))."
+                    }
+                    Write-Log "Предыдущая версия успешно запущена после сбоя обновления. PID: $($oldProcess.Id)."
+                } catch {
+                    Write-Log ("Не удалось повторно запустить предыдущую версию: " + ($_ | Out-String))
+                }
+            } elseif ($mainStillRunning) {
+                Write-Log "Основной процесс всё ещё работает; повторный запуск не требуется."
+            }
+        } else {
+            Write-Log "Автоматическое восстановление не подтверждено. Не запускаю потенциально повреждённую установку."
+        }
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $stage) {
+        try { Remove-Item -LiteralPath $stage -Recurse -Force } catch {
+            Write-Log ("Не удалось удалить временную папку: " + ($_ | Out-String))
+        }
+    }
+    Write-Host ''
+    Write-Host 'Работа помощника завершена. Журнал:'
+    Write-Host $cfg.LogPath
+    Read-Host 'Нажмите Enter, чтобы закрыть это окно'
+}
+""";
+}
+) {
+                    $legacyKey = 'solarPanels.' + $Matches[1]
+                }
+                $oldProperty = $previous.colors.PSObject.Properties[$legacyKey]
+            }
             if ($null -ne $oldProperty) {
                 $property.Value = $oldProperty.Value
             }
