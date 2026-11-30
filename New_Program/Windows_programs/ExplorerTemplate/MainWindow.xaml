@@ -98,12 +98,13 @@
                 <Viewbox Stretch="Fill" StretchDirection="Both"
                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                     <Grid Width="1500" Height="950">
-                        <ContentControl Content="{StaticResource WorkspaceBackground}"
+                        <ContentControl x:Name="WorkspaceBackgroundHost" Content="{StaticResource WorkspaceBackground}"
                                         IsHitTestVisible="False"
+                                        PreviewMouseLeftButtonDown="WorkspaceBackground_PreviewMouseLeftButtonDown"
                                         HorizontalContentAlignment="Stretch"
                                         VerticalContentAlignment="Stretch"/>
                         <Canvas>
-                            <Button Canvas.Left="42" Canvas.Top="185" Width="260" Height="205"
+                            <Button x:Name="HomeEnergyHitTarget" Canvas.Left="42" Canvas.Top="185" Width="260" Height="205"
                                     Background="{DynamicResource Workspace.list.overlay.background}"
                                     BorderBrush="{DynamicResource Workspace.list.overlay.background}"
                                     Opacity="0" Cursor="Hand" Focusable="False"
