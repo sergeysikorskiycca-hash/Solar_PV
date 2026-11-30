@@ -119,10 +119,15 @@ def decode_text_asset(path: Path) -> tuple[str | None, str | None]:
         except (binascii.Error, ValueError) as exc:
             return None, f"некорректный Base64-ресурс ({exc})"
 
-    if raw.startswith(b"\x1f\x8b"):
+    is_gzip = raw.startswith(b"\x1f\x8b")
+    expects_gzip = path.suffix.lower() == ".gz" or path.name.lower().endswith(".gz.b64")
+    if expects_gzip and not is_gzip:
+        return None, "ожидался GZip-контейнер, но сигнатура не найдена"
+
+    if is_gzip:
         try:
             raw = gzip.decompress(raw)
-        except (OSError, EOFError) as exc:
+        except (OSError, EOFError, zlib.error) as exc:
             return None, f"не удалось распаковать GZip-ресурс ({exc})"
 
     try:
