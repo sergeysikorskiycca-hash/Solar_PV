@@ -41,17 +41,6 @@
             </MenuItem>
         </Menu>
 
-        <ToolBarTray DockPanel.Dock="Top" Background="{DynamicResource System.toolbar.background}">
-            <ToolBar Background="{DynamicResource System.toolbar.background}">
-                <Button Content="← Назад" Click="Back_Click" Padding="8,3"/>
-                <Button Content="→ Вперёд" Click="Forward_Click" Padding="8,3"/>
-                <Button Content="↑ Вверх" Click="Up_Click" Padding="8,3"/>
-                <Separator/>
-                <Separator/>
-                <Button Content="Новый файл" Click="NewFile_Click" Padding="8,3"/>
-            </ToolBar>
-        </ToolBarTray>
-
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource System.border}"
                 BorderThickness="0,1,0,1" Background="{DynamicResource System.address.background}" Padding="8,5">
             <DockPanel>
