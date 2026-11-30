@@ -36,6 +36,7 @@ internal static class WorkspaceAdminStore
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     private static string SettingsPath =>
         Path.Combine(UpdaterService.DataDirectory, "Settings", "workspace-admin.json");
+    private static string UndoPath => SettingsPath + ".undo";
 
     public static WorkspaceAdminSettings Load()
     {
@@ -56,8 +57,31 @@ internal static class WorkspaceAdminStore
     public static void Save(WorkspaceAdminSettings settings)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        if (File.Exists(SettingsPath))
+            File.Copy(SettingsPath, UndoPath, true);
+
         string temporaryPath = SettingsPath + ".tmp";
         File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, Options));
         File.Move(temporaryPath, SettingsPath, true);
+    }
+
+    public static WorkspaceAdminSettings Undo()
+    {
+        if (!File.Exists(UndoPath))
+            throw new InvalidOperationException("Нет сохранённого изменения макета или текста для отмены.");
+
+        WorkspaceAdminSettings previous;
+        try
+        {
+            previous = JsonSerializer.Deserialize<WorkspaceAdminSettings>(File.ReadAllText(UndoPath), Options)
+                ?? throw new InvalidDataException("Файл отмены пуст.");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("Файл отмены настроек рабочей зоны повреждён.", ex);
+        }
+
+        File.Move(UndoPath, SettingsPath, true);
+        return previous;
     }
 }
