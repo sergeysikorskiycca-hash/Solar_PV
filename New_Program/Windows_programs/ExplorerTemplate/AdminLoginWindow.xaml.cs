@@ -1,6 +1,5 @@
 using System;
 using System.Windows;
-using ExplorerTemplate.WorkspaceAdmin;
 
 namespace ExplorerTemplate;
 
@@ -37,9 +36,9 @@ public partial class AdminLoginWindow : Window
                 MessageBox.Show("Учётная запись администратора создана и сохранена в Data/Settings.",
                     "Первичная настройка", MessageBoxButton.OK, MessageBoxImage.Information);
 
-            var adminWindow = new WorkspaceAdminWindow { Owner = Owner };
-            Hide();
-            adminWindow.ShowDialog();
+            if (Owner is MainWindow mainWindow)
+                mainWindow.EnableWorkspaceAdminMode();
+
             Close();
         }
         catch (Exception ex)
