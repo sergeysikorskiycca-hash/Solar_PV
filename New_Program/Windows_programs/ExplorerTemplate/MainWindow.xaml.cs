@@ -20,6 +20,7 @@ public partial class MainWindow : Window
         StatusText.Text = UpdaterService.StorageModeMessage;
         _workspaceAdminSettings = WorkspaceAdminStore.Load();
         WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+        WorkspaceBackgroundHost.Loaded += (_, _) => WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
     }
 
     private void LoadWorkspaceBackground()
