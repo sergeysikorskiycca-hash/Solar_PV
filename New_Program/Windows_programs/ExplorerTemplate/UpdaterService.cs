@@ -440,6 +440,27 @@ function Merge-PaletteValues {
         }
         $json = $current | ConvertTo-Json -Depth 100
         [System.IO.File]::WriteAllText($targetPath, $json, [System.Text.UTF8Encoding]::new($false))
+
+        if ($relativePath -eq 'themes/workspace/colors.json') {
+            $readmePath = Join-Path $cfg.InstallPath 'themes/workspace/README.md'
+            if (Test-Path -LiteralPath $readmePath -PathType Leaf) {
+                $lines = [System.IO.File]::ReadAllLines($readmePath)
+                foreach ($paletteEntry in $current.colors.PSObject.Properties) {
+                    for ($lineIndex = 0; $lineIndex -lt $lines.Length; $lineIndex++) {
+                        if (!$lines[$lineIndex].StartsWith('|')) { continue }
+                        $columns = $lines[$lineIndex].Split('|')
+                        if ($columns.Length -ge 7 -and
+                            $columns[1].Trim() -eq ('`' + $paletteEntry.Name + '`')) {
+                            $columns[2] = ' `' + [string]$paletteEntry.Value + '` '
+                            $lines[$lineIndex] = [string]::Join('|', $columns)
+                            break
+                        }
+                    }
+                }
+                [System.IO.File]::WriteAllLines(
+                    $readmePath, $lines, [System.Text.UTF8Encoding]::new($false))
+            }
+        }
     }
 }
 function Restore-Payload([string]$Backup) {
