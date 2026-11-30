@@ -57,14 +57,10 @@ internal static class ThemeManager
 
         string updatedReadme = UpdateWorkspaceReadmeValue(key, value);
         colors[key] = value;
-        string paletteTemporaryPath = WorkspacePalettePath + ".tmp";
-        string readmeTemporaryPath = WorkspaceReadmePath + ".tmp";
-        File.WriteAllText(paletteTemporaryPath,
+        File.WriteAllText(WorkspacePalettePath,
             root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine,
             new UTF8Encoding(false));
-        File.WriteAllText(readmeTemporaryPath, updatedReadme, new UTF8Encoding(false));
-        File.Move(paletteTemporaryPath, WorkspacePalettePath, true);
-        File.Move(readmeTemporaryPath, WorkspaceReadmePath, true);
+        File.WriteAllText(WorkspaceReadmePath, updatedReadme, new UTF8Encoding(false));
 
         Application.Current.Resources["Workspace." + key] = new SolidColorBrush(color);
         Application.Current.Resources["Workspace." + key + ".Color"] = color;
