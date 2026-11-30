@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     internal void DisableWorkspaceAdminMode()
     {
         _isAdministratorMode = false;
+        WorkspaceSceneController.ClearHighlight();
         WorkspaceBackgroundHost.IsHitTestVisible = false;
         HomeEnergyHitTarget.Visibility = Visibility.Visible;
         StatusText.Text = "Режим администратора выключен.";
@@ -67,6 +68,7 @@ public partial class MainWindow : Window
         TextBlock? textBlock = WorkspaceSceneController.FindTextBlock(source);
         if (textBlock?.Tag is string textId)
         {
+            WorkspaceSceneController.Highlight(textBlock);
             if (e.ClickCount >= 2)
             {
                 var textWindow = new WorkspaceTextAdminWindow(this, textBlock, textId) { Owner = this };
@@ -85,6 +87,7 @@ public partial class MainWindow : Window
             return;
 
         var descriptor = WorkspaceObjectRegistry.Find(objectId);
+        WorkspaceSceneController.HighlightObject(WorkspaceBackgroundHost, objectId);
         if (e.ClickCount >= 2)
         {
             var window = new WorkspaceAdminWindow(this, objectId) { Owner = this };
