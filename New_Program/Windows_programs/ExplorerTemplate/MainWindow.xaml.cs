@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         AdminHistoryToolbar.Visibility = Visibility.Visible;
         AdminUndoMenuItem.Visibility = Visibility.Visible;
         AdminRedoMenuItem.Visibility = Visibility.Visible;
+        AdminHistoryMenuSeparator.Visibility = Visibility.Visible;
         RefreshAdminHistoryControls();
         WorkspaceBackgroundHost.IsHitTestVisible = true;
         HomeEnergyHitTarget.Visibility = Visibility.Collapsed;
@@ -65,6 +66,7 @@ public partial class MainWindow : Window
         AdminHistoryToolbar.Visibility = Visibility.Collapsed;
         AdminUndoMenuItem.Visibility = Visibility.Collapsed;
         AdminRedoMenuItem.Visibility = Visibility.Collapsed;
+        AdminHistoryMenuSeparator.Visibility = Visibility.Collapsed;
         StatusText.Text = "Режим администратора выключен. Рабочая программа готова.";
     }
 
