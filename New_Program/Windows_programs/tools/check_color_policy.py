@@ -180,9 +180,14 @@ def validate_documented_keys() -> list[str]:
         except (OSError, UnicodeError, json.JSONDecodeError):
             continue
         colors = palette.get("colors", {}) if isinstance(palette, dict) else {}
-        for key in colors:
-            if not re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(key)}(?![A-Za-z0-9_.-])", readme):
-                errors.append(f"{palette_path}: переменная '{key}' отсутствует в реестре {readme_path}")
+        for key, value in colors.items():
+            documented_row = re.compile(
+                rf"\|\s*\`{re.escape(key)}\`\s*\|\s*\`{re.escape(value)}\`\s*\|"
+            )
+            if not documented_row.search(readme):
+                errors.append(
+                    f"{palette_path}: переменная '{key}' или её значение отсутствует в таблице {readme_path}"
+                )
     return errors
 
 
