@@ -109,6 +109,20 @@ public partial class MainWindow : Window
         StatusText.Text = $"Открыт раздел: {item.Header}";
     }
 
+    private void Undo_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _workspaceAdminSettings = WorkspaceAdminStore.Undo();
+            WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+            StatusText.Text = "Последнее сохранённое изменение расположения или текста отменено.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
     private void Back_Click(object sender, RoutedEventArgs e) =>
         StatusText.Text = "Добавьте сюда историю переходов для кнопки «Назад».";
 
