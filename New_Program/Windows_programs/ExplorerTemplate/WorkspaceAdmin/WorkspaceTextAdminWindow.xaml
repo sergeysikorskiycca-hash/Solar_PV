@@ -2,11 +2,22 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Редактор текста"
-        Width="520" Height="610" MinWidth="460" MinHeight="540"
+        Width="640" Height="740" MinWidth="560" MinHeight="650"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource System.window.background}"
         Foreground="{DynamicResource System.text.primary}"
         FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <DataTemplate x:Key="PaletteSwatchTemplate">
+            <StackPanel Orientation="Horizontal" Margin="4,2">
+                <Border Width="30" Height="19" Margin="0,0,9,0"
+                        Background="{Binding PreviewBrush}"
+                        BorderBrush="{DynamicResource System.border}" BorderThickness="1"
+                        VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -21,7 +32,9 @@
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <TextBlock Text="Текстовый элемент рабочей зоны" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,14"/>
+                <TextBlock x:Name="TargetTitleText" Text="Текстовый элемент рабочей зоны"
+                           FontSize="18" FontWeight="SemiBold" Margin="0,0,0,14"
+                           TextWrapping="Wrap"/>
                 <TextBlock Text="Текст" Margin="0,0,0,4"/>
                 <TextBox x:Name="TextValueBox" MinHeight="64" Padding="6,5"
                          AcceptsReturn="True" TextWrapping="Wrap"
@@ -38,20 +51,45 @@
                           Background="{DynamicResource System.input.background}"
                           Foreground="{DynamicResource System.text.primary}"
                           BorderBrush="{DynamicResource System.border}"/>
-                <TextBlock Text="Цвет текста — ключ WORKSPACE_THEME" Margin="0,12,0,4"/>
-                <ComboBox x:Name="ForegroundKeyBox" Padding="5"
-                          Background="{DynamicResource System.input.background}"
-                          Foreground="{DynamicResource System.text.primary}"
-                          BorderBrush="{DynamicResource System.border}"/>
-                <TextBlock Text="Цвет фона текста — ключ WORKSPACE_THEME" Margin="0,12,0,4"/>
-                <ComboBox x:Name="BackgroundKeyBox" Padding="5"
-                          Background="{DynamicResource System.input.background}"
-                          Foreground="{DynamicResource System.text.primary}"
-                          BorderBrush="{DynamicResource System.border}"/>
+
+                <GroupBox Header="Цвет текста" Margin="0,16,0,0" Padding="10">
+                    <DockPanel LastChildFill="True">
+                        <Button DockPanel.Dock="Right" Content="Изменить цвет…"
+                                MinWidth="130" Padding="8,5" Margin="10,0,0,0"
+                                Background="{DynamicResource System.toolbar.background}"
+                                Foreground="{DynamicResource System.text.primary}"
+                                BorderBrush="{DynamicResource System.border}"
+                                Click="ChooseForegroundColor_Click"/>
+                        <ComboBox x:Name="ForegroundPaletteBox" Padding="4"
+                                  ItemTemplate="{StaticResource PaletteSwatchTemplate}"
+                                  MaxDropDownHeight="300"
+                                  Background="{DynamicResource System.input.background}"
+                                  Foreground="{DynamicResource System.text.primary}"
+                                  BorderBrush="{DynamicResource System.border}"/>
+                    </DockPanel>
+                </GroupBox>
+
+                <GroupBox Header="Цвет фона текста" Margin="0,10,0,0" Padding="10">
+                    <DockPanel LastChildFill="True">
+                        <Button DockPanel.Dock="Right" Content="Изменить цвет…"
+                                MinWidth="130" Padding="8,5" Margin="10,0,0,0"
+                                Background="{DynamicResource System.toolbar.background}"
+                                Foreground="{DynamicResource System.text.primary}"
+                                BorderBrush="{DynamicResource System.border}"
+                                Click="ChooseBackgroundColor_Click"/>
+                        <ComboBox x:Name="BackgroundPaletteBox" Padding="4"
+                                  ItemTemplate="{StaticResource PaletteSwatchTemplate}"
+                                  MaxDropDownHeight="300"
+                                  Background="{DynamicResource System.input.background}"
+                                  Foreground="{DynamicResource System.text.primary}"
+                                  BorderBrush="{DynamicResource System.border}"/>
+                    </DockPanel>
+                </GroupBox>
+
                 <CheckBox x:Name="VisibleBox" Content="Текст видим" Margin="0,14,0,4"
                           Background="{DynamicResource System.input.background}"
                           Foreground="{DynamicResource System.text.primary}"/>
-                <TextBlock Text="Цветовые значения не вводятся здесь: выбираются только существующие ключи центральной палитры." 
+                <TextBlock Text="Цвета показаны образцами с русскими названиями. Изменение выбранного образца обновляет соответствующий цвет общей палитры рабочей зоны и затрагивает все элементы, использующие этот цвет."
                            TextWrapping="Wrap" Margin="0,12,0,0" Opacity="0.85"/>
             </StackPanel>
         </ScrollViewer>
