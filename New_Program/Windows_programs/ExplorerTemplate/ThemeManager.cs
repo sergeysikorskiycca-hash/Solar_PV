@@ -37,6 +37,23 @@ internal static class ThemeManager
             StringComparer.Ordinal);
     }
 
+    internal static (string ColorsJson, string Readme) CaptureWorkspacePaletteState() =>
+        (File.ReadAllText(WorkspacePalettePath), File.ReadAllText(WorkspaceReadmePath));
+
+    internal static void RestoreWorkspacePaletteState(string colorsJson, string readme)
+    {
+        WriteTextAtomically(WorkspacePalettePath, colorsJson);
+        WriteTextAtomically(WorkspaceReadmePath, readme);
+        LoadPalette(WorkspacePalettePath, "Workspace.");
+    }
+
+    private static void WriteTextAtomically(string path, string content)
+    {
+        string temporaryPath = path + ".tmp";
+        File.WriteAllText(temporaryPath, content, new UTF8Encoding(false));
+        File.Move(temporaryPath, path, true);
+    }
+
     public static void UpdateWorkspaceColor(string key, string value)
     {
         if (string.IsNullOrWhiteSpace(key))
