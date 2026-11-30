@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using MediaColor = System.Windows.Media.Color;
 using MediaColorConverter = System.Windows.Media.ColorConverter;
 using MediaSolidColorBrush = System.Windows.Media.SolidColorBrush;
@@ -158,21 +159,13 @@ public partial class WorkspaceAdminWindow : Window
         try
         {
             MediaColor currentColor = ParseColor(entry.Value);
-            using var dialog = new System.Windows.Forms.ColorDialog
-            {
-                AllowFullOpen = true,
-                AnyColor = true,
-                FullOpen = true,
-                SolidColorOnly = true
-            };
-
-            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            var ownerHandle = new WindowInteropHelper(this).Handle;
+            if (!NativeColorDialog.TryChoose(currentColor, ownerHandle, out MediaColor chosenColor))
                 return;
 
-            // Диалог Windows выбирает RGB; исходная прозрачность параметра сохраняется.
-            var chosenRgb = dialog.Color;
+            // Системный диалог выбирает RGB; исходная прозрачность параметра сохраняется.
             string selectedColorValue =
-                $"#{currentColor.A:X2}{chosenRgb.R:X2}{chosenRgb.G:X2}{chosenRgb.B:X2}";
+                $"#{currentColor.A:X2}{chosenColor.R:X2}{chosenColor.G:X2}{chosenColor.B:X2}";
             ThemeManager.UpdateWorkspaceColor(entry.Key, selectedColorValue);
 
             LoadSelectedObject();
