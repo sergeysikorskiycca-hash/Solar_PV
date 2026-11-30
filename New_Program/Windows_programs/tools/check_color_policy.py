@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Reject color literals outside the two approved theme JSON files."""
+"""Enforce the two central color palettes, including encoded text resources."""
 
 from __future__ import annotations
 
+import base64
+import binascii
+import gzip
 import json
 import re
 import sys
@@ -13,16 +16,26 @@ APPROVED_THEME_FILES = {
     Path("themes/system/colors.json"),
     Path("themes/workspace/colors.json"),
 }
+THEME_READMES = {
+    Path("themes/system/README.md"),
+    Path("themes/workspace/README.md"),
+}
+FORBIDDEN_COLOR_STORAGE_NAMES = {
+    "palette.json", "theme.json", "colors.yaml", "colors.yml",
+    "colors.toml", "palette.yaml", "palette.yml", "palette.toml",
+    "theme-colors.json", "color-palette.json",
+}
 IGNORED_DIRS = {
     ".git", ".venv", "venv", "__pycache__", "bin", "obj",
     "node_modules", "dist", "build", "publish", "coverage",
 }
 SOURCE_SUFFIXES = {
-    ".cs", ".xaml", ".axaml", ".razor", ".cshtml",
+    ".cs", ".xaml", ".axaml", ".razor", ".cshtml", ".resx",
     ".css", ".scss", ".sass", ".less",
     ".html", ".htm", ".js", ".jsx", ".ts", ".tsx",
     ".vue", ".svelte", ".svg", ".qml",
-    ".py", ".json", ".xml", ".config",
+    ".py", ".json", ".xml", ".config", ".yaml", ".yml", ".toml",
+    ".gz", ".b64",
 }
 
 HEX = r"#[0-9a-fA-F]{3,8}(?![0-9a-fA-F])"
@@ -65,7 +78,51 @@ def validate_theme_files() -> list[str]:
             continue
         if not isinstance(data, dict) or not isinstance(data.get("colors"), dict):
             errors.append(f"{relative}: ожидается JSON-объект с объектом 'colors'")
+    for relative in sorted(THEME_READMES):
+        if not (ROOT / relative).is_file():
+            errors.append(f"{relative}: обязательная документация палитры отсутствует")
     return errors
+
+
+def validate_color_storage_names() -> list[str]:
+    errors: list[str] = []
+    for path in ROOT.rglob("*"):
+        if not path.is_file() or any(part in IGNORED_DIRS for part in path.parts):
+            continue
+        relative = path.relative_to(ROOT)
+        name = path.name.lower()
+        if name in FORBIDDEN_COLOR_STORAGE_NAMES:
+            errors.append(f"{relative}: запрещён дополнительный файл-хранилище цветовых значений")
+        if name == "colors.json" and relative not in APPROVED_THEME_FILES:
+            errors.append(f"{relative}: colors.json находится вне двух утверждённых каталогов")
+    return errors
+
+
+def decode_text_asset(path: Path) -> str | None:
+    """Read plain text or decode Base64/GZip text assets before scanning."""
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return None
+
+    if path.suffix.lower() == ".b64":
+        try:
+            compact = re.sub(rb"\s+", b"", raw)
+            raw = base64.b64decode(compact, validate=True)
+        except (binascii.Error, ValueError):
+            return None
+
+    if raw.startswith(b"\x1f\x8b"):
+        try:
+            raw = gzip.decompress(raw)
+        except (OSError, EOFError):
+            return None
+
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Non-text binary assets are not source-code containers.
+        return None
 
 
 def scan_sources() -> list[str]:
@@ -80,23 +137,48 @@ def scan_sources() -> list[str]:
             continue
         if relative.as_posix() == "tools/check_color_policy.py":
             continue
-        try:
-            content = path.read_text(encoding="utf-8-sig")
-        except (OSError, UnicodeError):
-            # Binary or non-text assets are not parsed as source files.
+
+        content = decode_text_asset(path)
+        if content is None:
             continue
+
         for line_number, line in enumerate(content.splitlines(), start=1):
             for pattern in PATTERNS:
                 match = pattern.search(line)
                 if match:
                     excerpt = match.group(0).strip()
-                    errors.append(f"{relative}:{line_number}: запрещённое локальное цветовое значение: {excerpt}")
+                    errors.append(
+                        f"{relative}:{line_number}: запрещённое локальное цветовое значение: {excerpt}"
+                    )
                     break
     return errors
 
 
+def validate_documented_keys() -> list[str]:
+    errors: list[str] = []
+    for palette_path, readme_path in (
+        (Path("themes/system/colors.json"), Path("themes/system/README.md")),
+        (Path("themes/workspace/colors.json"), Path("themes/workspace/README.md")),
+    ):
+        try:
+            palette = json.loads((ROOT / palette_path).read_text(encoding="utf-8-sig"))
+            readme = (ROOT / readme_path).read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            continue
+        colors = palette.get("colors", {}) if isinstance(palette, dict) else {}
+        for key in colors:
+            if not re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(key)}(?![A-Za-z0-9_.-])", readme):
+                errors.append(f"{palette_path}: переменная '{key}' отсутствует в реестре {readme_path}")
+    return errors
+
+
 def main() -> int:
-    errors = validate_theme_files() + scan_sources()
+    errors = (
+        validate_theme_files()
+        + validate_color_storage_names()
+        + validate_documented_keys()
+        + scan_sources()
+    )
     if errors:
         print("Проверка централизованной цветовой архитектуры: ОШИБКА")
         for error in errors:
@@ -104,7 +186,8 @@ def main() -> int:
         print("\nПеренесите цветовые значения в один из двух разрешённых файлов themes/*/colors.json.")
         return 1
     print("Проверка централизованной цветовой архитектуры: успешно.")
-    print("Найдены обе центральные палитры; локальные цветовые значения не обнаружены.")
+    print("Подтверждены две центральные палитры, документация ключей и отсутствие локальных цветов.")
+    print("Текстовые ресурсы, включая распознаваемые Base64/GZip-контейнеры, проверены.")
     return 0
 
 
