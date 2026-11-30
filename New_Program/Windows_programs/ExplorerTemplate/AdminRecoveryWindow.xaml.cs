@@ -35,9 +35,21 @@ public partial class AdminRecoveryWindow : Window
                 return;
             }
 
+            bool copied = false;
+            try
+            {
+                Clipboard.SetText(newRecoveryCode);
+                copied = true;
+            }
+            catch
+            {
+                // The code remains visible in the message if clipboard access is unavailable.
+            }
+
             MessageBox.Show(
                 "Пароль администратора изменён. Старый код восстановления больше не действует.\n\n" +
                 "НОВЫЙ КОД ВОССТАНОВЛЕНИЯ:\n" + newRecoveryCode +
+                (copied ? "\n\nКод также скопирован в буфер обмена." : "") +
                 "\n\nЗапишите его и храните отдельно от компьютера. Повторно программа его не покажет.",
                 "Доступ восстановлен", MessageBoxButton.OK, MessageBoxImage.Information);
             DialogResult = true;
