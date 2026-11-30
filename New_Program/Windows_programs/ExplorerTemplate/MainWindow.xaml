@@ -16,7 +16,12 @@
                 <Separator/><MenuItem Header="Сохранить"/><Separator/><MenuItem Header="Выход"/>
             </MenuItem>
             <MenuItem Header="_Правка">
-                <MenuItem Header="Отменить макет/текст" Click="Undo_Click"/><MenuItem Header="Вырезать"/>
+                <MenuItem x:Name="AdminUndoMenuItem" Header="Назад — отменить" Click="Undo_Click"
+                          Visibility="Collapsed"/>
+                <MenuItem x:Name="AdminRedoMenuItem" Header="Вперёд — повторить" Click="Redo_Click"
+                          Visibility="Collapsed"/>
+                <Separator/>
+                <MenuItem Header="Вырезать"/>
                 <MenuItem Header="Копировать"/><MenuItem Header="Вставить"/>
             </MenuItem>
             <MenuItem Header="_Вид">
@@ -40,6 +45,22 @@
                 <MenuItem Header="О программе"/>
             </MenuItem>
         </Menu>
+
+        <ToolBarTray x:Name="AdminHistoryToolbar" DockPanel.Dock="Top" Visibility="Collapsed"
+                     Background="{DynamicResource System.toolbar.background}">
+            <ToolBar Background="{DynamicResource System.toolbar.background}">
+                <Button x:Name="AdminUndoButton" Content="← Назад" Click="Undo_Click"
+                        Padding="10,4" IsEnabled="False"
+                        Background="{DynamicResource System.toolbar.background}"
+                        Foreground="{DynamicResource System.text.primary}"
+                        BorderBrush="{DynamicResource System.border}"/>
+                <Button x:Name="AdminRedoButton" Content="Вперёд →" Click="Redo_Click"
+                        Padding="10,4" IsEnabled="False"
+                        Background="{DynamicResource System.toolbar.background}"
+                        Foreground="{DynamicResource System.text.primary}"
+                        BorderBrush="{DynamicResource System.border}"/>
+            </ToolBar>
+        </ToolBarTray>
 
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource System.border}"
                 BorderThickness="0,1,0,1" Background="{DynamicResource System.address.background}" Padding="8,5">
