@@ -99,37 +99,34 @@ def validate_color_storage_names() -> list[str]:
             and relative not in APPROVED_THEME_FILES
         ):
             errors.append(f"{relative}: запрещён дополнительный файл-хранилище цветовых значений")
-        if name == "colors.json" and relative not in APPROVED_THEME_FILES:
-            errors.append(f"{relative}: colors.json находится вне двух утверждённых каталогов")
     return errors
 
 
-def decode_text_asset(path: Path) -> str | None:
+def decode_text_asset(path: Path) -> tuple[str | None, str | None]:
     """Read plain text or decode Base64/GZip text assets before scanning."""
     try:
         raw = path.read_bytes()
-    except OSError:
-        return None
+    except OSError as exc:
+        return None, f"не удалось прочитать ресурс ({exc})"
 
     if path.suffix.lower() == ".b64":
         try:
             compact = re.sub(rb"\s+", b"", raw)
             raw = base64.b64decode(compact, validate=True)
-        except (binascii.Error, ValueError):
-            return None
+        except (binascii.Error, ValueError) as exc:
+            return None, f"некорректный Base64-ресурс ({exc})"
 
     if raw.startswith(b"\x1f\x8b"):
         try:
             raw = gzip.decompress(raw)
-        except (OSError, EOFError):
-            return None
+        except (OSError, EOFError) as exc:
+            return None, f"не удалось распаковать GZip-ресурс ({exc})"
 
     try:
-        return raw.decode("utf-8-sig")
+        return raw.decode("utf-8-sig"), None
     except UnicodeDecodeError:
         # Non-text binary assets are not source-code containers.
-        return None
-
+        return None, None
 
 def scan_sources() -> list[str]:
     errors: list[str] = []
