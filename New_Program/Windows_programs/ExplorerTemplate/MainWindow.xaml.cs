@@ -38,15 +38,15 @@ public partial class MainWindow : Window
     {
         _isAdministratorMode = true;
         WorkspaceBackgroundHost.IsHitTestVisible = true;
-        HomeEnergyHitTarget.IsEnabled = false;
-        StatusText.Text = "Режим администратора: двойной щелчок по объекту открывает его свойства. Повторный выбор пункта «Администратор» выключит режим.";
+        HomeEnergyHitTarget.Visibility = Visibility.Collapsed;
+        StatusText.Text = "Режим администратора: двойной щелчок по объекту или тексту открывает редактор. Повторный выбор пункта «Администратор» выключит режим.";
     }
 
     internal void DisableWorkspaceAdminMode()
     {
         _isAdministratorMode = false;
         WorkspaceBackgroundHost.IsHitTestVisible = false;
-        HomeEnergyHitTarget.IsEnabled = true;
+        HomeEnergyHitTarget.Visibility = Visibility.Visible;
         StatusText.Text = "Режим администратора выключен.";
     }
 
