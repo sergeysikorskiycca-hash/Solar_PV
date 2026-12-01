@@ -89,6 +89,12 @@
                 <CheckBox x:Name="VisibleBox" Content="Текст видим" Margin="0,14,0,4"
                           Background="{DynamicResource System.input.background}"
                           Foreground="{DynamicResource System.text.primary}"/>
+                <CheckBox x:Name="LockedBox" Content="Закрепить текст (запретить перетаскивание)"
+                          Margin="0,8,0,4"
+                          Background="{DynamicResource System.input.background}"
+                          Foreground="{DynamicResource System.text.primary}"/>
+                <TextBlock Text="Положение текста меняется перетаскиванием ЛКМ на рабочей сцене. Закреплённый текст нельзя случайно сдвинуть."
+                           TextWrapping="Wrap" Margin="0,8,0,0" Opacity="0.85"/>
                 <TextBlock Text="Цвета показаны образцами с русскими названиями. Изменение выбранного образца обновляет соответствующий цвет общей палитры рабочей зоны и затрагивает все элементы, использующие этот цвет."
                            TextWrapping="Wrap" Margin="0,12,0,0" Opacity="0.85"/>
             </StackPanel>
