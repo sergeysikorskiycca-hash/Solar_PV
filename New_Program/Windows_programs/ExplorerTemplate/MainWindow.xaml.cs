@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using ExplorerTemplate.WorkspaceAdmin;
 
 namespace ExplorerTemplate;
@@ -12,6 +14,17 @@ public partial class MainWindow : Window
 {
     private bool _isAdministratorMode;
     private WorkspaceAdminSettings _workspaceAdminSettings = new();
+
+    private UIElement? _dragElement;
+    private IInputElement? _dragCoordinateRoot;
+    private string? _dragObjectId;
+    private string? _dragTextId;
+    private Point _dragStartPointer;
+    private double _dragStartX;
+    private double _dragStartY;
+    private bool _dragMoved;
+
+    internal DependencyObject WorkspaceRoot => WorkspaceBackgroundHost;
 
     public MainWindow(bool isAdministratorMode = false)
     {
@@ -51,11 +64,12 @@ public partial class MainWindow : Window
         RefreshAdminHistoryControls();
         WorkspaceBackgroundHost.IsHitTestVisible = true;
         HomeEnergyHitTarget.Visibility = Visibility.Collapsed;
-        StatusText.Text = "Режим администратора: двойной щелчок по объекту или тексту открывает редактор.";
+        StatusText.Text = "Режим администратора: перетаскивайте объекты ЛКМ; двойной щелчок открывает редактор.";
     }
 
     internal void DisableWorkspaceAdminMode()
     {
+        CancelDrag();
         _isAdministratorMode = false;
         AdministratorMenuItem.Visibility = Visibility.Visible;
         WorkspaceSceneController.ClearHighlight();
@@ -90,11 +104,20 @@ public partial class MainWindow : Window
             {
                 var textWindow = new WorkspaceTextAdminWindow(this, textBlock, textId) { Owner = this };
                 textWindow.ShowDialog();
+                e.Handled = true;
+                return;
             }
-            else
+
+            if (_workspaceAdminSettings.Texts.TryGetValue(textId, out WorkspaceTextSettings? textSettings) &&
+                textSettings.IsLocked)
             {
-                StatusText.Text = "Выбран текстовый элемент. Двойной щелчок — редактор текста.";
+                StatusText.Text = "Текстовый элемент закреплён. Откройте редактор двойным щелчком, чтобы снять закрепление.";
+                e.Handled = true;
+                return;
             }
+
+            BeginDrag(textBlock, textId, null, e);
+            StatusText.Text = "Выбран текстовый элемент. Перетащите его ЛКМ; двойной щелчок — свойства.";
             e.Handled = true;
             return;
         }
@@ -103,18 +126,145 @@ public partial class MainWindow : Window
         if (objectId is null)
             return;
 
+        Canvas? objectCanvas = WorkspaceSceneController.FindObjectCanvas(source);
+        if (objectCanvas is null)
+            return;
+
         var descriptor = WorkspaceObjectRegistry.Find(objectId);
         WorkspaceSceneController.HighlightObject(WorkspaceBackgroundHost, objectId);
         if (e.ClickCount >= 2)
         {
             var window = new WorkspaceAdminWindow(this, objectId) { Owner = this };
             window.ShowDialog();
+            e.Handled = true;
+            return;
         }
-        else
+
+        if (_workspaceAdminSettings.Objects.TryGetValue(objectId, out WorkspaceObjectLayout? objectSettings) &&
+            objectSettings.IsLocked)
         {
-            StatusText.Text = $"Выбран объект: {descriptor?.DisplayName ?? objectId}. Двойной щелчок — свойства.";
+            StatusText.Text = $"Объект «{descriptor?.DisplayName ?? objectId}» закреплён. Откройте редактор двойным щелчком, чтобы снять закрепление.";
+            e.Handled = true;
+            return;
         }
+
+        BeginDrag(objectCanvas, null, objectId, e);
+        StatusText.Text = $"Выбран объект: {descriptor?.DisplayName ?? objectId}. Перетащите его ЛКМ; двойной щелчок — свойства.";
         e.Handled = true;
+    }
+
+    private void BeginDrag(UIElement element, string? textId, string? objectId, MouseButtonEventArgs e)
+    {
+        CancelDrag();
+        DependencyObject? parent = VisualTreeHelper.GetParent(element);
+        _dragCoordinateRoot = parent as IInputElement ?? WorkspaceBackgroundHost;
+        _dragElement = element;
+        _dragTextId = textId;
+        _dragObjectId = objectId;
+        _dragStartPointer = e.GetPosition(_dragCoordinateRoot);
+
+        if (textId is not null)
+        {
+            _workspaceAdminSettings.Texts.TryGetValue(textId, out WorkspaceTextSettings? settings);
+            _dragStartX = settings?.OffsetX ?? 0;
+            _dragStartY = settings?.OffsetY ?? 0;
+        }
+        else if (objectId is not null)
+        {
+            _workspaceAdminSettings.Objects.TryGetValue(objectId, out WorkspaceObjectLayout? settings);
+            _dragStartX = settings?.OffsetX ?? 0;
+            _dragStartY = settings?.OffsetY ?? 0;
+        }
+
+        _dragMoved = false;
+        Mouse.Capture(element, CaptureMode.Element);
+    }
+
+    private void WorkspaceBackground_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragElement is null || _dragCoordinateRoot is null || e.LeftButton != MouseButtonState.Pressed)
+            return;
+
+        Point current = e.GetPosition(_dragCoordinateRoot);
+        Vector delta = current - _dragStartPointer;
+        if (!_dragMoved && Math.Abs(delta.X) < 2 && Math.Abs(delta.Y) < 2)
+            return;
+
+        _dragMoved = true;
+        double offsetX = _dragStartX + delta.X;
+        double offsetY = _dragStartY + delta.Y;
+
+        if (_dragTextId is not null)
+        {
+            if (!_workspaceAdminSettings.Texts.TryGetValue(_dragTextId, out WorkspaceTextSettings? settings))
+            {
+                settings = new WorkspaceTextSettings();
+                _workspaceAdminSettings.Texts[_dragTextId] = settings;
+            }
+            settings.OffsetX = offsetX;
+            settings.OffsetY = offsetY;
+            WorkspaceSceneController.ApplyTextLayout((TextBlock)_dragElement, settings);
+        }
+        else if (_dragObjectId is not null)
+        {
+            if (!_workspaceAdminSettings.Objects.TryGetValue(_dragObjectId, out WorkspaceObjectLayout? layout))
+            {
+                layout = new WorkspaceObjectLayout();
+                _workspaceAdminSettings.Objects[_dragObjectId] = layout;
+            }
+            layout.OffsetX = offsetX;
+            layout.OffsetY = offsetY;
+            WorkspaceSceneController.ApplyObjectLayout((Canvas)_dragElement, layout);
+        }
+    }
+
+    private void WorkspaceBackground_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_dragElement is null)
+            return;
+
+        bool moved = _dragMoved;
+        string? movedObjectId = _dragObjectId;
+        string? movedTextId = _dragTextId;
+        _dragElement = null;
+        _dragCoordinateRoot = null;
+        _dragObjectId = null;
+        _dragTextId = null;
+        _dragMoved = false;
+        Mouse.Capture(null);
+
+        if (!moved)
+            return;
+
+        try
+        {
+            WorkspaceAdminStore.Save(_workspaceAdminSettings);
+            string targetName = movedTextId is not null
+                ? "Текстовый элемент"
+                : WorkspaceObjectRegistry.Find(movedObjectId)?.DisplayName ?? "Объект";
+            StatusText.Text = $"{targetName}: новое положение сохранено. Действие можно отменить.";
+        }
+        catch (Exception ex)
+        {
+            _workspaceAdminSettings = WorkspaceAdminStore.Load();
+            WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+            StatusText.Text = $"Не удалось сохранить положение: {ex.Message}";
+        }
+        RefreshAdminHistoryControls();
+    }
+
+    private void CancelDrag()
+    {
+        if (_dragElement is null)
+            return;
+
+        _dragElement = null;
+        _dragCoordinateRoot = null;
+        _dragObjectId = null;
+        _dragTextId = null;
+        _dragMoved = false;
+        if (Mouse.Captured is UIElement)
+            Mouse.Capture(null);
     }
 
     private void ProjectTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
