@@ -298,12 +298,19 @@ public partial class WorkspaceAdminWindow : Window
 
         System.Windows.Size baseSize = entry.IsGroup
             ? WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, entry.Id)
-            : WorkspaceSceneController.GetElementBaseSize(entry.SceneElement!.Element);
+            : entry.TextElement is not null
+                ? WorkspaceSceneController.GetTextBaseSize(entry.TextElement.Element)
+                : WorkspaceSceneController.GetElementBaseSize(entry.SceneElement!.Element);
         double scaleX = width / baseSize.Width;
         double scaleY = height / baseSize.Height;
-        if (width <= 0 || height <= 0 || scaleX is < 0.1 or > 5 || scaleY is < 0.1 or > 5)
+        bool invalidSize = width <= 0 || height <= 0 ||
+            (entry.TextElement is null && (scaleX is < 0.1 or > 5 || scaleY is < 0.1 or > 5)) ||
+            (entry.TextElement is not null && (width is < 4 or > 2000 || height is < 4 or > 2000));
+        if (invalidSize)
         {
-            StatusText.Text = "Размеры должны соответствовать масштабу от 0,1 до 5 относительно исходного объекта.";
+            StatusText.Text = entry.TextElement is not null
+                ? "Ширина и высота текстового блока должны быть от 4 до 2000."
+                : "Размеры графического элемента должны соответствовать масштабу от 0,1 до 5.";
             return;
         }
 
