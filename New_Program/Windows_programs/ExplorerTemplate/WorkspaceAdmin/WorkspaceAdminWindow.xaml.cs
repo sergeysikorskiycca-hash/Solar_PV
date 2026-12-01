@@ -113,7 +113,7 @@ public partial class WorkspaceAdminWindow : Window
         _ownerWindow = owner;
         _settings = WorkspaceAdminStore.Load();
         InitializeComponent();
-        WorkspaceAdminEntry[] entries = WorkspaceObjectRegistry.All
+        WorkspaceAdminEntry[] allEntries = WorkspaceObjectRegistry.All
             .Select(x => new WorkspaceAdminEntry(
                 x.Id, x.DisplayName, x.Description, "Основные группы", x.PalettePrefix, true, null, null))
             .Concat(WorkspaceSceneController.GetEditableElements(owner.WorkspaceRoot).Select(element =>
@@ -130,13 +130,25 @@ public partial class WorkspaceAdminWindow : Window
                     parent.DisplayName, parent.PalettePrefix, false, null, textElement);
             }))
             .ToArray();
+
+        // Если редактор открыт двойным щелчком по объекту, оставляем в нём только этот объект.
+        WorkspaceAdminEntry[] entries = selectedObjectId is null
+            ? allEntries
+            : allEntries.Where(x => string.Equals(x.Id, selectedObjectId, StringComparison.Ordinal)).ToArray();
+
         var groupedEntries = CollectionViewSource.GetDefaultView(entries);
         groupedEntries.GroupDescriptions?.Add(new PropertyGroupDescription(nameof(WorkspaceAdminEntry.GroupName)));
         ObjectsList.ItemsSource = groupedEntries;
-        if (selectedObjectId is not null)
-            ObjectsList.SelectedItem = entries.FirstOrDefault(x => x.Id == selectedObjectId);
-        if (ObjectsList.SelectedItem is null && ObjectsList.Items.Count > 0)
-            ObjectsList.SelectedIndex = 0;
+
+        if (entries.Length > 0)
+        {
+            ObjectsList.SelectedItem = entries[0];
+            Title = $"Редактирование: {entries[0].DisplayName}";
+        }
+        else if (selectedObjectId is not null)
+        {
+            StatusText.Text = "Не удалось найти выбранный объект сцены.";
+        }
     }
 
     private void ObjectsList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
