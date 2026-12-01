@@ -12,6 +12,7 @@ internal sealed class WorkspaceObjectLayout
     public double ScaleX { get; set; } = 1;
     public double ScaleY { get; set; } = 1;
     public bool IsVisible { get; set; } = true;
+    public bool IsLocked { get; set; }
 }
 
 internal sealed class WorkspaceTextSettings
@@ -22,6 +23,9 @@ internal sealed class WorkspaceTextSettings
     public string? ForegroundPaletteKey { get; set; }
     public string? BackgroundPaletteKey { get; set; }
     public bool? IsVisible { get; set; }
+    public double OffsetX { get; set; }
+    public double OffsetY { get; set; }
+    public bool IsLocked { get; set; }
 }
 
 internal sealed class WorkspaceAdminSettings
