@@ -51,53 +51,88 @@ internal static class WorkspaceSceneController
 
             foreach (Canvas canvas in canvases.Where(x =>
                          x.Tag is string tag && descriptor.VisualTags.Contains(tag, StringComparer.Ordinal)))
-            {
-                canvas.Visibility = layout.IsVisible ? Visibility.Visible : Visibility.Collapsed;
-                var transform = new TransformGroup();
-                transform.Children.Add(new ScaleTransform(layout.ScaleX, layout.ScaleY));
-                transform.Children.Add(new TranslateTransform(layout.OffsetX, layout.OffsetY));
-                canvas.RenderTransformOrigin = new Point(0, 0);
-                canvas.RenderTransform = transform;
-            }
+                ApplyObjectLayout(canvas, layout);
         }
 
         foreach (TextBlock textBlock in FindTaggedTextBlocks(root))
         {
-            if (textBlock.Tag is not string id ||
-                !settings.Texts.TryGetValue(id, out WorkspaceTextSettings? textSettings))
+            if (textBlock.Tag is not string id)
                 continue;
 
-            if (textSettings.Text is not null)
-                textBlock.Text = textSettings.Text;
-            if (textSettings.FontSize.HasValue)
-                textBlock.FontSize = textSettings.FontSize.Value;
-            if (!string.IsNullOrWhiteSpace(textSettings.FontFamily))
-                textBlock.FontFamily = new FontFamily(textSettings.FontFamily);
-            if (!string.IsNullOrWhiteSpace(textSettings.ForegroundPaletteKey))
-                textBlock.SetResourceReference(TextBlock.ForegroundProperty,
-                    "Workspace." + textSettings.ForegroundPaletteKey);
-            if (!string.IsNullOrWhiteSpace(textSettings.BackgroundPaletteKey))
-                textBlock.SetResourceReference(TextBlock.BackgroundProperty,
-                    "Workspace." + textSettings.BackgroundPaletteKey);
-            if (textSettings.IsVisible.HasValue)
-                textBlock.Visibility = textSettings.IsVisible.Value ? Visibility.Visible : Visibility.Collapsed;
+            settings.Texts.TryGetValue(id, out WorkspaceTextSettings? textSettings);
+            ApplyTextLayout(textBlock, textSettings ?? new WorkspaceTextSettings());
         }
     }
 
-    public static string? FindObjectId(DependencyObject? source)
+    public static void ApplyObjectLayout(Canvas canvas, WorkspaceObjectLayout layout)
+    {
+        canvas.Visibility = layout.IsVisible ? Visibility.Visible : Visibility.Collapsed;
+        var transform = new TransformGroup();
+        transform.Children.Add(new ScaleTransform(layout.ScaleX, layout.ScaleY));
+        transform.Children.Add(new TranslateTransform(layout.OffsetX, layout.OffsetY));
+        canvas.RenderTransformOrigin = new Point(0, 0);
+        canvas.RenderTransform = transform;
+    }
+
+    public static void ApplyTextLayout(TextBlock textBlock, WorkspaceTextSettings settings)
+    {
+        if (settings.Text is not null)
+            textBlock.Text = settings.Text;
+        if (settings.FontSize.HasValue)
+            textBlock.FontSize = settings.FontSize.Value;
+        if (!string.IsNullOrWhiteSpace(settings.FontFamily))
+            textBlock.FontFamily = new FontFamily(settings.FontFamily);
+        if (!string.IsNullOrWhiteSpace(settings.ForegroundPaletteKey))
+            textBlock.SetResourceReference(TextBlock.ForegroundProperty,
+                "Workspace." + settings.ForegroundPaletteKey);
+        if (!string.IsNullOrWhiteSpace(settings.BackgroundPaletteKey))
+            textBlock.SetResourceReference(TextBlock.BackgroundProperty,
+                "Workspace." + settings.BackgroundPaletteKey);
+        if (settings.IsVisible.HasValue)
+            textBlock.Visibility = settings.IsVisible.Value ? Visibility.Visible : Visibility.Collapsed;
+        textBlock.RenderTransform = new TranslateTransform(settings.OffsetX, settings.OffsetY);
+    }
+
+    public static Size GetObjectBaseSize(DependencyObject root, string objectId)
+    {
+        var descriptor = WorkspaceObjectRegistry.Find(objectId);
+        if (descriptor is null)
+            return new Size(1, 1);
+
+        Canvas? canvas = FindTaggedCanvases(root).FirstOrDefault(x =>
+            x.Tag is string tag && descriptor.VisualTags.Contains(tag, StringComparer.Ordinal));
+        if (canvas is null)
+            return new Size(1, 1);
+
+        Rect bounds = VisualTreeHelper.GetDescendantBounds(canvas);
+        double width = IsUsable(canvas.Width) ? canvas.Width :
+            IsUsable(canvas.ActualWidth) ? canvas.ActualWidth : bounds.Width;
+        double height = IsUsable(canvas.Height) ? canvas.Height :
+            IsUsable(canvas.ActualHeight) ? canvas.ActualHeight : bounds.Height;
+        return new Size(IsUsable(width) ? width : 1, IsUsable(height) ? height : 1);
+    }
+
+    public static Canvas? FindObjectCanvas(DependencyObject? source)
     {
         DependencyObject? current = source;
         while (current is not null)
         {
             if (current is Canvas canvas && canvas.Tag is string tag &&
                 tag.StartsWith("workspace:", StringComparison.Ordinal))
-            {
-                return WorkspaceObjectRegistry.All
-                    .FirstOrDefault(x => x.VisualTags.Contains(tag, StringComparer.Ordinal))?.Id;
-            }
+                return canvas;
             current = GetParent(current);
         }
         return null;
+    }
+
+    public static string? FindObjectId(DependencyObject? source)
+    {
+        Canvas? canvas = FindObjectCanvas(source);
+        if (canvas?.Tag is not string tag)
+            return null;
+
+        return WorkspaceObjectRegistry.All
+            .FirstOrDefault(x => x.VisualTags.Contains(tag, StringComparer.Ordinal))?.Id;
     }
 
     public static TextBlock? FindTextBlock(DependencyObject? source)
@@ -112,6 +147,9 @@ internal static class WorkspaceSceneController
         }
         return null;
     }
+
+    private static bool IsUsable(double value) =>
+        double.IsFinite(value) && value > 0;
 
     private static IEnumerable<Canvas> FindTaggedCanvases(DependencyObject root)
     {
