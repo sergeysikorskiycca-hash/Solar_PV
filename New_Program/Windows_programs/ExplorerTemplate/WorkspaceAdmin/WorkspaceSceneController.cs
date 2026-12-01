@@ -12,6 +12,7 @@ internal static class WorkspaceSceneController
 {
     private static UIElement? _selectedElement;
     private static double _previousOpacity = 1;
+    private static readonly Dictionary<TextBlock, Transform> OriginalTextTransforms = new();
 
     public static void Highlight(UIElement element)
     {
@@ -90,7 +91,24 @@ internal static class WorkspaceSceneController
                 "Workspace." + settings.BackgroundPaletteKey);
         if (settings.IsVisible.HasValue)
             textBlock.Visibility = settings.IsVisible.Value ? Visibility.Visible : Visibility.Collapsed;
-        textBlock.RenderTransform = new TranslateTransform(settings.OffsetX, settings.OffsetY);
+
+        if (!OriginalTextTransforms.TryGetValue(textBlock, out Transform? originalTransform))
+        {
+            originalTransform = textBlock.RenderTransform;
+            OriginalTextTransforms[textBlock] = originalTransform;
+        }
+
+        if (Math.Abs(settings.OffsetX) < 0.0001 && Math.Abs(settings.OffsetY) < 0.0001)
+        {
+            textBlock.RenderTransform = originalTransform;
+            return;
+        }
+
+        var transform = new TransformGroup();
+        if (!originalTransform.Value.IsIdentity)
+            transform.Children.Add(originalTransform);
+        transform.Children.Add(new TranslateTransform(settings.OffsetX, settings.OffsetY));
+        textBlock.RenderTransform = transform;
     }
 
     public static Size GetObjectBaseSize(DependencyObject root, string objectId)
