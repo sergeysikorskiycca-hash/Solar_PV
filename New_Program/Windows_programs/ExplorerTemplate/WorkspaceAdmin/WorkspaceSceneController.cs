@@ -129,6 +129,39 @@ internal static class WorkspaceSceneController
         return result;
     }
 
+    public static IReadOnlyList<WorkspaceTextSceneElement> GetEditableTextElements(DependencyObject root)
+    {
+        return FindTaggedTextBlocks(root)
+            .Where(x => x.Tag is string tag && tag.StartsWith("workspace-text:", StringComparison.Ordinal))
+            .Select(textBlock =>
+            {
+                string id = (string)textBlock.Tag!;
+                string groupId = FindObjectId(textBlock) ?? "scene";
+                WorkspaceObjectDescriptor group = WorkspaceObjectRegistry.Find(groupId)
+                    ?? WorkspaceObjectRegistry.Find("scene")!;
+                string label = string.IsNullOrWhiteSpace(textBlock.Text)
+                    ? "Текстовый блок"
+                    : textBlock.Text.Replace("\r", " ").Replace("\n", " ").Trim();
+                if (label.Length > 28)
+                    label = label[..28] + "…";
+                return new WorkspaceTextSceneElement(
+                    id,
+                    groupId,
+                    $"{group.DisplayName} / Текст: {label}",
+                    textBlock);
+            })
+            .ToArray();
+    }
+
+    public static Size GetTextBaseSize(TextBlock textBlock)
+    {
+        double width = IsUsable(textBlock.RenderSize.Width) ? textBlock.RenderSize.Width :
+            IsUsable(textBlock.ActualWidth) ? textBlock.ActualWidth : textBlock.Width;
+        double height = IsUsable(textBlock.RenderSize.Height) ? textBlock.RenderSize.Height :
+            IsUsable(textBlock.ActualHeight) ? textBlock.ActualHeight : textBlock.Height;
+        return new Size(IsUsable(width) ? width : 1, IsUsable(height) ? height : 1);
+    }
+
     public static WorkspaceSceneElement? FindEditableElement(DependencyObject? source, DependencyObject root)
     {
         DependencyObject? current = source;
