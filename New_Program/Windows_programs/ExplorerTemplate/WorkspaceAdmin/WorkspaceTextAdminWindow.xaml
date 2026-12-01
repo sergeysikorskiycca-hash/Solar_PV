@@ -41,6 +41,16 @@
                          Background="{DynamicResource System.input.background}"
                          Foreground="{DynamicResource System.text.primary}"
                          BorderBrush="{DynamicResource System.border}"/>
+                <TextBlock Text="Ширина текстового блока" Margin="0,12,0,4"/>
+                <TextBox x:Name="WidthBox" Padding="6,5"
+                         Background="{DynamicResource System.input.background}"
+                         Foreground="{DynamicResource System.text.primary}"
+                         BorderBrush="{DynamicResource System.border}"/>
+                <TextBlock Text="Высота текстового блока" Margin="0,8,0,4"/>
+                <TextBox x:Name="HeightBox" Padding="6,5"
+                         Background="{DynamicResource System.input.background}"
+                         Foreground="{DynamicResource System.text.primary}"
+                         BorderBrush="{DynamicResource System.border}"/>
                 <TextBlock Text="Размер шрифта" Margin="0,12,0,4"/>
                 <TextBox x:Name="FontSizeBox" Padding="6,5"
                          Background="{DynamicResource System.input.background}"
@@ -93,7 +103,7 @@
                           Margin="0,8,0,4"
                           Background="{DynamicResource System.input.background}"
                           Foreground="{DynamicResource System.text.primary}"/>
-                <TextBlock Text="Положение текста меняется перетаскиванием ЛКМ на рабочей сцене. Закреплённый текст нельзя случайно сдвинуть."
+                <TextBlock Text="Ширина и высота задают размер самого текстового блока; размер шрифта настраивается отдельно. Положение меняется перетаскиванием ЛКМ. Закреплённый текст нельзя случайно сдвинуть."
                            TextWrapping="Wrap" Margin="0,8,0,0" Opacity="0.85"/>
                 <TextBlock Text="Цвета показаны образцами с русскими названиями. Изменение выбранного образца обновляет соответствующий цвет общей палитры рабочей зоны и затрагивает все элементы, использующие этот цвет."
                            TextWrapping="Wrap" Margin="0,12,0,0" Opacity="0.85"/>
