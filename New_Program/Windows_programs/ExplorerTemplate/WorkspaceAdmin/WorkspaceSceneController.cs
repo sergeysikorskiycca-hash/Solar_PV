@@ -91,16 +91,14 @@ internal static class WorkspaceSceneController
                 continue;
 
             var typeCounters = new Dictionary<string, int>(StringComparer.Ordinal);
-            Collect(groupCanvas, string.Empty);
+            Collect(groupCanvas);
             
-            void Collect(DependencyObject current, string path)
+            void Collect(DependencyObject current)
             {
                 int count = VisualTreeHelper.GetChildrenCount(current);
                 for (int i = 0; i < count; i++)
                 {
                     DependencyObject child = VisualTreeHelper.GetChild(current, i);
-                    string childPath = path.Length == 0 ? i.ToString() : path + "." + i;
-
                     if (child is Shape shape && ReferenceEquals(FindObjectCanvas(shape), groupCanvas))
                     {
                         string type = GetShapeDisplayName(shape);
@@ -123,8 +121,7 @@ internal static class WorkspaceSceneController
                             shape));
                     }
 
-                    if (child is DependencyObject dependencyObject)
-                        Collect(dependencyObject, childPath);
+                    Collect(child);
                 }
             }
         }
