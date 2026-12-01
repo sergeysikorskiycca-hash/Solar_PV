@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -76,6 +79,7 @@ internal static class WorkspaceSceneController
     public static IReadOnlyList<WorkspaceSceneElement> GetEditableElements(DependencyObject root)
     {
         var result = new List<WorkspaceSceneElement>();
+        var duplicateIds = new Dictionary<string, int>(StringComparer.Ordinal);
         var canvases = FindTaggedCanvases(root).ToArray();
 
         foreach (Canvas groupCanvas in canvases)
@@ -103,7 +107,14 @@ internal static class WorkspaceSceneController
                         typeCounters.TryGetValue(type, out int ordinal);
                         ordinal++;
                         typeCounters[type] = ordinal;
-                        string id = $"element:{group.Id}:{childPath}";
+                        string fingerprint = GetShapeFingerprint(shape);
+                        string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)))
+                            .ToLowerInvariant()[..20];
+                        string baseId = $"element:{group.Id}:{hash}";
+                        duplicateIds.TryGetValue(baseId, out int duplicateNumber);
+                        duplicateNumber++;
+                        duplicateIds[baseId] = duplicateNumber;
+                        string id = duplicateNumber == 1 ? baseId : $"{baseId}:{duplicateNumber}";
                         result.Add(new WorkspaceSceneElement(
                             id,
                             group.Id,
@@ -266,6 +277,25 @@ internal static class WorkspaceSceneController
             current = GetParent(current);
         }
         return null;
+    }
+
+    private static string GetShapeFingerprint(Shape shape)
+    {
+        static string Number(double value) => double.IsFinite(value)
+            ? value.ToString("R", CultureInfo.InvariantCulture)
+            : "auto";
+
+        string bounds = $"{Number(Canvas.GetLeft(shape))}|{Number(Canvas.GetTop(shape))}|" +
+                        $"{Number(shape.Width)}|{Number(shape.Height)}|{Number(shape.StrokeThickness)}";
+
+        return shape switch
+        {
+            Rectangle rectangle => $"Rectangle|{bounds}|{Number(rectangle.RadiusX)}|{Number(rectangle.RadiusY)}",
+            Ellipse => $"Ellipse|{bounds}",
+            Line line => $"Line|{Number(line.X1)}|{Number(line.Y1)}|{Number(line.X2)}|{Number(line.Y2)}|{Number(line.StrokeThickness)}",
+            Path path => $"Path|{bounds}|{path.Data}",
+            _ => $"{shape.GetType().FullName}|{bounds}"
+        };
     }
 
     private static string GetShapeDisplayName(Shape shape) => shape switch
