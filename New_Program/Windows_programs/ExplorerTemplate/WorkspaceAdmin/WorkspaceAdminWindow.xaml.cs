@@ -138,6 +138,10 @@ public partial class WorkspaceAdminWindow : Window
 
         ObjectTitle.Text = entry.DisplayName;
         ObjectDescription.Text = entry.Description;
+        if (entry.IsGroup)
+            WorkspaceSceneController.HighlightObject(_ownerWindow.WorkspaceRoot, entry.Id);
+        else if (entry.SceneElement is not null)
+            WorkspaceSceneController.Highlight(entry.SceneElement.Element);
         _workspaceColors = ThemeManager.ReadWorkspaceColors();
         PaletteList.ItemsSource = _workspaceColors
             .Where(x => x.Key.StartsWith(entry.PalettePrefix, StringComparison.Ordinal))
