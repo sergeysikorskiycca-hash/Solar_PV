@@ -65,7 +65,7 @@ public partial class MainWindow : Window
         RefreshAdminHistoryControls();
         WorkspaceBackgroundHost.IsHitTestVisible = true;
         HomeEnergyHitTarget.Visibility = Visibility.Collapsed;
-        StatusText.Text = "Режим администратора: перетаскивайте объекты ЛКМ; двойной щелчок открывает редактор.";
+        StatusText.Text = "Режим администратора: перетаскивайте элементы ЛКМ; двойной щелчок — размер и свойства. Shift+щелчок выбирает родительскую группу.";
     }
 
     internal void DisableWorkspaceAdminMode()
@@ -97,7 +97,8 @@ public partial class MainWindow : Window
             return;
 
         DependencyObject? source = e.OriginalSource as DependencyObject;
-        TextBlock? textBlock = WorkspaceSceneController.FindTextBlock(source);
+        bool selectParentGroup = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+        TextBlock? textBlock = selectParentGroup ? null : WorkspaceSceneController.FindTextBlock(source);
         if (textBlock?.Tag is string textId)
         {
             WorkspaceSceneController.Highlight(textBlock);
@@ -133,8 +134,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        WorkspaceSceneElement? sceneElement =
-            WorkspaceSceneController.FindEditableElement(source, WorkspaceBackgroundHost);
+        WorkspaceSceneElement? sceneElement = selectParentGroup
+            ? null
+            : WorkspaceSceneController.FindEditableElement(source, WorkspaceBackgroundHost);
         if (sceneElement is not null)
         {
             WorkspaceSceneController.Highlight(sceneElement.Element);
