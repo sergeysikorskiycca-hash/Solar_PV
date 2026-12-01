@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using System.Windows.Shapes;
 
 namespace ExplorerTemplate.WorkspaceAdmin;
@@ -8,6 +9,13 @@ internal sealed record WorkspaceSceneElement(
     string DisplayName,
     string Description,
     Shape Element);
+
+internal sealed record WorkspaceTextSceneElement(
+    string Id,
+    string GroupId,
+    string DisplayName,
+    TextBlock Element);
+
 internal sealed record WorkspaceAdminEntry(
     string Id,
     string DisplayName,
@@ -15,4 +23,5 @@ internal sealed record WorkspaceAdminEntry(
     string GroupName,
     string PalettePrefix,
     bool IsGroup,
-    WorkspaceSceneElement? SceneElement);
+    WorkspaceSceneElement? SceneElement,
+    WorkspaceTextSceneElement? TextElement);
