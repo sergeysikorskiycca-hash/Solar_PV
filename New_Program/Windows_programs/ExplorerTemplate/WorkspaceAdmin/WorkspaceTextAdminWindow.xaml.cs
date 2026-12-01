@@ -40,6 +40,7 @@ public partial class WorkspaceTextAdminWindow : Window
         _settings.Texts.TryGetValue(_textId, out WorkspaceTextSettings? saved);
         PopulatePaletteSelectors(saved?.ForegroundPaletteKey, saved?.BackgroundPaletteKey);
         VisibleBox.IsChecked = saved?.IsVisible ?? _target.Visibility == Visibility.Visible;
+        LockedBox.IsChecked = saved?.IsLocked == true;
     }
 
     private void PopulatePaletteSelectors(string? foregroundKey, string? backgroundKey)
@@ -126,6 +127,7 @@ public partial class WorkspaceTextAdminWindow : Window
 
         string? foregroundKey = (ForegroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key;
         string? backgroundKey = (BackgroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key;
+        _settings.Texts.TryGetValue(_textId, out WorkspaceTextSettings? previous);
         _settings.Texts[_textId] = new WorkspaceTextSettings
         {
             Text = TextValueBox.Text,
@@ -133,7 +135,10 @@ public partial class WorkspaceTextAdminWindow : Window
             FontFamily = fontFamily,
             ForegroundPaletteKey = string.IsNullOrWhiteSpace(foregroundKey) ? null : foregroundKey,
             BackgroundPaletteKey = string.IsNullOrWhiteSpace(backgroundKey) ? null : backgroundKey,
-            IsVisible = VisibleBox.IsChecked == true
+            IsVisible = VisibleBox.IsChecked == true,
+            OffsetX = previous?.OffsetX ?? 0,
+            OffsetY = previous?.OffsetY ?? 0,
+            IsLocked = LockedBox.IsChecked == true
         };
 
         try
