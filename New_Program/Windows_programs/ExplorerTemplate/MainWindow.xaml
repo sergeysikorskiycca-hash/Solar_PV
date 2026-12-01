@@ -114,7 +114,7 @@
                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                     <Grid Width="1500" Height="950">
                         <ContentControl x:Name="WorkspaceBackgroundHost" Content="{StaticResource WorkspaceBackground}"
-                                        IsHitTestVisible="False"
+                                        IsHitTestVisible="True"
                                         PreviewMouseLeftButtonDown="WorkspaceBackground_PreviewMouseLeftButtonDown"
                                         PreviewMouseMove="WorkspaceBackground_PreviewMouseMove"
                                         PreviewMouseLeftButtonUp="WorkspaceBackground_PreviewMouseLeftButtonUp"
