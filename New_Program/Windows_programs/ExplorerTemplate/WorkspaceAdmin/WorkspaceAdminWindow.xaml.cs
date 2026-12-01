@@ -111,9 +111,19 @@ public partial class WorkspaceAdminWindow : Window
         _ownerWindow = owner;
         _settings = WorkspaceAdminStore.Load();
         InitializeComponent();
-        ObjectsList.ItemsSource = WorkspaceObjectRegistry.All;
+        WorkspaceAdminEntry[] entries = WorkspaceObjectRegistry.All
+            .Select(x => new WorkspaceAdminEntry(
+                x.Id, x.DisplayName, x.Description, x.PalettePrefix, true, null))
+            .Concat(WorkspaceSceneController.GetEditableElements(owner.WorkspaceRoot).Select(element =>
+            {
+                WorkspaceObjectDescriptor parent = WorkspaceObjectRegistry.Find(element.GroupId)!;
+                return new WorkspaceAdminEntry(
+                    element.Id, element.DisplayName, element.Description, parent.PalettePrefix, false, element);
+            }))
+            .ToArray();
+        ObjectsList.ItemsSource = entries;
         if (selectedObjectId is not null)
-            ObjectsList.SelectedItem = WorkspaceObjectRegistry.Find(selectedObjectId);
+            ObjectsList.SelectedItem = entries.FirstOrDefault(x => x.Id == selectedObjectId);
         if (ObjectsList.SelectedItem is null && ObjectsList.Items.Count > 0)
             ObjectsList.SelectedIndex = 0;
     }
@@ -123,18 +133,18 @@ public partial class WorkspaceAdminWindow : Window
 
     private void LoadSelectedObject()
     {
-        if (ObjectsList.SelectedItem is not WorkspaceObjectDescriptor descriptor)
+        if (ObjectsList.SelectedItem is not WorkspaceAdminEntry entry)
             return;
 
-        ObjectTitle.Text = descriptor.DisplayName;
-        ObjectDescription.Text = descriptor.Description;
+        ObjectTitle.Text = entry.DisplayName;
+        ObjectDescription.Text = entry.Description;
         _workspaceColors = ThemeManager.ReadWorkspaceColors();
         PaletteList.ItemsSource = _workspaceColors
-            .Where(x => x.Key.StartsWith(descriptor.PalettePrefix, StringComparison.Ordinal))
+            .Where(x => x.Key.StartsWith(entry.PalettePrefix, StringComparison.Ordinal))
             .OrderBy(x => x.Key, StringComparer.Ordinal)
             .Select(x => new WorkspacePaletteEntry(
                 x.Key,
-                GetPaletteDisplayName(x.Key, descriptor.PalettePrefix),
+                GetPaletteDisplayName(x.Key, entry.PalettePrefix),
                 x.Value,
                 new MediaSolidColorBrush(ParseColor(x.Value))))
             .ToArray();
@@ -144,13 +154,35 @@ public partial class WorkspaceAdminWindow : Window
         SelectedValueText.Text = "";
         SelectedColorPreview.Background = null;
 
-        if (!_settings.Objects.TryGetValue(descriptor.Id, out WorkspaceObjectLayout? layout))
-            layout = new WorkspaceObjectLayout();
-        System.Windows.Size baseSize = WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, descriptor.Id);
-        WidthBox.Text = (baseSize.Width * layout.ScaleX).ToString(CultureInfo.InvariantCulture);
-        HeightBox.Text = (baseSize.Height * layout.ScaleY).ToString(CultureInfo.InvariantCulture);
-        LockedBox.IsChecked = layout.IsLocked;
-        VisibleBox.IsChecked = layout.IsVisible;
+        double scaleX;
+        double scaleY;
+        bool isLocked;
+        bool isVisible;
+        System.Windows.Size baseSize;
+        if (entry.IsGroup)
+        {
+            _settings.Objects.TryGetValue(entry.Id, out WorkspaceObjectLayout? layout);
+            layout ??= new WorkspaceObjectLayout();
+            scaleX = layout.ScaleX;
+            scaleY = layout.ScaleY;
+            isLocked = layout.IsLocked;
+            isVisible = layout.IsVisible;
+            baseSize = WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, entry.Id);
+        }
+        else
+        {
+            _settings.Elements.TryGetValue(entry.Id, out WorkspaceElementLayout? layout);
+            layout ??= new WorkspaceElementLayout();
+            scaleX = layout.ScaleX;
+            scaleY = layout.ScaleY;
+            isLocked = layout.IsLocked;
+            isVisible = layout.IsVisible;
+            baseSize = WorkspaceSceneController.GetElementBaseSize(entry.SceneElement!.Element);
+        }
+        WidthBox.Text = (baseSize.Width * scaleX).ToString(CultureInfo.InvariantCulture);
+        HeightBox.Text = (baseSize.Height * scaleY).ToString(CultureInfo.InvariantCulture);
+        LockedBox.IsChecked = isLocked;
+        VisibleBox.IsChecked = isVisible;
         StatusText.Text = $"Настраиваемых цветов: {PaletteList.Items.Count}.";
     }
 
@@ -228,7 +260,7 @@ public partial class WorkspaceAdminWindow : Window
 
     private void SaveLayout_Click(object sender, RoutedEventArgs e)
     {
-        if (ObjectsList.SelectedItem is not WorkspaceObjectDescriptor descriptor)
+        if (ObjectsList.SelectedItem is not WorkspaceAdminEntry entry)
             return;
 
         if (!TryReadNumber(WidthBox.Text, out double width) ||
@@ -238,7 +270,9 @@ public partial class WorkspaceAdminWindow : Window
             return;
         }
 
-        System.Windows.Size baseSize = WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, descriptor.Id);
+        System.Windows.Size baseSize = entry.IsGroup
+            ? WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, entry.Id)
+            : WorkspaceSceneController.GetElementBaseSize(entry.SceneElement!.Element);
         double scaleX = width / baseSize.Width;
         double scaleY = height / baseSize.Height;
         if (width <= 0 || height <= 0 || scaleX is < 0.1 or > 5 || scaleY is < 0.1 or > 5)
@@ -247,22 +281,38 @@ public partial class WorkspaceAdminWindow : Window
             return;
         }
 
-        _settings.Objects.TryGetValue(descriptor.Id, out WorkspaceObjectLayout? previous);
-        _settings.Objects[descriptor.Id] = new WorkspaceObjectLayout
+        if (entry.IsGroup)
         {
-            OffsetX = previous?.OffsetX ?? 0,
-            OffsetY = previous?.OffsetY ?? 0,
-            ScaleX = scaleX,
-            ScaleY = scaleY,
-            IsVisible = VisibleBox.IsChecked == true,
-            IsLocked = LockedBox.IsChecked == true
-        };
+            _settings.Objects.TryGetValue(entry.Id, out WorkspaceObjectLayout? previous);
+            _settings.Objects[entry.Id] = new WorkspaceObjectLayout
+            {
+                OffsetX = previous?.OffsetX ?? 0,
+                OffsetY = previous?.OffsetY ?? 0,
+                ScaleX = scaleX,
+                ScaleY = scaleY,
+                IsVisible = VisibleBox.IsChecked == true,
+                IsLocked = LockedBox.IsChecked == true
+            };
+        }
+        else
+        {
+            _settings.Elements.TryGetValue(entry.Id, out WorkspaceElementLayout? previous);
+            _settings.Elements[entry.Id] = new WorkspaceElementLayout
+            {
+                OffsetX = previous?.OffsetX ?? 0,
+                OffsetY = previous?.OffsetY ?? 0,
+                ScaleX = scaleX,
+                ScaleY = scaleY,
+                IsVisible = VisibleBox.IsChecked == true,
+                IsLocked = LockedBox.IsChecked == true
+            };
+        }
 
         try
         {
             WorkspaceAdminStore.Save(_settings);
             _ownerWindow.ApplyWorkspaceAdminSettings(_settings);
-            StatusText.Text = $"Размеры и состояние объекта «{descriptor.DisplayName}» применены и сохранены.";
+            StatusText.Text = $"Размеры и состояние элемента «{entry.DisplayName}» применены и сохранены.";
         }
         catch (Exception ex)
         {
