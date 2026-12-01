@@ -30,7 +30,18 @@
                              Background="{DynamicResource System.navigation.background}"
                              Foreground="{DynamicResource System.text.primary}"
                              BorderThickness="0"
-                             DisplayMemberPath="DisplayName"/>
+                             DisplayMemberPath="DisplayName">
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                   Margin="3,9,3,3"/>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                    </ListBox>
                 </DockPanel>
             </Border>
             <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch"
