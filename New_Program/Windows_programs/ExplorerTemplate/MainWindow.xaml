@@ -116,6 +116,8 @@
                         <ContentControl x:Name="WorkspaceBackgroundHost" Content="{StaticResource WorkspaceBackground}"
                                         IsHitTestVisible="False"
                                         PreviewMouseLeftButtonDown="WorkspaceBackground_PreviewMouseLeftButtonDown"
+                                        PreviewMouseMove="WorkspaceBackground_PreviewMouseMove"
+                                        PreviewMouseLeftButtonUp="WorkspaceBackground_PreviewMouseLeftButtonUp"
                                         HorizontalContentAlignment="Stretch"
                                         VerticalContentAlignment="Stretch"/>
                         <Canvas>
