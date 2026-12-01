@@ -36,6 +36,10 @@ public partial class WorkspaceTextAdminWindow : Window
         Title = $"Редактор текста — {TargetTitleText.Text}";
         FontSizeBox.Text = _target.FontSize.ToString(CultureInfo.InvariantCulture);
         FontFamilyBox.Text = _target.FontFamily.Source;
+        WidthBox.Text = (double.IsFinite(_target.Width) ? _target.Width : _target.ActualWidth)
+            .ToString(CultureInfo.InvariantCulture);
+        HeightBox.Text = (double.IsFinite(_target.Height) ? _target.Height : _target.ActualHeight)
+            .ToString(CultureInfo.InvariantCulture);
 
         _settings.Texts.TryGetValue(_textId, out WorkspaceTextSettings? saved);
         PopulatePaletteSelectors(saved?.ForegroundPaletteKey, saved?.BackgroundPaletteKey);
@@ -118,6 +122,15 @@ public partial class WorkspaceTextAdminWindow : Window
             return;
         }
 
+        if (!double.TryParse(WidthBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double width) ||
+            !double.TryParse(HeightBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double height) ||
+            !double.IsFinite(width) || !double.IsFinite(height) ||
+            width is < 4 or > 2000 || height is < 4 or > 2000)
+        {
+            StatusText.Text = "Ширина и высота текстового блока должны быть от 4 до 2000.";
+            return;
+        }
+
         string fontFamily = FontFamilyBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(fontFamily))
         {
@@ -133,6 +146,8 @@ public partial class WorkspaceTextAdminWindow : Window
             Text = TextValueBox.Text,
             FontSize = fontSize,
             FontFamily = fontFamily,
+            Width = width,
+            Height = height,
             ForegroundPaletteKey = string.IsNullOrWhiteSpace(foregroundKey) ? null : foregroundKey,
             BackgroundPaletteKey = string.IsNullOrWhiteSpace(backgroundKey) ? null : backgroundKey,
             IsVisible = VisibleBox.IsChecked == true,
