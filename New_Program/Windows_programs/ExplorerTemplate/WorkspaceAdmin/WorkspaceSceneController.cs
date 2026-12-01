@@ -270,7 +270,7 @@ internal static class WorkspaceSceneController
 
     private static string GetShapeDisplayName(Shape shape) => shape switch
     {
-        Rectangle => "Фигура",
+        Rectangle => "Прямоугольник",
         Ellipse => "Эллипс",
         Line => "Линия",
         Path => "Контур",
