@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Data;
 using MediaColor = System.Windows.Media.Color;
 using MediaColorConverter = System.Windows.Media.ColorConverter;
 using MediaSolidColorBrush = System.Windows.Media.SolidColorBrush;
@@ -113,15 +114,17 @@ public partial class WorkspaceAdminWindow : Window
         InitializeComponent();
         WorkspaceAdminEntry[] entries = WorkspaceObjectRegistry.All
             .Select(x => new WorkspaceAdminEntry(
-                x.Id, x.DisplayName, x.Description, x.PalettePrefix, true, null))
+                x.Id, x.DisplayName, x.Description, "Основные группы", x.PalettePrefix, true, null))
             .Concat(WorkspaceSceneController.GetEditableElements(owner.WorkspaceRoot).Select(element =>
             {
                 WorkspaceObjectDescriptor parent = WorkspaceObjectRegistry.Find(element.GroupId)!;
                 return new WorkspaceAdminEntry(
-                    element.Id, element.DisplayName, element.Description, parent.PalettePrefix, false, element);
+                    element.Id, element.DisplayName, element.Description, parent.DisplayName, parent.PalettePrefix, false, element);
             }))
             .ToArray();
-        ObjectsList.ItemsSource = entries;
+        var groupedEntries = CollectionViewSource.GetDefaultView(entries);
+        groupedEntries.GroupDescriptions?.Add(new PropertyGroupDescription(nameof(WorkspaceAdminEntry.GroupName)));
+        ObjectsList.ItemsSource = groupedEntries;
         if (selectedObjectId is not null)
             ObjectsList.SelectedItem = entries.FirstOrDefault(x => x.Id == selectedObjectId);
         if (ObjectsList.SelectedItem is null && ObjectsList.Items.Count > 0)
