@@ -119,7 +119,7 @@
                             <CheckBox x:Name="VisibleBox" Content="Объект видим" Margin="0,5,0,8"
                                       Background="{DynamicResource System.input.background}"
                                       Foreground="{DynamicResource System.text.primary}"/>
-                            <Button Content="Применить и сохранить геометрию" Padding="8,5"
+                            <Button Content="Применить размер и сохранить" Padding="8,5"
                                     Background="{DynamicResource System.toolbar.background}"
                                     Foreground="{DynamicResource System.text.primary}"
                                     BorderBrush="{DynamicResource System.border}"
