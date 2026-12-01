@@ -109,7 +109,7 @@ public partial class MainWindow : Window
             }
 
             if (_workspaceAdminSettings.Texts.TryGetValue(textId, out WorkspaceTextSettings? textSettings) &&
-                textSettings.IsLocked)
+                textSettings?.IsLocked == true)
             {
                 StatusText.Text = "Текстовый элемент закреплён. Откройте редактор двойным щелчком, чтобы снять закрепление.";
                 e.Handled = true;
@@ -141,7 +141,7 @@ public partial class MainWindow : Window
         }
 
         if (_workspaceAdminSettings.Objects.TryGetValue(objectId, out WorkspaceObjectLayout? objectSettings) &&
-            objectSettings.IsLocked)
+            objectSettings?.IsLocked == true)
         {
             StatusText.Text = $"Объект «{descriptor?.DisplayName ?? objectId}» закреплён. Откройте редактор двойным щелчком, чтобы снять закрепление.";
             e.Handled = true;
