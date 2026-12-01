@@ -17,7 +17,7 @@ namespace ExplorerTemplate.WorkspaceAdmin;
 public partial class WorkspaceAdminWindow : Window
 {
     private readonly MainWindow _ownerWindow;
-    private readonly WorkspaceAdminSettings _settings;
+    private WorkspaceAdminSettings _settings;
     private IReadOnlyDictionary<string, string> _workspaceColors =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -383,6 +383,7 @@ public partial class WorkspaceAdminWindow : Window
         var window = new WorkspaceTextAdminWindow(
             _ownerWindow, entry.TextElement.Element, entry.TextElement.Id) { Owner = this };
         window.ShowDialog();
+        _settings = WorkspaceAdminStore.Load();
         LoadSelectedObject();
     }
 
