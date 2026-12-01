@@ -92,7 +92,7 @@ internal static class WorkspaceSceneController
         if (settings.IsVisible.HasValue)
             textBlock.Visibility = settings.IsVisible.Value ? Visibility.Visible : Visibility.Collapsed;
 
-        if (!OriginalTextTransforms.TryGetValue(textBlock, out Transform? originalTransform))
+        if (!OriginalTextTransforms.TryGetValue(textBlock, out Transform originalTransform))
         {
             originalTransform = textBlock.RenderTransform;
             OriginalTextTransforms[textBlock] = originalTransform;
