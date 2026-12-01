@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using System.Windows.Shapes;
 using ExplorerTemplate.WorkspaceAdmin;
 
 namespace ExplorerTemplate;
@@ -269,11 +270,8 @@ public partial class MainWindow : Window
             }
             layout.OffsetX = offsetX;
             layout.OffsetY = offsetY;
-            WorkspaceSceneElement? sceneElement =
-                WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost)
-                    .FirstOrDefault(x => x.Id == _dragElementId);
-            if (sceneElement is not null)
-                WorkspaceSceneController.ApplyElementLayout(sceneElement.Element, layout);
+            if (_dragElement is Shape shape)
+                WorkspaceSceneController.ApplyElementLayout(shape, layout);
         }
         else if (_dragObjectId is not null)
         {
