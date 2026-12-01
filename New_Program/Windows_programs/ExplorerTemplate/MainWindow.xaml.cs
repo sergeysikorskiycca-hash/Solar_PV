@@ -44,7 +44,7 @@ public partial class MainWindow : Window
 
     private void LoadWorkspaceBackground()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "WorkspaceBackground.xaml.gz.b64");
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "WorkspaceBackground.xaml.gz.b64");
         var encoded = File.ReadAllText(path);
         using var compressed = new MemoryStream(Convert.FromBase64String(encoded));
         using var gzip = new GZipStream(compressed, CompressionMode.Decompress, leaveOpen: false);

@@ -323,7 +323,7 @@ internal static class WorkspaceSceneController
             Rectangle rectangle => $"Rectangle|{bounds}|{Number(rectangle.RadiusX)}|{Number(rectangle.RadiusY)}",
             Ellipse => $"Ellipse|{bounds}",
             Line line => $"Line|{Number(line.X1)}|{Number(line.Y1)}|{Number(line.X2)}|{Number(line.Y2)}|{Number(line.StrokeThickness)}",
-            Path path => $"Path|{bounds}|{path.Data}",
+            System.Windows.Shapes.Path path => $"Path|{bounds}|{path.Data}",
             _ => $"{shape.GetType().FullName}|{bounds}"
         };
     }
