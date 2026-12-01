@@ -15,6 +15,16 @@ internal sealed class WorkspaceObjectLayout
     public bool IsLocked { get; set; }
 }
 
+internal sealed class WorkspaceElementLayout
+{
+    public double OffsetX { get; set; }
+    public double OffsetY { get; set; }
+    public double ScaleX { get; set; } = 1;
+    public double ScaleY { get; set; } = 1;
+    public bool IsVisible { get; set; } = true;
+    public bool IsLocked { get; set; }
+}
+
 internal sealed class WorkspaceTextSettings
 {
     public string? Text { get; set; }
@@ -25,6 +35,8 @@ internal sealed class WorkspaceTextSettings
     public bool? IsVisible { get; set; }
     public double OffsetX { get; set; }
     public double OffsetY { get; set; }
+    public double? Width { get; set; }
+    public double? Height { get; set; }
     public bool IsLocked { get; set; }
 }
 
@@ -32,6 +44,7 @@ internal sealed class WorkspaceAdminSettings
 {
     public int SchemaVersion { get; set; } = 1;
     public Dictionary<string, WorkspaceObjectLayout> Objects { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, WorkspaceElementLayout> Elements { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, WorkspaceTextSettings> Texts { get; set; } = new(StringComparer.Ordinal);
 }
 
