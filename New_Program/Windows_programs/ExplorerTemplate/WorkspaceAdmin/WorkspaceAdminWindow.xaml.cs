@@ -377,7 +377,7 @@ public partial class WorkspaceAdminWindow : Window
 
     private void ObjectsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (ObjectsList.SelectedItem is not WorkspaceAdminEntry { TextElement: not null } entry)
+        if (ObjectsList.SelectedItem is not WorkspaceAdminEntry entry || entry.TextElement is null)
             return;
 
         var window = new WorkspaceTextAdminWindow(
