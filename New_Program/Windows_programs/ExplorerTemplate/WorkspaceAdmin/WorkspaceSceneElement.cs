@@ -12,6 +12,7 @@ internal sealed record WorkspaceAdminEntry(
     string Id,
     string DisplayName,
     string Description,
+    string GroupName,
     string PalettePrefix,
     bool IsGroup,
     WorkspaceSceneElement? SceneElement);
