@@ -27,6 +27,7 @@
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="Элементы сцены" FontWeight="SemiBold" Margin="3,2,3,9"/>
                     <ListBox x:Name="ObjectsList" SelectionChanged="ObjectsList_SelectionChanged"
+                             MouseDoubleClick="ObjectsList_MouseDoubleClick"
                              Background="{DynamicResource System.navigation.background}"
                              Foreground="{DynamicResource System.text.primary}"
                              BorderThickness="0"
