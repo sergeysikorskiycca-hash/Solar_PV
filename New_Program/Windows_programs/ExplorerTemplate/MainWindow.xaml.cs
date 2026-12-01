@@ -335,6 +335,7 @@ public partial class MainWindow : Window
         _dragCoordinateRoot = null;
         _dragObjectId = null;
         _dragTextId = null;
+        _dragElementId = null;
         _dragMoved = false;
         if (Mouse.Captured is UIElement)
             Mouse.Capture(null);
