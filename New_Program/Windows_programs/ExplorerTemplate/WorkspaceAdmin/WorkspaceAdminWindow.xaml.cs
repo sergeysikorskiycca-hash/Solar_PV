@@ -146,10 +146,10 @@ public partial class WorkspaceAdminWindow : Window
 
         if (!_settings.Objects.TryGetValue(descriptor.Id, out WorkspaceObjectLayout? layout))
             layout = new WorkspaceObjectLayout();
-        LayoutXBox.Text = layout.OffsetX.ToString(CultureInfo.InvariantCulture);
-        LayoutYBox.Text = layout.OffsetY.ToString(CultureInfo.InvariantCulture);
-        ScaleXBox.Text = layout.ScaleX.ToString(CultureInfo.InvariantCulture);
-        ScaleYBox.Text = layout.ScaleY.ToString(CultureInfo.InvariantCulture);
+        System.Windows.Size baseSize = WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, descriptor.Id);
+        WidthBox.Text = (baseSize.Width * layout.ScaleX).ToString(CultureInfo.InvariantCulture);
+        HeightBox.Text = (baseSize.Height * layout.ScaleY).ToString(CultureInfo.InvariantCulture);
+        LockedBox.IsChecked = layout.IsLocked;
         VisibleBox.IsChecked = layout.IsVisible;
         StatusText.Text = $"Настраиваемых цветов: {PaletteList.Items.Count}.";
     }
@@ -231,36 +231,38 @@ public partial class WorkspaceAdminWindow : Window
         if (ObjectsList.SelectedItem is not WorkspaceObjectDescriptor descriptor)
             return;
 
-        if (!TryReadNumber(LayoutXBox.Text, out double offsetX) ||
-            !TryReadNumber(LayoutYBox.Text, out double offsetY) ||
-            !TryReadNumber(ScaleXBox.Text, out double scaleX) ||
-            !TryReadNumber(ScaleYBox.Text, out double scaleY))
+        if (!TryReadNumber(WidthBox.Text, out double width) ||
+            !TryReadNumber(HeightBox.Text, out double height))
         {
-            StatusText.Text = "Введите корректные числовые значения. Используйте точку как десятичный разделитель.";
+            StatusText.Text = "Введите корректные значения ширины и высоты. Используйте точку как десятичный разделитель.";
             return;
         }
 
-        if (Math.Abs(offsetX) > 1000 || Math.Abs(offsetY) > 1000 ||
-            scaleX is < 0.1 or > 5 || scaleY is < 0.1 or > 5)
+        System.Windows.Size baseSize = WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, descriptor.Id);
+        double scaleX = width / baseSize.Width;
+        double scaleY = height / baseSize.Height;
+        if (width <= 0 || height <= 0 || scaleX is < 0.1 or > 5 || scaleY is < 0.1 or > 5)
         {
-            StatusText.Text = "Смещение должно быть от -1000 до 1000, масштаб — от 0,1 до 5.";
+            StatusText.Text = "Размеры должны соответствовать масштабу от 0,1 до 5 относительно исходного объекта.";
             return;
         }
 
+        _settings.Objects.TryGetValue(descriptor.Id, out WorkspaceObjectLayout? previous);
         _settings.Objects[descriptor.Id] = new WorkspaceObjectLayout
         {
-            OffsetX = offsetX,
-            OffsetY = offsetY,
+            OffsetX = previous?.OffsetX ?? 0,
+            OffsetY = previous?.OffsetY ?? 0,
             ScaleX = scaleX,
             ScaleY = scaleY,
-            IsVisible = VisibleBox.IsChecked == true
+            IsVisible = VisibleBox.IsChecked == true,
+            IsLocked = LockedBox.IsChecked == true
         };
 
         try
         {
             WorkspaceAdminStore.Save(_settings);
             _ownerWindow.ApplyWorkspaceAdminSettings(_settings);
-            StatusText.Text = $"Геометрия объекта «{descriptor.DisplayName}» применена и сохранена.";
+            StatusText.Text = $"Размеры и состояние объекта «{descriptor.DisplayName}» применены и сохранены.";
         }
         catch (Exception ex)
         {
