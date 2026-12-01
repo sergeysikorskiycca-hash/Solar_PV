@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using System.Windows.Shapes;
 
 namespace ExplorerTemplate.WorkspaceAdmin;
 
@@ -13,6 +14,7 @@ internal static class WorkspaceSceneController
     private static UIElement? _selectedElement;
     private static double _previousOpacity = 1;
     private static readonly Dictionary<TextBlock, Transform> OriginalTextTransforms = new();
+    private static readonly Dictionary<Shape, Transform> OriginalShapeTransforms = new();
 
     public static void Highlight(UIElement element)
     {
@@ -63,6 +65,102 @@ internal static class WorkspaceSceneController
             settings.Texts.TryGetValue(id, out WorkspaceTextSettings? textSettings);
             ApplyTextLayout(textBlock, textSettings ?? new WorkspaceTextSettings());
         }
+
+        foreach (WorkspaceSceneElement element in GetEditableElements(root))
+        {
+            if (settings.Elements.TryGetValue(element.Id, out WorkspaceElementLayout? layout))
+                ApplyElementLayout(element.Element, layout);
+        }
+    }
+
+    public static IReadOnlyList<WorkspaceSceneElement> GetEditableElements(DependencyObject root)
+    {
+        var result = new List<WorkspaceSceneElement>();
+        var canvases = FindTaggedCanvases(root).ToArray();
+
+        foreach (Canvas groupCanvas in canvases)
+        {
+            string? groupTag = groupCanvas.Tag as string;
+            WorkspaceObjectDescriptor? group = WorkspaceObjectRegistry.All.FirstOrDefault(x =>
+                x.VisualTags.Contains(groupTag ?? string.Empty, StringComparer.Ordinal));
+            if (group is null)
+                continue;
+
+            var typeCounters = new Dictionary<string, int>(StringComparer.Ordinal);
+            Collect(groupCanvas, string.Empty);
+            
+            void Collect(DependencyObject current, string path)
+            {
+                int count = VisualTreeHelper.GetChildrenCount(current);
+                for (int i = 0; i < count; i++)
+                {
+                    DependencyObject child = VisualTreeHelper.GetChild(current, i);
+                    string childPath = path.Length == 0 ? i.ToString() : path + "." + i;
+
+                    if (child is Shape shape && ReferenceEquals(FindObjectCanvas(shape), groupCanvas))
+                    {
+                        string type = GetShapeDisplayName(shape);
+                        typeCounters.TryGetValue(type, out int ordinal);
+                        ordinal++;
+                        typeCounters[type] = ordinal;
+                        string id = $"element:{group.Id}:{childPath}";
+                        result.Add(new WorkspaceSceneElement(
+                            id,
+                            group.Id,
+                            $"{group.DisplayName} / {type} {ordinal:00}",
+                            $"Отдельный графический элемент группы «{group.DisplayName}».",
+                            shape));
+                    }
+
+                    if (child is DependencyObject dependencyObject)
+                        Collect(dependencyObject, childPath);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    public static WorkspaceSceneElement? FindEditableElement(DependencyObject? source, DependencyObject root)
+    {
+        DependencyObject? current = source;
+        while (current is not null)
+        {
+            if (current is Shape shape)
+                return GetEditableElements(root).FirstOrDefault(x => ReferenceEquals(x.Element, shape));
+            if (current is Canvas canvas && canvas.Tag is string tag &&
+                tag.StartsWith("workspace:", StringComparison.Ordinal))
+                return null;
+            current = GetParent(current);
+        }
+        return null;
+    }
+
+    public static void ApplyElementLayout(Shape shape, WorkspaceElementLayout layout)
+    {
+        shape.Visibility = layout.IsVisible ? Visibility.Visible : Visibility.Collapsed;
+        if (!OriginalShapeTransforms.TryGetValue(shape, out Transform? originalTransform))
+        {
+            originalTransform = shape.RenderTransform;
+            OriginalShapeTransforms[shape] = originalTransform;
+        }
+
+        var transform = new TransformGroup();
+        if (!originalTransform.Value.IsIdentity)
+            transform.Children.Add(originalTransform);
+        transform.Children.Add(new ScaleTransform(layout.ScaleX, layout.ScaleY));
+        transform.Children.Add(new TranslateTransform(layout.OffsetX, layout.OffsetY));
+        shape.RenderTransformOrigin = new Point(0, 0);
+        shape.RenderTransform = transform;
+    }
+
+    public static Size GetElementBaseSize(Shape shape)
+    {
+        double width = IsUsable(shape.RenderSize.Width) ? shape.RenderSize.Width :
+            IsUsable(shape.DesiredSize.Width) ? shape.DesiredSize.Width : shape.Width;
+        double height = IsUsable(shape.RenderSize.Height) ? shape.RenderSize.Height :
+            IsUsable(shape.DesiredSize.Height) ? shape.DesiredSize.Height : shape.Height;
+        return new Size(IsUsable(width) ? width : 1, IsUsable(height) ? height : 1);
     }
 
     public static void ApplyObjectLayout(Canvas canvas, WorkspaceObjectLayout layout)
@@ -89,10 +187,14 @@ internal static class WorkspaceSceneController
         if (!string.IsNullOrWhiteSpace(settings.BackgroundPaletteKey))
             textBlock.SetResourceReference(TextBlock.BackgroundProperty,
                 "Workspace." + settings.BackgroundPaletteKey);
+        if (settings.Width.HasValue)
+            textBlock.Width = settings.Width.Value;
+        if (settings.Height.HasValue)
+            textBlock.Height = settings.Height.Value;
         if (settings.IsVisible.HasValue)
             textBlock.Visibility = settings.IsVisible.Value ? Visibility.Visible : Visibility.Collapsed;
 
-        if (!OriginalTextTransforms.TryGetValue(textBlock, out Transform originalTransform))
+        if (!OriginalTextTransforms.TryGetValue(textBlock, out Transform? originalTransform))
         {
             originalTransform = textBlock.RenderTransform;
             OriginalTextTransforms[textBlock] = originalTransform;
@@ -165,6 +267,15 @@ internal static class WorkspaceSceneController
         }
         return null;
     }
+
+    private static string GetShapeDisplayName(Shape shape) => shape switch
+    {
+        Rectangle => "Фигура",
+        Ellipse => "Эллипс",
+        Line => "Линия",
+        Path => "Контур",
+        _ => "Элемент"
+    };
 
     private static bool IsUsable(double value) =>
         double.IsFinite(value) && value > 0;
