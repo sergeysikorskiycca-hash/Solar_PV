@@ -36,6 +36,7 @@
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource System.text.primary}"
                                                    Margin="3,9,3,3"/>
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
