@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Data;
+using System.Windows.Input;
 using MediaColor = System.Windows.Media.Color;
 using MediaColorConverter = System.Windows.Media.ColorConverter;
 using MediaSolidColorBrush = System.Windows.Media.SolidColorBrush;
@@ -114,12 +115,19 @@ public partial class WorkspaceAdminWindow : Window
         InitializeComponent();
         WorkspaceAdminEntry[] entries = WorkspaceObjectRegistry.All
             .Select(x => new WorkspaceAdminEntry(
-                x.Id, x.DisplayName, x.Description, "Основные группы", x.PalettePrefix, true, null))
+                x.Id, x.DisplayName, x.Description, "Основные группы", x.PalettePrefix, true, null, null))
             .Concat(WorkspaceSceneController.GetEditableElements(owner.WorkspaceRoot).Select(element =>
             {
                 WorkspaceObjectDescriptor parent = WorkspaceObjectRegistry.Find(element.GroupId)!;
                 return new WorkspaceAdminEntry(
-                    element.Id, element.DisplayName, element.Description, parent.DisplayName, parent.PalettePrefix, false, element);
+                    element.Id, element.DisplayName, element.Description, parent.DisplayName, parent.PalettePrefix, false, element, null);
+            }))
+            .Concat(WorkspaceSceneController.GetEditableTextElements(owner.WorkspaceRoot).Select(textElement =>
+            {
+                WorkspaceObjectDescriptor parent = WorkspaceObjectRegistry.Find(textElement.GroupId)!;
+                return new WorkspaceAdminEntry(
+                    textElement.Id, textElement.DisplayName, "Самостоятельный текстовый блок рабочей зоны.",
+                    parent.DisplayName, parent.PalettePrefix, false, null, textElement);
             }))
             .ToArray();
         var groupedEntries = CollectionViewSource.GetDefaultView(entries);
@@ -143,6 +151,8 @@ public partial class WorkspaceAdminWindow : Window
         ObjectDescription.Text = entry.Description;
         if (entry.IsGroup)
             WorkspaceSceneController.HighlightObject(_ownerWindow.WorkspaceRoot, entry.Id);
+        else if (entry.TextElement is not null)
+            WorkspaceSceneController.Highlight(entry.TextElement.Element);
         else if (entry.SceneElement is not null)
             WorkspaceSceneController.Highlight(entry.SceneElement.Element);
         _workspaceColors = ThemeManager.ReadWorkspaceColors();
@@ -175,6 +185,15 @@ public partial class WorkspaceAdminWindow : Window
             isLocked = layout.IsLocked;
             isVisible = layout.IsVisible;
             baseSize = WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, entry.Id);
+        }
+        else if (entry.TextElement is not null)
+        {
+            _settings.Texts.TryGetValue(entry.Id, out WorkspaceTextSettings? textSettings);
+            baseSize = WorkspaceSceneController.GetTextBaseSize(entry.TextElement.Element);
+            scaleX = textSettings?.Width is double savedWidth ? savedWidth / baseSize.Width : 1;
+            scaleY = textSettings?.Height is double savedHeight ? savedHeight / baseSize.Height : 1;
+            isLocked = textSettings?.IsLocked == true;
+            isVisible = textSettings?.IsVisible ?? entry.TextElement.Element.Visibility == Visibility.Visible;
         }
         else
         {
@@ -301,6 +320,24 @@ public partial class WorkspaceAdminWindow : Window
                 IsLocked = LockedBox.IsChecked == true
             };
         }
+        else if (entry.TextElement is not null)
+        {
+            _settings.Texts.TryGetValue(entry.Id, out WorkspaceTextSettings? previous);
+            _settings.Texts[entry.Id] = new WorkspaceTextSettings
+            {
+                Text = previous?.Text,
+                FontSize = previous?.FontSize,
+                FontFamily = previous?.FontFamily,
+                ForegroundPaletteKey = previous?.ForegroundPaletteKey,
+                BackgroundPaletteKey = previous?.BackgroundPaletteKey,
+                IsVisible = VisibleBox.IsChecked == true,
+                OffsetX = previous?.OffsetX ?? 0,
+                OffsetY = previous?.OffsetY ?? 0,
+                Width = width,
+                Height = height,
+                IsLocked = LockedBox.IsChecked == true
+            };
+        }
         else
         {
             _settings.Elements.TryGetValue(entry.Id, out WorkspaceElementLayout? previous);
@@ -330,6 +367,17 @@ public partial class WorkspaceAdminWindow : Window
     private static bool TryReadNumber(string value, out double result) =>
         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
         double.IsFinite(result);
+
+    private void ObjectsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (ObjectsList.SelectedItem is not WorkspaceAdminEntry { TextElement: not null } entry)
+            return;
+
+        var window = new WorkspaceTextAdminWindow(
+            _ownerWindow, entry.TextElement.Element, entry.TextElement.Id) { Owner = this };
+        window.ShowDialog();
+        LoadSelectedObject();
+    }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }
