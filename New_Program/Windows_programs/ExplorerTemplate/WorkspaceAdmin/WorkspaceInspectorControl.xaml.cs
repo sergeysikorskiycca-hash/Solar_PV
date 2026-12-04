@@ -260,6 +260,22 @@ public partial class WorkspaceInspectorControl : UserControl
                 OffsetX = offsetX, OffsetY = offsetY,
                 ScaleX = w / size.Width, ScaleY = h / size.Height,
                 IsLocked = locked, IsVisible = visible };
+
+            // Изменение закрепления логической группы распространяется на уже
+            // настроенные дочерние элементы. После разблокировки их можно
+            // снова закреплять по одному через инспектор.
+            foreach (var child in WorkspaceSceneController.GetEditableElements(_owner.WorkspaceRoot)
+                         .Where(x => x.GroupId == entry.Id))
+            {
+                if (_settings.Elements.TryGetValue(child.Id, out var childLayout))
+                    childLayout.IsLocked = locked;
+            }
+            foreach (var child in WorkspaceSceneController.GetEditableTextElements(_owner.WorkspaceRoot)
+                         .Where(x => x.GroupId == entry.Id))
+            {
+                if (_settings.Texts.TryGetValue(child.Id, out var childLayout))
+                    childLayout.IsLocked = locked;
+            }
         }
         else if (entry.TextElement is not null)
         {
