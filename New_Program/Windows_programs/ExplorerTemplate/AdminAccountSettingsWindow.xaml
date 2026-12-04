@@ -1,0 +1,67 @@
+<Window x:Class="ExplorerTemplate.AdminAccountSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Учётная запись администратора"
+        Width="480" Height="440" MinWidth="480" MinHeight="440"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource System.window.background}"
+        Foreground="{DynamicResource System.text.primary}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Учётная запись администратора" FontSize="18"
+                   FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <TextBlock Grid.Row="1"
+                   Text="Здесь можно изменить пароль и кодовое слово восстановления. Старый пароль и дополнительное подтверждение не требуются, пока активен режим администратора."
+                   TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+        <TextBlock Grid.Row="2" Text="Новый пароль (не менее 8 символов)" Margin="0,0,0,5"/>
+        <PasswordBox x:Name="NewPassword" Grid.Row="3" Height="30" Padding="7,4"
+                     Background="{DynamicResource System.input.background}"
+                     Foreground="{DynamicResource System.text.primary}"
+                     BorderBrush="{DynamicResource System.border}"/>
+
+        <Button Grid.Row="4" Content="Сменить пароль" Width="140" Height="30"
+                HorizontalAlignment="Left" Margin="0,10,0,14" Padding="8,3"
+                Background="{DynamicResource System.toolbar.background}"
+                Foreground="{DynamicResource System.text.primary}"
+                BorderBrush="{DynamicResource System.border}" Click="ChangePassword_Click"/>
+
+        <Separator Grid.Row="5" Margin="0,0,0,12"
+                   Background="{DynamicResource System.border}"/>
+
+        <StackPanel Grid.Row="6">
+            <TextBlock Text="Кодовое слово для восстановления (от 4 до 128 символов)"
+                       Margin="0,0,0,5"/>
+            <PasswordBox x:Name="RecoveryWord" Height="30" Padding="7,4"
+                         Background="{DynamicResource System.input.background}"
+                         Foreground="{DynamicResource System.text.primary}"
+                         BorderBrush="{DynamicResource System.border}"/>
+            <Button Content="Сохранить кодовое слово" Width="190" Height="30"
+                    HorizontalAlignment="Left" Margin="0,10,0,0" Padding="8,3"
+                    Background="{DynamicResource System.toolbar.background}"
+                    Foreground="{DynamicResource System.text.primary}"
+                    BorderBrush="{DynamicResource System.border}" Click="SaveRecoveryWord_Click"/>
+            <TextBlock Text="Кодовое слово не хранится в открытом виде. Для восстановления понадобятся логин, кодовое слово и новый пароль."
+                       TextWrapping="Wrap" Margin="0,10,0,0" Opacity="0.85"/>
+        </StackPanel>
+
+        <Button Grid.Row="7" Content="Закрыть" Width="92" Height="30"
+                HorizontalAlignment="Right" Margin="0,14,0,0" Padding="8,3"
+                Background="{DynamicResource System.toolbar.background}"
+                Foreground="{DynamicResource System.text.primary}"
+                BorderBrush="{DynamicResource System.border}"
+                IsCancel="True" Click="Close_Click"/>
+    </Grid>
+</Window>
