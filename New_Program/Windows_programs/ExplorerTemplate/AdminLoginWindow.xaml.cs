@@ -13,7 +13,7 @@ public partial class AdminLoginWindow : Window
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         HintText.Text = AdminCredentialsStore.HasCredentials
-            ? "Пароль подставляется автоматически, если вы ранее разрешили его запомнить. При необходимости его можно изменить в настройках администратора."
+            ? "Если пароль уже сохранён на этом компьютере, он подставится автоматически. Удалить его можно через настройки администратора."
             : "Первый вход: задайте логин и пароль администратора (не менее 8 символов). После создания будет показан код восстановления.";
 
         if (AdminCredentialsStore.TryGetRememberedPassword(out string rememberedPassword))
