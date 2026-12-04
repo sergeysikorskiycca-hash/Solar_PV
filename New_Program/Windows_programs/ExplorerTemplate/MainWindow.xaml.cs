@@ -59,6 +59,8 @@ public partial class MainWindow : Window
         AdministratorMenuItem.Visibility = Visibility.Collapsed;
         AdminModeSeparator.Visibility = Visibility.Visible;
         ReturnToWorkspaceMenuItem.Visibility = Visibility.Visible;
+        ForgetAdminPasswordMenuItem.Visibility = Visibility.Visible;
+        ChangeAdminPasswordMenuItem.Visibility = Visibility.Visible;
         AdminHistoryToolbar.Visibility = Visibility.Visible;
         AdminUndoMenuItem.Visibility = Visibility.Visible;
         AdminRedoMenuItem.Visibility = Visibility.Visible;
@@ -78,6 +80,8 @@ public partial class MainWindow : Window
         WorkspaceBackgroundHost.IsHitTestVisible = false;
         HomeEnergyHitTarget.Visibility = Visibility.Visible;
         ReturnToWorkspaceMenuItem.Visibility = Visibility.Collapsed;
+        ForgetAdminPasswordMenuItem.Visibility = Visibility.Collapsed;
+        ChangeAdminPasswordMenuItem.Visibility = Visibility.Collapsed;
         AdminModeSeparator.Visibility = Visibility.Collapsed;
         AdminHistoryToolbar.Visibility = Visibility.Collapsed;
         AdminUndoMenuItem.Visibility = Visibility.Collapsed;
@@ -419,4 +423,31 @@ public partial class MainWindow : Window
 
     private void ReturnToWorkspace_Click(object sender, RoutedEventArgs e) =>
         DisableWorkspaceAdminMode();
+
+    private void ForgetAdminPassword_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            AdminCredentialsStore.ClearRememberedPassword();
+            StatusText.Text = "Сохранённый пароль удалён. Действующий пароль администратора не изменён.";
+            MessageBox.Show(
+                "Сохранённый пароль удалён. Действующий пароль администратора продолжает работать. " +
+                "При следующем входе пароль нужно будет ввести вручную.",
+                "Пароль забыт", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось удалить сохранённый пароль.\\n\\n" + ex.Message,
+                "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ChangeAdminPassword_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_isAdministratorMode)
+            return;
+
+        var window = new AdminAccountSettingsWindow { Owner = this };
+        window.ShowDialog();
+    }
 }
