@@ -31,12 +31,13 @@ public partial class WorkspaceInspectorControl : UserControl
     internal void Refresh(WorkspaceAdminSettings settings)
     {
         _settings = settings;
-        RefreshEntries((SceneObjectsList.SelectedItem as InspectorEntry)?.Id);
+        RefreshEntries();
     }
 
-    private void RefreshEntries(string? selectedId = null)
+    private void RefreshEntries()
     {
         if (_owner is null) return;
+        string[] selectedIds = SceneObjectsList.SelectedItems.Cast<InspectorEntry>().Select(x => x.Id).ToArray();
         _loading = true;
         _entries = new List<InspectorEntry>();
         foreach (var descriptor in WorkspaceObjectRegistry.All)
@@ -58,8 +59,12 @@ public partial class WorkspaceInspectorControl : UserControl
                 parent.PalettePrefix, false, false, null, text));
         }
         SceneObjectsList.ItemsSource = _entries;
-        SceneObjectsList.SelectedItem = selectedId is null ? null : _entries.FirstOrDefault(x => x.Id == selectedId);
-        if (SceneObjectsList.SelectedItem is null && _entries.Count > 0) SceneObjectsList.SelectedIndex = 0;
+        SceneObjectsList.SelectedItems.Clear();
+        foreach (string id in selectedIds)
+        {
+            var entry = _entries.FirstOrDefault(x => x.Id == id);
+            if (entry is not null) SceneObjectsList.SelectedItems.Add(entry);
+        }
         _loading = false;
         LoadSelectedProperties();
     }
@@ -69,12 +74,14 @@ public partial class WorkspaceInspectorControl : UserControl
         string? groupId = FindCustomGroupForMember(id);
         string targetId = groupId is null ? id : "custom-group:" + groupId;
         var entry = _entries.FirstOrDefault(x => x.Id == targetId);
-        if (entry is null) { RefreshEntries(targetId); entry = _entries.FirstOrDefault(x => x.Id == targetId); }
+        if (entry is null) { RefreshEntries(); entry = _entries.FirstOrDefault(x => x.Id == targetId); }
         if (entry is null) return;
         _loading = true;
         if (!additive) SceneObjectsList.SelectedItems.Clear();
-        if (SceneObjectsList.SelectedItems.Contains(entry)) SceneObjectsList.SelectedItems.Remove(entry);
-        else SceneObjectsList.SelectedItems.Add(entry);
+        if (additive && SceneObjectsList.SelectedItems.Contains(entry))
+            SceneObjectsList.SelectedItems.Remove(entry);
+        else if (!SceneObjectsList.SelectedItems.Contains(entry))
+            SceneObjectsList.SelectedItems.Add(entry);
         _loading = false;
         LoadSelectedProperties();
     }
@@ -104,58 +111,76 @@ public partial class WorkspaceInspectorControl : UserControl
 
     public bool IsLocked(string id)
     {
-        string? customGroupId = FindCustomGroupForMember(id);
-        if (customGroupId is not null && _settings.Groups.TryGetValue(customGroupId, out var customGroup))
-            return customGroup.IsLocked;
+        if (id.StartsWith("custom-group:", StringComparison.Ordinal))
+        {
+            string groupId = id["custom-group:".Length..];
+            return !_settings.Groups.TryGetValue(groupId, out var group) ||
+                   group.IsLocked || group.MemberIds.Any(memberId => IsLockedCore(memberId));
+        }
 
+        string? customGroupId = FindCustomGroupForMember(id);
+        if (customGroupId is not null &&
+            _settings.Groups.TryGetValue(customGroupId, out var customGroup) && customGroup.IsLocked)
+            return true;
+
+        return IsLockedCore(id);
+    }
+
+    private bool IsLockedCore(string id)
+    {
         if (id.StartsWith("workspace-text:", StringComparison.Ordinal))
         {
-            if (_settings.Texts.TryGetValue(id, out var textSettings))
-                return textSettings.IsLocked;
-
-            if (_owner is null)
+            if (_settings.Texts.TryGetValue(id, out var textSettings) && textSettings.IsLocked == true)
                 return true;
-
+            if (_owner is null) return true;
             var textElement = WorkspaceSceneController.GetEditableTextElements(_owner.WorkspaceRoot)
                 .FirstOrDefault(x => x.Id == id);
-            return textElement is null || IsLocked(textElement.GroupId);
+            return textElement is null || IsLockedCore(textElement.GroupId);
         }
 
         if (id.StartsWith("element:", StringComparison.Ordinal))
         {
-            if (_settings.Elements.TryGetValue(id, out var elementSettings))
-                return elementSettings.IsLocked;
-
-            if (_owner is null)
+            if (_settings.Elements.TryGetValue(id, out var elementSettings) && elementSettings.IsLocked == true)
                 return true;
-
+            if (_owner is null) return true;
             var sceneElement = WorkspaceSceneController.GetEditableElements(_owner.WorkspaceRoot)
                 .FirstOrDefault(x => x.Id == id);
-            return sceneElement is null || IsLocked(sceneElement.GroupId);
+            return sceneElement is null || IsLockedCore(sceneElement.GroupId);
         }
 
         if (WorkspaceObjectRegistry.Find(id) is not null)
             return !_settings.Objects.TryGetValue(id, out var obj) || obj.IsLocked;
 
-        return false;
+        return true;
     }
 
-    public bool IsSelectionLocked(IEnumerable<string> memberIds)
+    private bool IsInheritedLocked(string id)
     {
+        string? customGroupId = FindCustomGroupForMember(id);
+        if (customGroupId is not null &&
+            _settings.Groups.TryGetValue(customGroupId, out var customGroup) && customGroup.IsLocked)
+            return true;
         if (_owner is null) return true;
-        foreach (string id in memberIds)
-        {
-            if (IsLocked(id)) return true;
-            var text = WorkspaceSceneController.GetEditableTextElements(_owner.WorkspaceRoot).FirstOrDefault(x => x.Id == id);
-            if (text is not null)
-            {
-                string? parent = WorkspaceSceneController.FindObjectId(text.Element);
-                if (parent is not null && IsLocked(parent)) return true;
-            }
-            var shape = WorkspaceSceneController.GetEditableElements(_owner.WorkspaceRoot).FirstOrDefault(x => x.Id == id);
-            if (shape is not null && IsLocked(shape.GroupId)) return true;
-        }
-        return false;
+        var text = WorkspaceSceneController.GetEditableTextElements(_owner.WorkspaceRoot)
+            .FirstOrDefault(x => x.Id == id);
+        if (text is not null) return IsLockedCore(text.GroupId);
+        var shape = WorkspaceSceneController.GetEditableElements(_owner.WorkspaceRoot)
+            .FirstOrDefault(x => x.Id == id);
+        return shape is not null && IsLockedCore(shape.GroupId);
+    }
+
+    private bool? GetLocalLockState(InspectorEntry entry)
+    {
+        if (entry.IsCustomGroup &&
+            _settings.Groups.TryGetValue(entry.Id["custom-group:".Length..], out var custom))
+            return custom.IsLocked;
+        if (entry.IsGroup)
+            return _settings.Objects.TryGetValue(entry.Id, out var obj) ? obj.IsLocked : true;
+        if (entry.SceneElement is not null)
+            return _settings.Elements.TryGetValue(entry.Id, out var element) ? element.IsLocked : null;
+        if (entry.TextElement is not null)
+            return _settings.Texts.TryGetValue(entry.Id, out var text) ? text.IsLocked : null;
+        return null;
     }
 
     private string? FindCustomGroupForMember(string id) =>
@@ -170,30 +195,75 @@ public partial class WorkspaceInspectorControl : UserControl
 
     private void LoadSelectedProperties()
     {
-        var entry = Current;
-        if (entry is null) return;
+        InspectorEntry[] selected = SceneObjectsList.SelectedItems.Cast<InspectorEntry>().ToArray();
         _loading = true;
+        if (selected.Length == 0)
+        {
+            ObjectTitle.Text = string.Empty;
+            ObjectDescription.Text = "Выберите объект или часть сцены.";
+            WidthBox.Text = HeightBox.Text = PositionXBox.Text = PositionYBox.Text = string.Empty;
+            TextValueBox.Text = FontSizeBox.Text = FontFamilyBox.Text = string.Empty;
+            LockedBox.IsChecked = null;
+            LockedBox.IsEnabled = false;
+            LockedBox.Content = "Закрепить (запретить перемещение)";
+            VisibleBox.IsChecked = null;
+            PaletteList.ItemsSource = null;
+            ForegroundPaletteBox.ItemsSource = null;
+            BackgroundPaletteBox.ItemsSource = null;
+            PaletteParameterText.Text = string.Empty;
+            SetPropertyControlsEnabled(false);
+            _loading = false;
+            return;
+        }
+
+        if (selected.Length > 1)
+        {
+            ObjectTitle.Text = $"Выбрано элементов: {selected.Length}";
+            ObjectDescription.Text = "Множественное выделение. Для изменения общих свойств выберите один элемент; объединение доступно для выбранных частей.";
+            WidthBox.Text = HeightBox.Text = PositionXBox.Text = PositionYBox.Text = string.Empty;
+            TextValueBox.Text = FontSizeBox.Text = FontFamilyBox.Text = string.Empty;
+            bool[] locks = selected.Select(x => IsLocked(x.Id)).Distinct().ToArray();
+            LockedBox.IsChecked = locks.Length == 1 ? locks[0] : null;
+            LockedBox.IsEnabled = false;
+            LockedBox.Content = "Состояние закрепления выделения";
+            VisibleBox.IsChecked = null;
+            PaletteList.ItemsSource = null;
+            ForegroundPaletteBox.ItemsSource = null;
+            BackgroundPaletteBox.ItemsSource = null;
+            PaletteParameterText.Text = string.Empty;
+            SetPropertyControlsEnabled(false);
+            _loading = false;
+            return;
+        }
+
+        InspectorEntry entry = selected[0];
         ObjectTitle.Text = entry.DisplayName;
         ObjectDescription.Text = entry.Description;
         bool individual = entry.SceneElement is not null || entry.TextElement is not null;
-        WidthBox.IsEnabled = entry.IsGroup || individual;
-        HeightBox.IsEnabled = entry.IsGroup || individual;
-        PositionXBox.IsEnabled = entry.IsGroup || individual;
-        PositionYBox.IsEnabled = entry.IsGroup || individual;
+        SetPropertyControlsEnabled(true);
+        WidthBox.IsEnabled = HeightBox.IsEnabled = PositionXBox.IsEnabled = PositionYBox.IsEnabled =
+            entry.IsGroup || individual;
         VisibleBox.IsEnabled = !entry.IsCustomGroup;
-        TextValueBox.IsEnabled = entry.TextElement is not null;
-        FontSizeBox.IsEnabled = entry.TextElement is not null;
-        FontFamilyBox.IsEnabled = entry.TextElement is not null;
+        TextValueBox.IsEnabled = FontSizeBox.IsEnabled = FontFamilyBox.IsEnabled = entry.TextElement is not null;
         TextValueBox.Text = entry.TextElement?.Element.Text ?? string.Empty;
         FontSizeBox.Text = entry.TextElement?.Element.FontSize.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         FontFamilyBox.Text = entry.TextElement?.Element.FontFamily.Source ?? string.Empty;
         double width = 0, height = 0, offsetX = 0, offsetY = 0;
+        bool inheritedLock = !entry.IsGroup && !entry.IsCustomGroup && IsInheritedLocked(entry.Id);
+        bool? localLock = GetLocalLockState(entry);
+        LockedBox.IsChecked = inheritedLock || localLock == true;
+        LockedBox.IsEnabled = !inheritedLock;
+        LockedBox.Content = inheritedLock ? "Закреплено родительской группой" : "Закрепить (запретить перемещение)";
+        LockedBox.ToolTip = inheritedLock
+            ? "Сначала снимите закрепление с родительского объекта или пользовательской группы. Локальное состояние этого элемента сохраняется."
+            : "Локальное закрепление элемента. Закрепление родителя действует независимо.";
+
         if (entry.IsGroup && _owner is not null)
         {
             var size = WorkspaceSceneController.GetObjectBaseSize(_owner.WorkspaceRoot, entry.Id);
             width = size.Width; height = size.Height;
             _settings.Objects.TryGetValue(entry.Id, out var layout);
-            LockedBox.IsChecked = layout?.IsLocked ?? true; VisibleBox.IsChecked = layout?.IsVisible ?? true;
+            VisibleBox.IsChecked = layout?.IsVisible ?? true;
             offsetX = layout?.OffsetX ?? 0; offsetY = layout?.OffsetY ?? 0;
         }
         else if (entry.SceneElement is not null)
@@ -201,7 +271,7 @@ public partial class WorkspaceInspectorControl : UserControl
             var size = WorkspaceSceneController.GetElementBaseSize(entry.SceneElement.Element);
             _settings.Elements.TryGetValue(entry.Id, out var layout);
             width = size.Width * (layout?.ScaleX ?? 1); height = size.Height * (layout?.ScaleY ?? 1);
-            LockedBox.IsChecked = layout?.IsLocked ?? IsLocked(entry.SceneElement.GroupId); VisibleBox.IsChecked = layout?.IsVisible ?? true;
+            VisibleBox.IsChecked = layout?.IsVisible ?? true;
             offsetX = layout?.OffsetX ?? 0; offsetY = layout?.OffsetY ?? 0;
         }
         else if (entry.TextElement is not null)
@@ -209,13 +279,14 @@ public partial class WorkspaceInspectorControl : UserControl
             var size = WorkspaceSceneController.GetTextBaseSize(entry.TextElement.Element);
             _settings.Texts.TryGetValue(entry.Id, out var layout);
             width = layout?.Width ?? size.Width; height = layout?.Height ?? size.Height;
-            LockedBox.IsChecked = layout?.IsLocked ?? IsLocked(entry.TextElement.GroupId); VisibleBox.IsChecked = layout?.IsVisible ?? true;
+            VisibleBox.IsChecked = layout?.IsVisible ?? true;
             offsetX = layout?.OffsetX ?? 0; offsetY = layout?.OffsetY ?? 0;
         }
-        else if (entry.IsCustomGroup && _settings.Groups.TryGetValue(entry.Id["custom-group:".Length..], out var custom))
+        else if (entry.IsCustomGroup)
         {
-            LockedBox.IsChecked = custom.IsLocked; VisibleBox.IsChecked = true;
+            VisibleBox.IsChecked = true;
         }
+
         WidthBox.Text = width > 0 ? width.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
         HeightBox.Text = height > 0 ? height.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
         PositionXBox.Text = offsetX.ToString("0.##", CultureInfo.InvariantCulture);
@@ -241,15 +312,22 @@ public partial class WorkspaceInspectorControl : UserControl
         _loading = false;
     }
 
+    private void SetPropertyControlsEnabled(bool enabled)
+    {
+        WidthBox.IsEnabled = HeightBox.IsEnabled = PositionXBox.IsEnabled = PositionYBox.IsEnabled = enabled;
+        LockedBox.IsEnabled = VisibleBox.IsEnabled = enabled;
+        TextValueBox.IsEnabled = FontSizeBox.IsEnabled = FontFamilyBox.IsEnabled = enabled;
+        ForegroundPaletteBox.IsEnabled = BackgroundPaletteBox.IsEnabled = PaletteList.IsEnabled = enabled;
+    }
+
     private void SaveProperties_Click(object sender, RoutedEventArgs e)
     {
         if (_owner is null || SceneObjectsList.SelectedItems.Count != 1 ||
             Current is not InspectorEntry entry) return;
         bool visible = VisibleBox.IsChecked == true;
-        bool? localLocked = LockedBox.IsEnabled
-            ? LockedBox.IsChecked == true
-            : GetLocalLockState(entry);
+        bool? localLocked = LockedBox.IsEnabled ? LockedBox.IsChecked == true : GetLocalLockState(entry);
         double offsetX = ReadOffset(PositionXBox.Text), offsetY = ReadOffset(PositionYBox.Text);
+
         if (entry.IsCustomGroup)
         {
             string id = entry.Id["custom-group:".Length..];
@@ -261,8 +339,7 @@ public partial class WorkspaceInspectorControl : UserControl
             var size = WorkspaceSceneController.GetObjectBaseSize(_owner.WorkspaceRoot, entry.Id);
             _settings.Objects.TryGetValue(entry.Id, out var old);
             _settings.Objects[entry.Id] = new WorkspaceObjectLayout {
-                OffsetX = offsetX, OffsetY = offsetY,
-                ScaleX = w / size.Width, ScaleY = h / size.Height,
+                OffsetX = offsetX, OffsetY = offsetY, ScaleX = w / size.Width, ScaleY = h / size.Height,
                 IsLocked = localLocked == true, IsVisible = visible };
         }
         else if (entry.TextElement is not null)
@@ -271,11 +348,12 @@ public partial class WorkspaceInspectorControl : UserControl
             _settings.Texts.TryGetValue(entry.Id, out WorkspaceTextSettings? old);
             double? font = double.TryParse(FontSizeBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double fs) && fs > 0 ? fs : old?.FontSize;
             _settings.Texts[entry.Id] = new WorkspaceTextSettings {
-                Text = TextValueBox.Text, FontSize = font, FontFamily = string.IsNullOrWhiteSpace(FontFamilyBox.Text) ? old?.FontFamily : FontFamilyBox.Text,
+                Text = TextValueBox.Text, FontSize = font,
+                FontFamily = string.IsNullOrWhiteSpace(FontFamilyBox.Text) ? old?.FontFamily : FontFamilyBox.Text,
                 ForegroundPaletteKey = (ForegroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key ?? old?.ForegroundPaletteKey,
                 BackgroundPaletteKey = (BackgroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key ?? old?.BackgroundPaletteKey,
-                OffsetX = offsetX, OffsetY = offsetY,
-                Width = w, Height = h, IsLocked = localLocked, IsVisible = visible };
+                OffsetX = offsetX, OffsetY = offsetY, Width = w, Height = h,
+                IsLocked = localLocked, IsVisible = visible };
         }
         else if (entry.SceneElement is not null)
         {
@@ -283,10 +361,10 @@ public partial class WorkspaceInspectorControl : UserControl
             var size = WorkspaceSceneController.GetElementBaseSize(entry.SceneElement.Element);
             _settings.Elements.TryGetValue(entry.Id, out WorkspaceElementLayout? old);
             _settings.Elements[entry.Id] = new WorkspaceElementLayout {
-                OffsetX = offsetX, OffsetY = offsetY,
-                ScaleX = w / size.Width, ScaleY = h / size.Height,
+                OffsetX = offsetX, OffsetY = offsetY, ScaleX = w / size.Width, ScaleY = h / size.Height,
                 IsVisible = visible, IsLocked = localLocked };
         }
+
         WorkspaceAdminStore.Save(_settings);
         _owner.ApplyWorkspaceAdminSettings(_settings);
         Refresh(_settings);
