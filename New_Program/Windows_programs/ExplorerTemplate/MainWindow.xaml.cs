@@ -25,8 +25,12 @@ public partial class MainWindow : Window
     private double _dragStartX;
     private double _dragStartY;
     private bool _dragMoved;
+    private readonly Dictionary<string, Point> _dragSelectionOffsets = new(StringComparer.Ordinal);
+    private bool _isMarqueeSelecting;
+    private Point _marqueeStart;
 
     internal DependencyObject WorkspaceRoot => WorkspaceBackgroundHost;
+    internal WorkspaceAdminSettings CurrentWorkspaceAdminSettings => _workspaceAdminSettings;
 
     public MainWindow(bool isAdministratorMode = false)
     {
@@ -34,10 +38,15 @@ public partial class MainWindow : Window
         InitializeComponent();
         StatusText.Text = UpdaterService.StorageModeMessage;
         _workspaceAdminSettings = WorkspaceAdminStore.Load();
+        WorkspaceInspector.Initialize(this, _workspaceAdminSettings);
         WorkspaceAdminStore.HistoryChanged += WorkspaceAdminStore_HistoryChanged;
         WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
         RefreshAdminHistoryControls();
-        WorkspaceBackgroundHost.Loaded += (_, _) => WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+        WorkspaceBackgroundHost.Loaded += (_, _) =>
+        {
+            WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+            WorkspaceInspector.Refresh(_workspaceAdminSettings);
+        };
         if (isAdministratorMode)
             EnableWorkspaceAdminMode();
     }
@@ -62,13 +71,15 @@ public partial class MainWindow : Window
         ForgetAdminPasswordMenuItem.Visibility = Visibility.Visible;
         ChangeAdminPasswordMenuItem.Visibility = Visibility.Visible;
         AdminHistoryToolbar.Visibility = Visibility.Visible;
+        WorkspaceInspector.Visibility = Visibility.Visible;
+        ProjectTree.Visibility = Visibility.Collapsed;
         AdminUndoMenuItem.Visibility = Visibility.Visible;
         AdminRedoMenuItem.Visibility = Visibility.Visible;
         AdminHistoryMenuSeparator.Visibility = Visibility.Visible;
         RefreshAdminHistoryControls();
         WorkspaceBackgroundHost.IsHitTestVisible = true;
         HomeEnergyHitTarget.Visibility = Visibility.Collapsed;
-        StatusText.Text = "Режим администратора: перетаскивайте элементы ЛКМ; двойной щелчок — размер и свойства. Shift+щелчок выбирает родительскую группу.";
+        StatusText.Text = "Режим администратора: выберите объект — его свойства появятся слева. Ctrl+щелчок выделяет несколько частей; закреплённые объекты не перемещаются.";
     }
 
     internal void DisableWorkspaceAdminMode()
@@ -77,6 +88,8 @@ public partial class MainWindow : Window
         _isAdministratorMode = false;
         AdministratorMenuItem.Visibility = Visibility.Visible;
         WorkspaceSceneController.ClearHighlight();
+        WorkspaceInspector.Visibility = Visibility.Collapsed;
+        ProjectTree.Visibility = Visibility.Visible;
         WorkspaceBackgroundHost.IsHitTestVisible = false;
         HomeEnergyHitTarget.Visibility = Visibility.Visible;
         ReturnToWorkspaceMenuItem.Visibility = Visibility.Collapsed;
@@ -94,115 +107,74 @@ public partial class MainWindow : Window
     {
         _workspaceAdminSettings = settings;
         WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+        WorkspaceInspector.Refresh(_workspaceAdminSettings);
     }
 
     private void WorkspaceBackground_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (!_isAdministratorMode)
-            return;
-
+        if (!_isAdministratorMode) return;
         DependencyObject? source = e.OriginalSource as DependencyObject;
+        bool additive = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+
         bool selectParentGroup = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
         TextBlock? textBlock = selectParentGroup ? null : WorkspaceSceneController.FindTextBlock(source);
         if (textBlock?.Tag is string textId)
         {
+            WorkspaceInspector.SelectSceneItem(textId, additive);
             WorkspaceSceneController.Highlight(textBlock);
-            if (e.ClickCount >= 2)
+            if (additive) { e.Handled = true; return; }
+            var textMembers = WorkspaceInspector.GetDragMemberIds(textId);
+            if (WorkspaceInspector.IsSelectionLocked(textMembers))
             {
-                var textWindow = new WorkspaceTextAdminWindow(this, textBlock, textId) { Owner = this };
-                textWindow.ShowDialog();
-                e.Handled = true;
-                return;
+                StatusText.Text = "Элемент или группа закреплены. Снимите закрепление у всех родительских объектов в левой панели.";
+                e.Handled = true; return;
             }
-
-            if (_workspaceAdminSettings.Texts.TryGetValue(textId, out WorkspaceTextSettings? textSettings) &&
-                textSettings?.IsLocked == true)
-            {
-                StatusText.Text = "Текстовый элемент закреплён. Откройте редактор двойным щелчком, чтобы снять закрепление.";
-                e.Handled = true;
-                return;
-            }
-
-            string? parentObjectId = WorkspaceSceneController.FindObjectId(source);
-            if (parentObjectId is not null &&
-                _workspaceAdminSettings.Objects.TryGetValue(parentObjectId, out WorkspaceObjectLayout? parentLayout) &&
-                parentLayout?.IsLocked == true)
-            {
-                StatusText.Text = "Родительский объект закреплён. Снимите закрепление в редакторе объекта.";
-                e.Handled = true;
-                return;
-            }
-
-            BeginDrag(textBlock, textId, null, null, e);
-            StatusText.Text = "Выбран текстовый элемент. Перетащите его ЛКМ; двойной щелчок — свойства.";
-            e.Handled = true;
-            return;
+            BeginDragMembers(textMembers, e);
+            StatusText.Text = "Выбран текстовый элемент. Его свойства доступны слева.";
+            e.Handled = true; return;
         }
 
-        WorkspaceSceneElement? sceneElement = selectParentGroup
-            ? null
-            : WorkspaceSceneController.FindEditableElement(source, WorkspaceBackgroundHost);
+        WorkspaceSceneElement? sceneElement = selectParentGroup ? null : WorkspaceSceneController.FindEditableElement(source, WorkspaceBackgroundHost);
         if (sceneElement is not null)
         {
+            WorkspaceInspector.SelectSceneItem(sceneElement.Id, additive);
             WorkspaceSceneController.Highlight(sceneElement.Element);
-            if (e.ClickCount >= 2)
+            if (additive) { e.Handled = true; return; }
+            var shapeMembers = WorkspaceInspector.GetDragMemberIds(sceneElement.Id);
+            if (WorkspaceInspector.IsSelectionLocked(shapeMembers))
             {
-                var elementWindow = new WorkspaceAdminWindow(this, sceneElement.Id) { Owner = this };
-                elementWindow.ShowDialog();
-                e.Handled = true;
-                return;
+                StatusText.Text = "Элемент или группа закреплены. Снимите закрепление у всех родительских объектов в левой панели.";
+                e.Handled = true; return;
             }
-
-            if (_workspaceAdminSettings.Objects.TryGetValue(sceneElement.GroupId, out WorkspaceObjectLayout? parentLayout) &&
-                parentLayout?.IsLocked == true)
-            {
-                StatusText.Text = "Родительская группа закреплена. Снимите закрепление в её редакторе.";
-                e.Handled = true;
-                return;
-            }
-
-            if (_workspaceAdminSettings.Elements.TryGetValue(sceneElement.Id, out WorkspaceElementLayout? elementLayout) &&
-                elementLayout?.IsLocked == true)
-            {
-                StatusText.Text = "Элемент закреплён. Откройте его редактор двойным щелчком, чтобы снять закрепление.";
-                e.Handled = true;
-                return;
-            }
-
-            BeginDrag(sceneElement.Element, null, null, sceneElement.Id, e);
-            StatusText.Text = $"Выбран элемент: {sceneElement.DisplayName}. Перетащите ЛКМ; двойной щелчок — размер и свойства.";
-            e.Handled = true;
-            return;
+            BeginDragMembers(shapeMembers, e);
+            StatusText.Text = $"Выбран элемент: {sceneElement.DisplayName}. Свойства доступны слева.";
+            e.Handled = true; return;
         }
 
         string? objectId = WorkspaceSceneController.FindObjectId(source);
-        if (objectId is null)
-            return;
-
-        Canvas? objectCanvas = WorkspaceSceneController.FindObjectCanvas(source);
-        if (objectCanvas is null)
-            return;
-
-        var descriptor = WorkspaceObjectRegistry.Find(objectId);
-        WorkspaceSceneController.HighlightObject(WorkspaceBackgroundHost, objectId);
-        if (e.ClickCount >= 2)
+        if (objectId is not null)
         {
-            var window = new WorkspaceAdminWindow(this, objectId) { Owner = this };
-            window.ShowDialog();
-            e.Handled = true;
-            return;
+            WorkspaceInspector.SelectSceneItem(objectId, additive);
+            WorkspaceSceneController.HighlightObject(WorkspaceBackgroundHost, objectId);
+            if (!additive && !WorkspaceInspector.IsLocked(objectId))
+            {
+                Canvas? objectCanvas = WorkspaceSceneController.FindObjectCanvas(source);
+                if (objectCanvas is not null) BeginDrag(objectCanvas, null, objectId, null, e);
+            }
+            else if (!additive)
+                StatusText.Text = "Объект закреплён. Снимите закрепление в левой панели свойств.";
+            e.Handled = true; return;
         }
 
-        if (_workspaceAdminSettings.Objects.TryGetValue(objectId, out WorkspaceObjectLayout? objectSettings) &&
-            objectSettings?.IsLocked == true)
-        {
-            StatusText.Text = $"Объект «{descriptor?.DisplayName ?? objectId}» закреплён. Откройте редактор двойным щелчком, чтобы снять закрепление.";
-            e.Handled = true;
-            return;
-        }
-
-        BeginDrag(objectCanvas, null, objectId, null, e);
-        StatusText.Text = $"Выбран объект: {descriptor?.DisplayName ?? objectId}. Перетащите его ЛКМ; двойной щелчок — свойства.";
+        if (additive) return;
+        _isMarqueeSelecting = true;
+        _marqueeStart = e.GetPosition(WorkspaceBackgroundHost);
+        SelectionMarquee.Visibility = Visibility.Visible;
+        Canvas.SetLeft(SelectionMarquee, _marqueeStart.X);
+        Canvas.SetTop(SelectionMarquee, _marqueeStart.Y);
+        SelectionMarquee.Width = 0;
+        SelectionMarquee.Height = 0;
+        Mouse.Capture(WorkspaceBackgroundHost, CaptureMode.Element);
         e.Handled = true;
     }
 
@@ -240,84 +212,162 @@ public partial class MainWindow : Window
         Mouse.Capture(element, CaptureMode.Element);
     }
 
+    private void BeginDragMembers(IReadOnlyList<string> memberIds, MouseButtonEventArgs e)
+    {
+        if (memberIds.Count == 0) return;
+        CancelDrag();
+        _dragSelectionOffsets.Clear();
+        _dragCoordinateRoot = WorkspaceBackgroundHost;
+        _dragElement = WorkspaceBackgroundHost;
+        _dragStartPointer = e.GetPosition(WorkspaceBackgroundHost);
+        foreach (string id in memberIds)
+        {
+            if (id.StartsWith("workspace-text:", StringComparison.Ordinal))
+            {
+                _workspaceAdminSettings.Texts.TryGetValue(id, out WorkspaceTextSettings? layout);
+                _dragSelectionOffsets[id] = new Point(layout?.OffsetX ?? 0, layout?.OffsetY ?? 0);
+            }
+            else if (id.StartsWith("element:", StringComparison.Ordinal))
+            {
+                _workspaceAdminSettings.Elements.TryGetValue(id, out WorkspaceElementLayout? layout);
+                _dragSelectionOffsets[id] = new Point(layout?.OffsetX ?? 0, layout?.OffsetY ?? 0);
+            }
+        }
+        _dragMoved = false;
+        Mouse.Capture(WorkspaceBackgroundHost, CaptureMode.Element);
+    }
+
     private void WorkspaceBackground_PreviewMouseMove(object sender, MouseEventArgs e)
     {
+        if (_isMarqueeSelecting && e.LeftButton == MouseButtonState.Pressed)
+        {
+            Point current = e.GetPosition(WorkspaceBackgroundHost);
+            double left = Math.Min(current.X, _marqueeStart.X);
+            double top = Math.Min(current.Y, _marqueeStart.Y);
+            SelectionMarquee.Width = Math.Abs(current.X - _marqueeStart.X);
+            SelectionMarquee.Height = Math.Abs(current.Y - _marqueeStart.Y);
+            Canvas.SetLeft(SelectionMarquee, left);
+            Canvas.SetTop(SelectionMarquee, top);
+            return;
+        }
+
+        if (_dragSelectionOffsets.Count > 0 && _dragCoordinateRoot is not null &&
+            e.LeftButton == MouseButtonState.Pressed)
+        {
+            Point current = e.GetPosition(_dragCoordinateRoot);
+            Vector delta = current - _dragStartPointer;
+            if (!_dragMoved && Math.Abs(delta.X) < 2 && Math.Abs(delta.Y) < 2) return;
+            _dragMoved = true;
+            foreach (var item in _dragSelectionOffsets)
+            {
+                double x = item.Value.X + delta.X, y = item.Value.Y + delta.Y;
+                if (item.Key.StartsWith("workspace-text:", StringComparison.Ordinal))
+                {
+                    if (!_workspaceAdminSettings.Texts.TryGetValue(item.Key, out WorkspaceTextSettings? layout))
+                        _workspaceAdminSettings.Texts[item.Key] = layout = new WorkspaceTextSettings();
+                    layout.OffsetX = x; layout.OffsetY = y;
+                    var text = WorkspaceSceneController.GetEditableTextElements(WorkspaceBackgroundHost).FirstOrDefault(t => t.Id == item.Key);
+                    if (text is not null) WorkspaceSceneController.ApplyTextLayout(text.Element, layout);
+                }
+                else
+                {
+                    if (!_workspaceAdminSettings.Elements.TryGetValue(item.Key, out WorkspaceElementLayout? layout))
+                        _workspaceAdminSettings.Elements[item.Key] = layout = new WorkspaceElementLayout();
+                    layout.OffsetX = x; layout.OffsetY = y;
+                    var shape = WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost).FirstOrDefault(t => t.Id == item.Key);
+                    if (shape is not null) WorkspaceSceneController.ApplyElementLayout(shape.Element, layout);
+                }
+            }
+            return;
+        }
+
         if (_dragElement is null || _dragCoordinateRoot is null || e.LeftButton != MouseButtonState.Pressed)
             return;
 
-        Point current = e.GetPosition(_dragCoordinateRoot);
-        Vector delta = current - _dragStartPointer;
-        if (!_dragMoved && Math.Abs(delta.X) < 2 && Math.Abs(delta.Y) < 2)
-            return;
-
+        Point pointer = e.GetPosition(_dragCoordinateRoot);
+        Vector movement = pointer - _dragStartPointer;
+        if (!_dragMoved && Math.Abs(movement.X) < 2 && Math.Abs(movement.Y) < 2) return;
         _dragMoved = true;
-        double offsetX = _dragStartX + delta.X;
-        double offsetY = _dragStartY + delta.Y;
-
+        double offsetX = _dragStartX + movement.X, offsetY = _dragStartY + movement.Y;
         if (_dragTextId is not null)
         {
             if (!_workspaceAdminSettings.Texts.TryGetValue(_dragTextId, out WorkspaceTextSettings? settings))
-            {
-                settings = new WorkspaceTextSettings();
-                _workspaceAdminSettings.Texts[_dragTextId] = settings;
-            }
-            settings.OffsetX = offsetX;
-            settings.OffsetY = offsetY;
+                _workspaceAdminSettings.Texts[_dragTextId] = settings = new WorkspaceTextSettings();
+            settings.OffsetX = offsetX; settings.OffsetY = offsetY;
             WorkspaceSceneController.ApplyTextLayout((TextBlock)_dragElement, settings);
         }
         else if (_dragElementId is not null)
         {
             if (!_workspaceAdminSettings.Elements.TryGetValue(_dragElementId, out WorkspaceElementLayout? layout))
-            {
-                layout = new WorkspaceElementLayout();
-                _workspaceAdminSettings.Elements[_dragElementId] = layout;
-            }
-            layout.OffsetX = offsetX;
-            layout.OffsetY = offsetY;
-            if (_dragElement is Shape shape)
-                WorkspaceSceneController.ApplyElementLayout(shape, layout);
+                _workspaceAdminSettings.Elements[_dragElementId] = layout = new WorkspaceElementLayout();
+            layout.OffsetX = offsetX; layout.OffsetY = offsetY;
+            if (_dragElement is Shape shape) WorkspaceSceneController.ApplyElementLayout(shape, layout);
         }
         else if (_dragObjectId is not null)
         {
             if (!_workspaceAdminSettings.Objects.TryGetValue(_dragObjectId, out WorkspaceObjectLayout? layout))
-            {
-                layout = new WorkspaceObjectLayout();
-                _workspaceAdminSettings.Objects[_dragObjectId] = layout;
-            }
-            layout.OffsetX = offsetX;
-            layout.OffsetY = offsetY;
+                _workspaceAdminSettings.Objects[_dragObjectId] = layout = new WorkspaceObjectLayout();
+            layout.OffsetX = offsetX; layout.OffsetY = offsetY;
             WorkspaceSceneController.ApplyObjectLayout((Canvas)_dragElement, layout);
         }
     }
 
     private void WorkspaceBackground_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (_dragElement is null)
+        if (_isMarqueeSelecting)
+        {
+            Point current = e.GetPosition(WorkspaceBackgroundHost);
+            var selection = new Rect(_marqueeStart, current);
+            _isMarqueeSelecting = false;
+            SelectionMarquee.Visibility = Visibility.Collapsed;
+            Mouse.Capture(null);
+            if (selection.Width > 3 && selection.Height > 3)
+            {
+                var ids = new List<string>();
+                foreach (var item in WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost))
+                {
+                    try
+                    {
+                        Rect bounds = item.Element.TransformToAncestor(WorkspaceBackgroundHost)
+                            .TransformBounds(new Rect(item.Element.RenderSize));
+                        if (selection.IntersectsWith(bounds)) ids.Add(item.Id);
+                    }
+                    catch (InvalidOperationException) { }
+                }
+                foreach (var item in WorkspaceSceneController.GetEditableTextElements(WorkspaceBackgroundHost))
+                {
+                    try
+                    {
+                        Rect bounds = item.Element.TransformToAncestor(WorkspaceBackgroundHost)
+                            .TransformBounds(new Rect(item.Element.RenderSize));
+                        if (selection.IntersectsWith(bounds)) ids.Add(item.Id);
+                    }
+                    catch (InvalidOperationException) { }
+                }
+                WorkspaceInspector.SelectSceneItems(ids, (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control);
+                StatusText.Text = $"Выделено элементов: {ids.Count}.";
+            }
+            e.Handled = true;
             return;
+        }
 
+        if (_dragElement is null) return;
         bool moved = _dragMoved;
-        string? movedObjectId = _dragObjectId;
-        string? movedTextId = _dragTextId;
-        string? movedElementId = _dragElementId;
-        _dragElement = null;
-        _dragCoordinateRoot = null;
-        _dragObjectId = null;
-        _dragTextId = null;
-        _dragElementId = null;
+        bool multi = _dragSelectionOffsets.Count > 0;
+        string? movedObjectId = _dragObjectId, movedTextId = _dragTextId, movedElementId = _dragElementId;
+        _dragElement = null; _dragCoordinateRoot = null;
+        _dragObjectId = null; _dragTextId = null; _dragElementId = null;
+        _dragSelectionOffsets.Clear();
         _dragMoved = false;
         Mouse.Capture(null);
-
-        if (!moved)
-            return;
-
+        if (!moved) return;
         try
         {
             WorkspaceAdminStore.Save(_workspaceAdminSettings);
-            string targetName = movedTextId is not null
+            string targetName = multi ? "Группа элементов" : movedTextId is not null
                 ? "Текстовый элемент"
                 : movedElementId is not null
-                    ? WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost)
-                        .FirstOrDefault(x => x.Id == movedElementId)?.DisplayName ?? "Графический элемент"
+                    ? WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost).FirstOrDefault(x => x.Id == movedElementId)?.DisplayName ?? "Графический элемент"
                     : WorkspaceObjectRegistry.Find(movedObjectId)?.DisplayName ?? "Объект";
             StatusText.Text = $"{targetName}: новое положение сохранено. Действие можно отменить.";
         }
@@ -325,8 +375,10 @@ public partial class MainWindow : Window
         {
             _workspaceAdminSettings = WorkspaceAdminStore.Load();
             WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+            WorkspaceInspector.Refresh(_workspaceAdminSettings);
             StatusText.Text = $"Не удалось сохранить положение: {ex.Message}";
         }
+        WorkspaceInspector.Refresh(_workspaceAdminSettings);
         RefreshAdminHistoryControls();
     }
 
@@ -341,14 +393,16 @@ public partial class MainWindow : Window
         _dragTextId = null;
         _dragElementId = null;
         _dragMoved = false;
+        _dragSelectionOffsets.Clear();
+        if (_isMarqueeSelecting) { _isMarqueeSelecting = false; SelectionMarquee.Visibility = Visibility.Collapsed; }
         if (Mouse.Captured is UIElement)
             Mouse.Capture(null);
     }
 
+
     private void ProjectTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        if (e.NewValue is not TreeViewItem item)
-            return;
+        if (e.NewValue is not TreeViewItem item) return;
         string path = item.Tag?.ToString() ?? item.Header?.ToString() ?? "Проект";
         AddressBox.Text = path;
         StatusText.Text = $"Открыт раздел: {item.Header}";

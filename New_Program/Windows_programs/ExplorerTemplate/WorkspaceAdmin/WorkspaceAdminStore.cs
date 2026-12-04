@@ -12,7 +12,7 @@ internal sealed class WorkspaceObjectLayout
     public double ScaleX { get; set; } = 1;
     public double ScaleY { get; set; } = 1;
     public bool IsVisible { get; set; } = true;
-    public bool IsLocked { get; set; }
+    public bool IsLocked { get; set; } = true;
 }
 
 internal sealed class WorkspaceElementLayout
@@ -22,7 +22,7 @@ internal sealed class WorkspaceElementLayout
     public double ScaleX { get; set; } = 1;
     public double ScaleY { get; set; } = 1;
     public bool IsVisible { get; set; } = true;
-    public bool IsLocked { get; set; }
+    public bool IsLocked { get; set; } = true;
 }
 
 internal sealed class WorkspaceTextSettings
@@ -37,7 +37,14 @@ internal sealed class WorkspaceTextSettings
     public double OffsetY { get; set; }
     public double? Width { get; set; }
     public double? Height { get; set; }
-    public bool IsLocked { get; set; }
+    public bool IsLocked { get; set; } = true;
+}
+
+internal sealed class WorkspaceCustomGroup
+{
+    public string Name { get; set; } = "Новая группа";
+    public List<string> MemberIds { get; set; } = new();
+    public bool IsLocked { get; set; } = true;
 }
 
 internal sealed class WorkspaceAdminSettings
@@ -46,6 +53,7 @@ internal sealed class WorkspaceAdminSettings
     public Dictionary<string, WorkspaceObjectLayout> Objects { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, WorkspaceElementLayout> Elements { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, WorkspaceTextSettings> Texts { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, WorkspaceCustomGroup> Groups { get; set; } = new(StringComparer.Ordinal);
 }
 
 internal static class WorkspaceAdminStore

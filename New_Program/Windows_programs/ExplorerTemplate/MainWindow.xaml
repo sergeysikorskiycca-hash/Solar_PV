@@ -2,6 +2,7 @@
 <Window x:Class="ExplorerTemplate.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:workspaceAdmin="clr-namespace:ExplorerTemplate.WorkspaceAdmin"
         Title="Проект — Проводник" Width="1180" Height="760"
         MinWidth="820" MinHeight="540" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource System.window.background}"
@@ -90,15 +91,13 @@
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="245" MinWidth="190"/>
+                <ColumnDefinition Width="300" MinWidth="250"/>
                 <ColumnDefinition Width="5"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Border Grid.Column="0" Background="{DynamicResource System.navigation.background}"
-                    BorderBrush="{DynamicResource System.border}" BorderThickness="0,0,1,0" Padding="7">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Навигация по проекту"
-                               FontWeight="SemiBold" Margin="4,3,4,8"/>
+                    BorderBrush="{DynamicResource System.border}" BorderThickness="0,0,1,0">
+                <Grid>
                     <TreeView x:Name="ProjectTree" Background="{DynamicResource System.navigation.background}"
                               Foreground="{DynamicResource System.text.primary}" BorderThickness="0"
                               SelectedItemChanged="ProjectTree_SelectedItemChanged">
@@ -112,7 +111,8 @@
                             <TreeViewItem Header="Сборки" Tag="Проект / Сборки"/>
                         </TreeViewItem>
                     </TreeView>
-                </DockPanel>
+                    <workspaceAdmin:WorkspaceInspectorControl x:Name="WorkspaceInspector" Visibility="Collapsed"/>
+                </Grid>
             </Border>
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
                           VerticalAlignment="Stretch" Background="{DynamicResource System.splitter.background}"
@@ -122,7 +122,7 @@
                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                     <Grid Width="1500" Height="950">
                         <ContentControl x:Name="WorkspaceBackgroundHost" Content="{StaticResource WorkspaceBackground}"
-                                        IsHitTestVisible="True"
+                                        Background="{DynamicResource Workspace.list.overlay.background}" IsHitTestVisible="True"
                                         PreviewMouseLeftButtonDown="WorkspaceBackground_PreviewMouseLeftButtonDown"
                                         PreviewMouseMove="WorkspaceBackground_PreviewMouseMove"
                                         PreviewMouseLeftButtonUp="WorkspaceBackground_PreviewMouseLeftButtonUp"
@@ -135,6 +135,12 @@
                                     Opacity="0" Cursor="Hand" Focusable="False"
                                     ToolTip="Открыть статистику энергии дома"
                                     Click="HomeEnergy_Click"/>
+                        </Canvas>
+                        <Canvas x:Name="SelectionOverlay" IsHitTestVisible="False">
+                            <Rectangle x:Name="SelectionMarquee" Visibility="Collapsed"
+                                       Stroke="{DynamicResource Workspace.text.primary}"
+                                       Fill="{DynamicResource Workspace.list.overlay.background}"
+                                       StrokeThickness="1" StrokeDashArray="3,2"/>
                         </Canvas>
                     </Grid>
                 </Viewbox>
