@@ -34,7 +34,7 @@ public partial class AdminRecoveryWindow : Window
                 return;
             }
 
-            AdminCredentialsStore.ClearRememberedPassword();
+            try { AdminCredentialsStore.ClearRememberedPassword(); } catch { }
             MessageBox.Show(
                 "Пароль администратора изменён. Кодовое слово восстановления осталось прежним. " +
                 "При следующем входе введите новый пароль; после успешного входа он будет запомнен.",
