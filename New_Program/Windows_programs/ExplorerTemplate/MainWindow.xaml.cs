@@ -123,10 +123,17 @@ public partial class MainWindow : Window
         TextBlock? textBlock = selectParentGroup ? null : WorkspaceSceneController.FindTextBlock(source);
         if (textBlock?.Tag is string textId)
         {
-            WorkspaceInspector.SelectSceneItem(textId, additive);
+            if (additive)
+            {
+                WorkspaceInspector.SelectSceneItem(textId, true);
+                e.Handled = true;
+                return;
+            }
+            if (!WorkspaceInspector.IsSceneItemSelected(textId))
+                WorkspaceInspector.SelectSceneItem(textId, false);
             WorkspaceSceneController.Highlight(textBlock);
-            if (additive) { e.Handled = true; return; }
-            var textMembers = WorkspaceInspector.GetDragMemberIds(textId);
+            var textMembers = WorkspaceInspector.GetSelectedDragMemberIds();
+            if (textMembers.Count == 0) textMembers = WorkspaceInspector.GetDragMemberIds(textId);
             if (WorkspaceInspector.IsSelectionLocked(textMembers))
             {
                 StatusText.Text = "Элемент или группа закреплены. Снимите закрепление у всех родительских объектов в левой панели.";
@@ -142,10 +149,17 @@ public partial class MainWindow : Window
             sceneElement = null;
         if (sceneElement is not null)
         {
-            WorkspaceInspector.SelectSceneItem(sceneElement.Id, additive);
+            if (additive)
+            {
+                WorkspaceInspector.SelectSceneItem(sceneElement.Id, true);
+                e.Handled = true;
+                return;
+            }
+            if (!WorkspaceInspector.IsSceneItemSelected(sceneElement.Id))
+                WorkspaceInspector.SelectSceneItem(sceneElement.Id, false);
             WorkspaceSceneController.Highlight(sceneElement.Element);
-            if (additive) { e.Handled = true; return; }
-            var shapeMembers = WorkspaceInspector.GetDragMemberIds(sceneElement.Id);
+            var shapeMembers = WorkspaceInspector.GetSelectedDragMemberIds();
+            if (shapeMembers.Count == 0) shapeMembers = WorkspaceInspector.GetDragMemberIds(sceneElement.Id);
             if (WorkspaceInspector.IsSelectionLocked(shapeMembers))
             {
                 StatusText.Text = "Элемент или группа закреплены. Снимите закрепление у всех родительских объектов в левой панели.";
@@ -174,6 +188,7 @@ public partial class MainWindow : Window
         }
 
         if (additive) return;
+        WorkspaceInspector.SelectSceneItems(Array.Empty<string>(), false);
         _isMarqueeSelecting = true;
         _marqueeStart = e.GetPosition(WorkspaceBackgroundHost);
         SelectionMarquee.Visibility = Visibility.Visible;

@@ -126,6 +126,32 @@ public partial class WorkspaceInspectorControl : UserControl
         return IsLockedCore(id);
     }
 
+    public bool IsSelectionLocked(IEnumerable<string> memberIds) =>
+        _owner is null || memberIds.Any(IsLocked);
+
+    public bool IsSceneItemSelected(string id)
+    {
+        string? groupId = FindCustomGroupForMember(id);
+        string targetId = groupId is null ? id : "custom-group:" + groupId;
+        return SceneObjectsList.SelectedItems.Cast<InspectorEntry>().Any(x => x.Id == targetId);
+    }
+
+    public IReadOnlyList<string> GetSelectedDragMemberIds()
+    {
+        return SceneObjectsList.SelectedItems.Cast<InspectorEntry>()
+            .SelectMany(entry =>
+            {
+                if (entry.IsCustomGroup &&
+                    _settings.Groups.TryGetValue(entry.Id["custom-group:".Length..], out var group))
+                    return group.MemberIds;
+                if (entry.SceneElement is not null || entry.TextElement is not null)
+                    return new[] { entry.Id };
+                return Array.Empty<string>();
+            })
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
     private bool IsLockedCore(string id)
     {
         if (id.StartsWith("workspace-text:", StringComparison.Ordinal))
