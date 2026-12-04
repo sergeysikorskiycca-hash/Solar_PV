@@ -384,7 +384,7 @@ public partial class MainWindow : Window
 
     private void CancelDrag()
     {
-        if (_dragElement is null)
+        if (_dragElement is null && !_isMarqueeSelecting)
             return;
 
         _dragElement = null;
@@ -414,6 +414,7 @@ public partial class MainWindow : Window
         {
             _workspaceAdminSettings = WorkspaceAdminStore.Undo();
             WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+            WorkspaceInspector.Refresh(_workspaceAdminSettings);
             StatusText.Text = "Последнее изменение отменено.";
         }
         catch (Exception ex)
@@ -429,6 +430,7 @@ public partial class MainWindow : Window
         {
             _workspaceAdminSettings = WorkspaceAdminStore.Redo();
             WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+            WorkspaceInspector.Refresh(_workspaceAdminSettings);
             StatusText.Text = "Отменённое изменение восстановлено.";
         }
         catch (Exception ex)
