@@ -34,10 +34,12 @@ public partial class WorkspaceInspectorControl : UserControl
         RefreshEntries();
     }
 
-    private void RefreshEntries()
+    private void RefreshEntries(string? selectedId = null)
     {
         if (_owner is null) return;
-        string[] selectedIds = SceneObjectsList.SelectedItems.Cast<InspectorEntry>().Select(x => x.Id).ToArray();
+        string[] selectedIds = selectedId is null
+            ? SceneObjectsList.SelectedItems.Cast<InspectorEntry>().Select(x => x.Id).ToArray()
+            : new[] { selectedId };
         _loading = true;
         _entries = new List<InspectorEntry>();
         foreach (var descriptor in WorkspaceObjectRegistry.All)
