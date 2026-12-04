@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     {
         LoadWorkspaceBackground();
         InitializeComponent();
+        WorkspaceBackgroundHost.LostMouseCapture += WorkspaceBackgroundHost_LostMouseCapture;
         StatusText.Text = UpdaterService.StorageModeMessage;
         _workspaceAdminSettings = WorkspaceAdminStore.Load();
         WorkspaceInspector.Initialize(this, _workspaceAdminSettings);
@@ -215,7 +216,8 @@ public partial class MainWindow : Window
         }
 
         _dragMoved = false;
-        Mouse.Capture(element, CaptureMode.Element);
+        if (!Mouse.Capture(element, CaptureMode.Element))
+            CancelDrag();
     }
 
     private void BeginDragMembers(IReadOnlyList<string> memberIds, MouseButtonEventArgs e)
@@ -228,7 +230,8 @@ public partial class MainWindow : Window
         _dragCoordinateRoot = WorkspaceBackgroundHost;
         _dragElement = WorkspaceBackgroundHost;
         _dragStartPointer = e.GetPosition(WorkspaceBackgroundHost);
-        foreach (string id in memberIds)
+
+        foreach (string id in memberIds.Distinct(StringComparer.Ordinal))
         {
             UIElement? memberElement = null;
             if (id.StartsWith("workspace-text:", StringComparison.Ordinal))
@@ -247,15 +250,20 @@ public partial class MainWindow : Window
             }
 
             if (memberElement is not null)
-            {
                 _dragSelectionElements[id] = memberElement;
-                IInputElement coordinateRoot = VisualTreeHelper.GetParent(memberElement) as IInputElement
-                    ?? WorkspaceBackgroundHost;
-                _dragSelectionPointerStarts[id] = e.GetPosition(coordinateRoot);
-            }
         }
+
+        if (_dragSelectionElements.Count == 0)
+        {
+            _dragElement = null;
+            _dragCoordinateRoot = null;
+            _dragSelectionOffsets.Clear();
+            return;
+        }
+
         _dragMoved = false;
-        Mouse.Capture(WorkspaceBackgroundHost, CaptureMode.Element);
+        if (!Mouse.Capture(WorkspaceBackgroundHost, CaptureMode.Element))
+            CancelDrag();
     }
 
     private void WorkspaceBackground_PreviewMouseMove(object sender, MouseEventArgs e)
@@ -275,44 +283,36 @@ public partial class MainWindow : Window
         if (_dragSelectionOffsets.Count > 0 && _dragCoordinateRoot is not null &&
             e.LeftButton == MouseButtonState.Pressed)
         {
-            bool anyMemberMoved = false;
-            foreach (var item in _dragSelectionOffsets)
-            {
-                if (!_dragSelectionElements.TryGetValue(item.Key, out UIElement? memberElement))
-                    continue;
-                IInputElement coordinateRoot = VisualTreeHelper.GetParent(memberElement) as IInputElement
-                    ?? WorkspaceBackgroundHost;
-                Point current = e.GetPosition(coordinateRoot);
-                Point start = _dragSelectionPointerStarts[item.Key];
-                Vector delta = current - start;
-                if (Math.Abs(delta.X) >= 2 || Math.Abs(delta.Y) >= 2)
-                    anyMemberMoved = true;
-            }
-            if (!_dragMoved && !anyMemberMoved) return;
+            Point currentScene = e.GetPosition(WorkspaceBackgroundHost);
+            Vector sceneMovement = currentScene - _dragStartPointer;
+            if (!_dragMoved && Math.Abs(sceneMovement.X) < 2 && Math.Abs(sceneMovement.Y) < 2)
+                return;
+
             _dragMoved = true;
             foreach (var item in _dragSelectionOffsets)
             {
                 if (!_dragSelectionElements.TryGetValue(item.Key, out UIElement? memberElement))
                     continue;
-                IInputElement coordinateRoot = VisualTreeHelper.GetParent(memberElement) as IInputElement
-                    ?? WorkspaceBackgroundHost;
-                Vector delta = e.GetPosition(coordinateRoot) - _dragSelectionPointerStarts[item.Key];
-                double x = item.Value.X + delta.X, y = item.Value.Y + delta.Y;
+
+                Vector delta = GetDragDeltaInParent(memberElement, _dragStartPointer, currentScene);
+                double x = item.Value.X + delta.X;
+                double y = item.Value.Y + delta.Y;
                 if (item.Key.StartsWith("workspace-text:", StringComparison.Ordinal))
                 {
                     if (!_workspaceAdminSettings.Texts.TryGetValue(item.Key, out WorkspaceTextSettings? layout))
                         _workspaceAdminSettings.Texts[item.Key] = layout = new WorkspaceTextSettings();
-                    layout.OffsetX = x; layout.OffsetY = y;
-                    var text = WorkspaceSceneController.GetEditableTextElements(WorkspaceBackgroundHost).FirstOrDefault(t => t.Id == item.Key);
-                    if (text is not null) WorkspaceSceneController.ApplyTextLayout(text.Element, layout);
+                    layout.OffsetX = x;
+                    layout.OffsetY = y;
+                    WorkspaceSceneController.ApplyTextLayout((TextBlock)memberElement, layout);
                 }
                 else
                 {
                     if (!_workspaceAdminSettings.Elements.TryGetValue(item.Key, out WorkspaceElementLayout? layout))
                         _workspaceAdminSettings.Elements[item.Key] = layout = new WorkspaceElementLayout();
-                    layout.OffsetX = x; layout.OffsetY = y;
-                    var shape = WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost).FirstOrDefault(t => t.Id == item.Key);
-                    if (shape is not null) WorkspaceSceneController.ApplyElementLayout(shape.Element, layout);
+                    layout.OffsetX = x;
+                    layout.OffsetY = y;
+                    if (memberElement is Shape shape)
+                        WorkspaceSceneController.ApplyElementLayout(shape, layout);
                 }
             }
             return;
@@ -347,6 +347,30 @@ public partial class MainWindow : Window
             layout.OffsetX = offsetX; layout.OffsetY = offsetY;
             WorkspaceSceneController.ApplyObjectLayout((Canvas)_dragElement, layout);
         }
+    }
+
+    private Vector GetDragDeltaInParent(UIElement element, Point startScene, Point currentScene)
+    {
+        try
+        {
+            if (VisualTreeHelper.GetParent(element) is not Visual parent)
+                return currentScene - startScene;
+            GeneralTransform parentToScene = parent.TransformToAncestor(WorkspaceBackgroundHost);
+            GeneralTransform? sceneToParent = parentToScene.Inverse;
+            if (sceneToParent is null)
+                return currentScene - startScene;
+            return sceneToParent.Transform(currentScene) - sceneToParent.Transform(startScene);
+        }
+        catch (InvalidOperationException)
+        {
+            return currentScene - startScene;
+        }
+    }
+
+    private void WorkspaceBackgroundHost_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_dragElement is not null || _isMarqueeSelecting)
+            CancelDrag();
     }
 
     private void WorkspaceBackground_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -430,8 +454,8 @@ public partial class MainWindow : Window
 
     private void CancelDrag()
     {
-        if (_dragElement is null && !_isMarqueeSelecting)
-            return;
+        bool restoreSavedState = _dragElement is not null && _dragMoved;
+        bool hadInteraction = _dragElement is not null || _isMarqueeSelecting;
 
         _dragElement = null;
         _dragCoordinateRoot = null;
@@ -442,9 +466,28 @@ public partial class MainWindow : Window
         _dragSelectionOffsets.Clear();
         _dragSelectionPointerStarts.Clear();
         _dragSelectionElements.Clear();
-        if (_isMarqueeSelecting) { _isMarqueeSelecting = false; SelectionMarquee.Visibility = Visibility.Collapsed; }
-        if (Mouse.Captured is UIElement)
+        if (_isMarqueeSelecting)
+        {
+            _isMarqueeSelecting = false;
+            SelectionMarquee.Visibility = Visibility.Collapsed;
+        }
+
+        if (hadInteraction && Mouse.Captured is UIElement)
             Mouse.Capture(null);
+
+        if (restoreSavedState)
+        {
+            try
+            {
+                _workspaceAdminSettings = WorkspaceAdminStore.Load();
+                WorkspaceSceneController.Apply(WorkspaceBackgroundHost, _workspaceAdminSettings);
+                WorkspaceInspector.Refresh(_workspaceAdminSettings);
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Не удалось восстановить исходное положение после отмены перемещения: {ex.Message}";
+            }
+        }
     }
 
 

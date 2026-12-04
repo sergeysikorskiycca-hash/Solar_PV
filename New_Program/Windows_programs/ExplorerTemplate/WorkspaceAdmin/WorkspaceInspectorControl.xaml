@@ -32,7 +32,7 @@
                 <TextBox x:Name="PositionXBox" Padding="5,3" Background="{DynamicResource System.input.background}" Foreground="{DynamicResource System.text.primary}" BorderBrush="{DynamicResource System.border}"/>
                 <TextBlock Text="Положение по вертикали" Margin="2,6,2,2"/>
                 <TextBox x:Name="PositionYBox" Padding="5,3" Background="{DynamicResource System.input.background}" Foreground="{DynamicResource System.text.primary}" BorderBrush="{DynamicResource System.border}"/>
-                <CheckBox x:Name="LockedBox" Content="Закрепить (запретить перемещение)" Margin="2,8,2,3" Foreground="{DynamicResource System.text.primary}"/>
+                <CheckBox x:Name="LockedBox" IsThreeState="True" Content="Закрепить (запретить перемещение)" Margin="2,8,2,3" Foreground="{DynamicResource System.text.primary}"/>
                 <CheckBox x:Name="VisibleBox" Content="Объект видим" Margin="2,3,2,8" Foreground="{DynamicResource System.text.primary}"/>
                 <TextBlock Text="Текст" FontWeight="SemiBold" Margin="2,7,2,5"/>
                 <TextBox x:Name="TextValueBox" Padding="5,3" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="42"

@@ -243,13 +243,17 @@ public partial class WorkspaceInspectorControl : UserControl
 
     private void SaveProperties_Click(object sender, RoutedEventArgs e)
     {
-        if (_owner is null || Current is not InspectorEntry entry) return;
-        bool locked = LockedBox.IsChecked == true, visible = VisibleBox.IsChecked == true;
+        if (_owner is null || SceneObjectsList.SelectedItems.Count != 1 ||
+            Current is not InspectorEntry entry) return;
+        bool visible = VisibleBox.IsChecked == true;
+        bool? localLocked = LockedBox.IsEnabled
+            ? LockedBox.IsChecked == true
+            : GetLocalLockState(entry);
         double offsetX = ReadOffset(PositionXBox.Text), offsetY = ReadOffset(PositionYBox.Text);
         if (entry.IsCustomGroup)
         {
             string id = entry.Id["custom-group:".Length..];
-            if (_settings.Groups.TryGetValue(id, out var group)) group.IsLocked = locked;
+            if (_settings.Groups.TryGetValue(id, out var group)) group.IsLocked = localLocked == true;
         }
         else if (entry.IsGroup)
         {
@@ -259,45 +263,29 @@ public partial class WorkspaceInspectorControl : UserControl
             _settings.Objects[entry.Id] = new WorkspaceObjectLayout {
                 OffsetX = offsetX, OffsetY = offsetY,
                 ScaleX = w / size.Width, ScaleY = h / size.Height,
-                IsLocked = locked, IsVisible = visible };
-
-            // Изменение закрепления логической группы распространяется на уже
-            // настроенные дочерние элементы. После разблокировки их можно
-            // снова закреплять по одному через инспектор.
-            foreach (var child in WorkspaceSceneController.GetEditableElements(_owner.WorkspaceRoot)
-                         .Where(x => x.GroupId == entry.Id))
-            {
-                if (_settings.Elements.TryGetValue(child.Id, out var childLayout))
-                    childLayout.IsLocked = locked;
-            }
-            foreach (var child in WorkspaceSceneController.GetEditableTextElements(_owner.WorkspaceRoot)
-                         .Where(x => x.GroupId == entry.Id))
-            {
-                if (_settings.Texts.TryGetValue(child.Id, out var childLayout))
-                    childLayout.IsLocked = locked;
-            }
+                IsLocked = localLocked == true, IsVisible = visible };
         }
         else if (entry.TextElement is not null)
         {
             if (!TrySize(out double w, out double h)) return;
-            _settings.Texts.TryGetValue(entry.Id, out var old);
+            _settings.Texts.TryGetValue(entry.Id, out WorkspaceTextSettings? old);
             double? font = double.TryParse(FontSizeBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double fs) && fs > 0 ? fs : old?.FontSize;
             _settings.Texts[entry.Id] = new WorkspaceTextSettings {
                 Text = TextValueBox.Text, FontSize = font, FontFamily = string.IsNullOrWhiteSpace(FontFamilyBox.Text) ? old?.FontFamily : FontFamilyBox.Text,
-                ForegroundPaletteKey = (ForegroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key,
-                BackgroundPaletteKey = (BackgroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key,
+                ForegroundPaletteKey = (ForegroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key ?? old?.ForegroundPaletteKey,
+                BackgroundPaletteKey = (BackgroundPaletteBox.SelectedItem as WorkspacePaletteEntry)?.Key ?? old?.BackgroundPaletteKey,
                 OffsetX = offsetX, OffsetY = offsetY,
-                Width = w, Height = h, IsLocked = locked, IsVisible = visible };
+                Width = w, Height = h, IsLocked = localLocked, IsVisible = visible };
         }
         else if (entry.SceneElement is not null)
         {
             if (!TrySize(out double w, out double h)) return;
             var size = WorkspaceSceneController.GetElementBaseSize(entry.SceneElement.Element);
-            _settings.Elements.TryGetValue(entry.Id, out var old);
+            _settings.Elements.TryGetValue(entry.Id, out WorkspaceElementLayout? old);
             _settings.Elements[entry.Id] = new WorkspaceElementLayout {
                 OffsetX = offsetX, OffsetY = offsetY,
                 ScaleX = w / size.Width, ScaleY = h / size.Height,
-                IsVisible = visible, IsLocked = locked };
+                IsVisible = visible, IsLocked = localLocked };
         }
         WorkspaceAdminStore.Save(_settings);
         _owner.ApplyWorkspaceAdminSettings(_settings);
