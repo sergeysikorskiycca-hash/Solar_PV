@@ -1,5 +1,7 @@
 using System;
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,8 +14,10 @@ internal static class AdminCredentialsStore
     private const int SaltSize = 16;
     private const int HashSize = 32;
     private const int RecoveryTokenBytes = 24;
+    private const int CryptProtectUiForbidden = 0x1;
     private static readonly object Sync = new();
     private static string FilePath => Path.Combine(UpdaterService.DataDirectory, "Settings", "admin-credentials.json");
+    private static string RememberedPasswordPath => Path.Combine(UpdaterService.DataDirectory, "Settings", "admin-password.cache");
 
     private sealed class Credentials
     {
@@ -25,6 +29,26 @@ internal static class AdminCredentialsStore
         public string? RecoveryHash { get; set; }
         public int RecoveryIterations { get; set; }
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DataBlob
+    {
+        public int Length;
+        public IntPtr Data;
+    }
+
+    [DllImport("Crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool CryptProtectData(
+        ref DataBlob input, string? description, IntPtr optionalEntropy,
+        IntPtr reserved, IntPtr prompt, int flags, out DataBlob output);
+
+    [DllImport("Crypt32.dll", SetLastError = true)]
+    private static extern bool CryptUnprotectData(
+        ref DataBlob input, IntPtr description, IntPtr optionalEntropy,
+        IntPtr reserved, IntPtr prompt, int flags, out DataBlob output);
+
+    [DllImport("Kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr memory);
 
     public static bool HasCredentials => File.Exists(FilePath);
 
@@ -60,8 +84,7 @@ internal static class AdminCredentialsStore
             if (!CryptographicOperations.FixedTimeEquals(actual, expected))
                 return false;
 
-            // Existing installations created before recovery support receive a code
-            // only after a successful password-authenticated login.
+            // Older accounts receive a recovery token only after a successful password login.
             if (string.IsNullOrWhiteSpace(stored.RecoverySalt) ||
                 string.IsNullOrWhiteSpace(stored.RecoveryHash) ||
                 stored.RecoveryIterations <= 0)
@@ -74,10 +97,48 @@ internal static class AdminCredentialsStore
         }
     }
 
-    public static bool ResetPasswordWithRecovery(
-        string username, string recoveryCode, string newPassword, out string newRecoveryCode)
+    public static void SetPasswordWithoutAuthentication(string newPassword)
     {
-        newRecoveryCode = "";
+        ValidatePassword(newPassword);
+        lock (Sync)
+        {
+            if (!File.Exists(FilePath))
+                throw new InvalidOperationException("Учётная запись администратора ещё не создана.");
+
+            Credentials stored = Load();
+            byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+            byte[] hash = HashSecret(newPassword, salt, Iterations);
+            stored.Salt = Convert.ToBase64String(salt);
+            stored.PasswordHash = Convert.ToBase64String(hash);
+            stored.Iterations = Iterations;
+            Save(stored);
+        }
+    }
+
+    public static void SetRecoveryCode(string recoveryCode)
+    {
+        string normalizedCode = NormalizeRecoveryCode(recoveryCode);
+        if (normalizedCode.Length is < 4 or > 128)
+            throw new InvalidOperationException("Кодовое слово должно содержать от 4 до 128 символов.");
+
+        lock (Sync)
+        {
+            if (!File.Exists(FilePath))
+                throw new InvalidOperationException("Учётная запись администратора ещё не создана.");
+
+            Credentials stored = Load();
+            byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+            byte[] hash = HashSecret(normalizedCode, salt, Iterations);
+            stored.RecoverySalt = Convert.ToBase64String(salt);
+            stored.RecoveryHash = Convert.ToBase64String(hash);
+            stored.RecoveryIterations = Iterations;
+            Save(stored);
+        }
+    }
+
+    public static bool ResetPasswordWithRecovery(
+        string username, string recoveryCode, string newPassword)
+    {
         username = username.Trim();
         ValidateUsername(username);
         ValidatePassword(newPassword);
@@ -95,7 +156,7 @@ internal static class AdminCredentialsStore
                 return false;
 
             string normalizedCode = NormalizeRecoveryCode(recoveryCode);
-            if (normalizedCode.Length != RecoveryTokenBytes * 2)
+            if (normalizedCode.Length is < 4 or > 128)
                 return false;
 
             byte[] recoverySalt = Convert.FromBase64String(stored.RecoverySalt);
@@ -111,12 +172,121 @@ internal static class AdminCredentialsStore
             stored.Salt = Convert.ToBase64String(passwordSalt);
             stored.PasswordHash = Convert.ToBase64String(passwordHash);
             stored.Iterations = Iterations;
-
-            // Rotate the recovery token as part of the same atomic credentials write.
-            newRecoveryCode = SetNewRecoveryCode(stored);
             Save(stored);
             return true;
         }
+    }
+
+    public static void SaveRememberedPassword(string password)
+    {
+        byte[] plainText = Encoding.UTF8.GetBytes(password);
+        try
+        {
+            byte[] protectedBytes = ProtectForCurrentWindowsUser(plainText);
+            try
+            {
+                string directory = Path.GetDirectoryName(RememberedPasswordPath)!;
+                Directory.CreateDirectory(directory);
+                string temporaryPath = RememberedPasswordPath + ".tmp";
+                File.WriteAllBytes(temporaryPath, protectedBytes);
+                File.Move(temporaryPath, RememberedPasswordPath, true);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(protectedBytes);
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plainText);
+        }
+    }
+
+    public static bool TryGetRememberedPassword(out string password)
+    {
+        password = "";
+        if (!File.Exists(RememberedPasswordPath))
+            return false;
+
+        try
+        {
+            byte[] protectedBytes = File.ReadAllBytes(RememberedPasswordPath);
+            byte[] plainText = UnprotectForCurrentWindowsUser(protectedBytes);
+            try
+            {
+                password = Encoding.UTF8.GetString(plainText);
+                return password.Length > 0;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(plainText);
+                CryptographicOperations.ZeroMemory(protectedBytes);
+            }
+        }
+        catch
+        {
+            // A cache copied to another Windows account or damaged on disk is not usable.
+            ClearRememberedPassword();
+            password = "";
+            return false;
+        }
+    }
+
+    public static void ClearRememberedPassword()
+    {
+        if (File.Exists(RememberedPasswordPath))
+            File.Delete(RememberedPasswordPath);
+    }
+
+    private static byte[] ProtectForCurrentWindowsUser(byte[] plainText)
+    {
+        DataBlob input = CreateBlob(plainText);
+        DataBlob output = default;
+        try
+        {
+            if (!CryptProtectData(ref input, "ExplorerTemplate administrator password",
+                    IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out output))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            byte[] result = new byte[output.Length];
+            Marshal.Copy(output.Data, result, 0, output.Length);
+            return result;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(input.Data);
+            if (output.Data != IntPtr.Zero)
+                LocalFree(output.Data);
+        }
+    }
+
+    private static byte[] UnprotectForCurrentWindowsUser(byte[] protectedBytes)
+    {
+        DataBlob input = CreateBlob(protectedBytes);
+        DataBlob output = default;
+        try
+        {
+            if (!CryptUnprotectData(ref input, IntPtr.Zero, IntPtr.Zero,
+                    IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out output))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            byte[] result = new byte[output.Length];
+            Marshal.Copy(output.Data, result, 0, output.Length);
+            return result;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(input.Data);
+            if (output.Data != IntPtr.Zero)
+                LocalFree(output.Data);
+        }
+    }
+
+    private static DataBlob CreateBlob(byte[] bytes)
+    {
+        IntPtr memory = Marshal.AllocHGlobal(bytes.Length);
+        Marshal.Copy(bytes, 0, memory, bytes.Length);
+        return new DataBlob { Length = bytes.Length, Data = memory };
     }
 
     private static Credentials CreateCredentials(string username, string password)
@@ -150,14 +320,31 @@ internal static class AdminCredentialsStore
     {
         if (string.IsNullOrWhiteSpace(code))
             return "";
-        var builder = new StringBuilder(code.Length);
-        foreach (char character in code)
+
+        string normalized = code.Trim().Normalize(NormalizationForm.FormKC).ToUpperInvariant();
+        bool legacyToken = true;
+        foreach (char character in normalized)
         {
-            if (character is '-' or ' ' or '\t' or '\r' or '\n')
-                continue;
-            builder.Append(char.ToUpperInvariant(character));
+            if (!Uri.IsHexDigit(character) && character is not '-' and not ' ' and not '\t' and not '\r' and not '\n')
+            {
+                legacyToken = false;
+                break;
+            }
         }
-        return builder.ToString();
+
+        if (legacyToken)
+        {
+            var builder = new StringBuilder(normalized.Length);
+            foreach (char character in normalized)
+            {
+                if (character is '-' or ' ' or '\t' or '\r' or '\n')
+                    continue;
+                builder.Append(character);
+            }
+            return builder.ToString();
+        }
+
+        return normalized;
     }
 
     private static string FormatRecoveryCode(string hexadecimal)
