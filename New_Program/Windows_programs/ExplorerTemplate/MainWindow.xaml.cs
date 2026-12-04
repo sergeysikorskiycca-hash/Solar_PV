@@ -437,7 +437,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Не удалось удалить сохранённый пароль.\\n\\n" + ex.Message,
+            MessageBox.Show("Не удалось удалить сохранённый пароль." + Environment.NewLine + Environment.NewLine + ex.Message,
                 "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
