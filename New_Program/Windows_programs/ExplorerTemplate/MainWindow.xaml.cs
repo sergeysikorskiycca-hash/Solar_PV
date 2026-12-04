@@ -135,6 +135,8 @@ public partial class MainWindow : Window
         }
 
         WorkspaceSceneElement? sceneElement = selectParentGroup ? null : WorkspaceSceneController.FindEditableElement(source, WorkspaceBackgroundHost);
+        if (sceneElement?.GroupId == "scene" && !additive)
+            sceneElement = null;
         if (sceneElement is not null)
         {
             WorkspaceInspector.SelectSceneItem(sceneElement.Id, additive);
@@ -152,6 +154,8 @@ public partial class MainWindow : Window
         }
 
         string? objectId = WorkspaceSceneController.FindObjectId(source);
+        if (objectId == "scene")
+            objectId = null;
         if (objectId is not null)
         {
             WorkspaceInspector.SelectSceneItem(objectId, additive);
@@ -324,7 +328,7 @@ public partial class MainWindow : Window
             if (selection.Width > 3 && selection.Height > 3)
             {
                 var ids = new List<string>();
-                foreach (var item in WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost))
+                foreach (var item in WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost).Where(x => x.GroupId != "scene"))
                 {
                     try
                     {
@@ -334,7 +338,7 @@ public partial class MainWindow : Window
                     }
                     catch (InvalidOperationException) { }
                 }
-                foreach (var item in WorkspaceSceneController.GetEditableTextElements(WorkspaceBackgroundHost))
+                foreach (var item in WorkspaceSceneController.GetEditableTextElements(WorkspaceBackgroundHost).Where(x => x.GroupId != "scene"))
                 {
                     try
                     {
