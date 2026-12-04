@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     private double _dragStartY;
     private bool _dragMoved;
     private readonly Dictionary<string, Point> _dragSelectionOffsets = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Point> _dragSelectionPointerStarts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, UIElement> _dragSelectionElements = new(StringComparer.Ordinal);
     private bool _isMarqueeSelecting;
     private Point _marqueeStart;
 
@@ -221,20 +223,35 @@ public partial class MainWindow : Window
         if (memberIds.Count == 0) return;
         CancelDrag();
         _dragSelectionOffsets.Clear();
+        _dragSelectionPointerStarts.Clear();
+        _dragSelectionElements.Clear();
         _dragCoordinateRoot = WorkspaceBackgroundHost;
         _dragElement = WorkspaceBackgroundHost;
         _dragStartPointer = e.GetPosition(WorkspaceBackgroundHost);
         foreach (string id in memberIds)
         {
+            UIElement? memberElement = null;
             if (id.StartsWith("workspace-text:", StringComparison.Ordinal))
             {
                 _workspaceAdminSettings.Texts.TryGetValue(id, out WorkspaceTextSettings? layout);
                 _dragSelectionOffsets[id] = new Point(layout?.OffsetX ?? 0, layout?.OffsetY ?? 0);
+                memberElement = WorkspaceSceneController.GetEditableTextElements(WorkspaceBackgroundHost)
+                    .FirstOrDefault(x => x.Id == id)?.Element;
             }
             else if (id.StartsWith("element:", StringComparison.Ordinal))
             {
                 _workspaceAdminSettings.Elements.TryGetValue(id, out WorkspaceElementLayout? layout);
                 _dragSelectionOffsets[id] = new Point(layout?.OffsetX ?? 0, layout?.OffsetY ?? 0);
+                memberElement = WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost)
+                    .FirstOrDefault(x => x.Id == id)?.Element;
+            }
+
+            if (memberElement is not null)
+            {
+                _dragSelectionElements[id] = memberElement;
+                IInputElement coordinateRoot = VisualTreeHelper.GetParent(memberElement) as IInputElement
+                    ?? WorkspaceBackgroundHost;
+                _dragSelectionPointerStarts[id] = e.GetPosition(coordinateRoot);
             }
         }
         _dragMoved = false;
@@ -258,12 +275,28 @@ public partial class MainWindow : Window
         if (_dragSelectionOffsets.Count > 0 && _dragCoordinateRoot is not null &&
             e.LeftButton == MouseButtonState.Pressed)
         {
-            Point current = e.GetPosition(_dragCoordinateRoot);
-            Vector delta = current - _dragStartPointer;
-            if (!_dragMoved && Math.Abs(delta.X) < 2 && Math.Abs(delta.Y) < 2) return;
+            bool anyMemberMoved = false;
+            foreach (var item in _dragSelectionOffsets)
+            {
+                if (!_dragSelectionElements.TryGetValue(item.Key, out UIElement? memberElement))
+                    continue;
+                IInputElement coordinateRoot = VisualTreeHelper.GetParent(memberElement) as IInputElement
+                    ?? WorkspaceBackgroundHost;
+                Point current = e.GetPosition(coordinateRoot);
+                Point start = _dragSelectionPointerStarts[item.Key];
+                Vector delta = current - start;
+                if (Math.Abs(delta.X) >= 2 || Math.Abs(delta.Y) >= 2)
+                    anyMemberMoved = true;
+            }
+            if (!_dragMoved && !anyMemberMoved) return;
             _dragMoved = true;
             foreach (var item in _dragSelectionOffsets)
             {
+                if (!_dragSelectionElements.TryGetValue(item.Key, out UIElement? memberElement))
+                    continue;
+                IInputElement coordinateRoot = VisualTreeHelper.GetParent(memberElement) as IInputElement
+                    ?? WorkspaceBackgroundHost;
+                Vector delta = e.GetPosition(coordinateRoot) - _dragSelectionPointerStarts[item.Key];
                 double x = item.Value.X + delta.X, y = item.Value.Y + delta.Y;
                 if (item.Key.StartsWith("workspace-text:", StringComparison.Ordinal))
                 {
@@ -362,6 +395,8 @@ public partial class MainWindow : Window
         _dragElement = null; _dragCoordinateRoot = null;
         _dragObjectId = null; _dragTextId = null; _dragElementId = null;
         _dragSelectionOffsets.Clear();
+        _dragSelectionPointerStarts.Clear();
+        _dragSelectionElements.Clear();
         _dragMoved = false;
         Mouse.Capture(null);
         if (!moved) return;
@@ -398,6 +433,8 @@ public partial class MainWindow : Window
         _dragElementId = null;
         _dragMoved = false;
         _dragSelectionOffsets.Clear();
+        _dragSelectionPointerStarts.Clear();
+        _dragSelectionElements.Clear();
         if (_isMarqueeSelecting) { _isMarqueeSelecting = false; SelectionMarquee.Visibility = Visibility.Collapsed; }
         if (Mouse.Captured is UIElement)
             Mouse.Capture(null);
