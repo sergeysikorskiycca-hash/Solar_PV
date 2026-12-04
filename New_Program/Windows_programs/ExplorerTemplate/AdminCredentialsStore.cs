@@ -226,7 +226,7 @@ internal static class AdminCredentialsStore
         catch
         {
             // A cache copied to another Windows account or damaged on disk is not usable.
-            ClearRememberedPassword();
+            try { ClearRememberedPassword(); } catch { }
             password = "";
             return false;
         }
@@ -254,9 +254,9 @@ internal static class AdminCredentialsStore
         }
         finally
         {
-            Marshal.FreeHGlobal(input.Data);
+            ClearAndFreeBlob(input, localAllocated: false);
             if (output.Data != IntPtr.Zero)
-                LocalFree(output.Data);
+                ClearAndFreeBlob(output, localAllocated: true);
         }
     }
 
@@ -287,6 +287,20 @@ internal static class AdminCredentialsStore
         IntPtr memory = Marshal.AllocHGlobal(bytes.Length);
         Marshal.Copy(bytes, 0, memory, bytes.Length);
         return new DataBlob { Length = bytes.Length, Data = memory };
+    }
+
+    private static void ClearAndFreeBlob(DataBlob blob, bool localAllocated)
+    {
+        if (blob.Data == IntPtr.Zero)
+            return;
+
+        if (blob.Length > 0)
+            Marshal.Copy(new byte[blob.Length], 0, blob.Data, blob.Length);
+
+        if (localAllocated)
+            LocalFree(blob.Data);
+        else
+            Marshal.FreeHGlobal(blob.Data);
     }
 
     private static Credentials CreateCredentials(string username, string password)
