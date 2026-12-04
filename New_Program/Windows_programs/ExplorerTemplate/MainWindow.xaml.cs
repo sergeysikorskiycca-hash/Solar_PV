@@ -390,7 +390,8 @@ public partial class MainWindow : Window
 
         if (_dragElement is null) return;
         bool moved = _dragMoved;
-        bool multi = _dragSelectionOffsets.Count > 0;
+        string? draggedMemberId = _dragSelectionOffsets.Keys.FirstOrDefault();
+        bool multi = _dragSelectionOffsets.Count > 1;
         string? movedObjectId = _dragObjectId, movedTextId = _dragTextId, movedElementId = _dragElementId;
         _dragElement = null; _dragCoordinateRoot = null;
         _dragObjectId = null; _dragTextId = null; _dragElementId = null;
@@ -403,11 +404,17 @@ public partial class MainWindow : Window
         try
         {
             WorkspaceAdminStore.Save(_workspaceAdminSettings);
-            string targetName = multi ? "Группа элементов" : movedTextId is not null
-                ? "Текстовый элемент"
-                : movedElementId is not null
-                    ? WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost).FirstOrDefault(x => x.Id == movedElementId)?.DisplayName ?? "Графический элемент"
-                    : WorkspaceObjectRegistry.Find(movedObjectId)?.DisplayName ?? "Объект";
+            string targetName = multi ? "Группа элементов" :
+                draggedMemberId?.StartsWith("workspace-text:", StringComparison.Ordinal) == true
+                    ? "Текстовый элемент"
+                    : draggedMemberId?.StartsWith("element:", StringComparison.Ordinal) == true
+                        ? WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost)
+                            .FirstOrDefault(x => x.Id == draggedMemberId)?.DisplayName ?? "Графический элемент"
+                        : movedTextId is not null
+                            ? "Текстовый элемент"
+                            : movedElementId is not null
+                                ? WorkspaceSceneController.GetEditableElements(WorkspaceBackgroundHost).FirstOrDefault(x => x.Id == movedElementId)?.DisplayName ?? "Графический элемент"
+                                : WorkspaceObjectRegistry.Find(movedObjectId)?.DisplayName ?? "Объект";
             StatusText.Text = $"{targetName}: новое положение сохранено. Действие можно отменить.";
         }
         catch (Exception ex)
