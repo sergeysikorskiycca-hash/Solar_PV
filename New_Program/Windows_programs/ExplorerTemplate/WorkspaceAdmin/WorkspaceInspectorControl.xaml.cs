@@ -39,7 +39,7 @@ public partial class WorkspaceInspectorControl : UserControl
         if (_owner is null) return;
         string[] selectedIds = selectedId is null
             ? SceneObjectsList.SelectedItems.Cast<InspectorEntry>().Select(x => x.Id).ToArray()
-            : new[] { selectedId };
+            : new[] { selectedId! };
         _loading = true;
         _entries = new List<InspectorEntry>();
         foreach (var descriptor in WorkspaceObjectRegistry.All)
@@ -279,7 +279,7 @@ public partial class WorkspaceInspectorControl : UserControl
         double width = 0, height = 0, offsetX = 0, offsetY = 0;
         bool inheritedLock = entry.IsCustomGroup
             ? _settings.Groups.TryGetValue(entry.Id["custom-group:".Length..], out var selectedGroup) &&
-              selectedGroup.MemberIds.Any(IsLockedCore)
+              !selectedGroup.IsLocked && selectedGroup.MemberIds.Any(IsLockedCore)
             : !entry.IsGroup && IsInheritedLocked(entry.Id);
         bool? localLock = GetLocalLockState(entry);
         LockedBox.IsChecked = inheritedLock || localLock == true;
