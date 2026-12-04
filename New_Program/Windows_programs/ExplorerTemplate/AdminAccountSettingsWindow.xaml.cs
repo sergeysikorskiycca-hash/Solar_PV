@@ -26,6 +26,7 @@ public partial class AdminAccountSettingsWindow : Window
             }
             catch (Exception cacheException)
             {
+                try { AdminCredentialsStore.ClearRememberedPassword(); } catch { }
                 MessageBox.Show(
                     "Пароль администратора изменён, но автоматическую подстановку сохранить не удалось. " +
                     "При следующем входе введите новый пароль вручную.\n\n" + cacheException.Message,
