@@ -44,7 +44,8 @@ public partial class WorkspaceTextAdminWindow : Window
         _settings.Texts.TryGetValue(_textId, out WorkspaceTextSettings? saved);
         PopulatePaletteSelectors(saved?.ForegroundPaletteKey, saved?.BackgroundPaletteKey);
         VisibleBox.IsChecked = saved?.IsVisible ?? _target.Visibility == Visibility.Visible;
-        LockedBox.IsChecked = saved?.IsLocked == true;
+        LockedBox.IsChecked = _ownerWindow.IsWorkspaceItemLocked(_textId);
+        LockedBox.IsEnabled = !_ownerWindow.IsWorkspaceItemInheritedLocked(_textId);
     }
 
     private void PopulatePaletteSelectors(string? foregroundKey, string? backgroundKey)
@@ -153,7 +154,7 @@ public partial class WorkspaceTextAdminWindow : Window
             IsVisible = VisibleBox.IsChecked == true,
             OffsetX = previous?.OffsetX ?? 0,
             OffsetY = previous?.OffsetY ?? 0,
-            IsLocked = LockedBox.IsChecked == true
+            IsLocked = LockedBox.IsEnabled ? LockedBox.IsChecked == true : previous?.IsLocked
         };
 
         try

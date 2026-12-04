@@ -180,7 +180,7 @@ public partial class WorkspaceInspectorControl : UserControl
         return true;
     }
 
-    private bool IsInheritedLocked(string id)
+    internal bool IsInheritedLocked(string id)
     {
         string? customGroupId = FindCustomGroupForMember(id);
         if (customGroupId is not null &&

@@ -194,7 +194,7 @@ public partial class WorkspaceAdminWindow : Window
             layout ??= new WorkspaceObjectLayout();
             scaleX = layout.ScaleX;
             scaleY = layout.ScaleY;
-            isLocked = layout.IsLocked == true;
+            isLocked = _ownerWindow.IsWorkspaceItemLocked(entry.Id);
             isVisible = layout.IsVisible;
             baseSize = WorkspaceSceneController.GetObjectBaseSize(_ownerWindow.WorkspaceRoot, entry.Id);
         }
@@ -204,7 +204,7 @@ public partial class WorkspaceAdminWindow : Window
             baseSize = WorkspaceSceneController.GetTextBaseSize(entry.TextElement.Element);
             scaleX = textSettings?.Width is double savedWidth ? savedWidth / baseSize.Width : 1;
             scaleY = textSettings?.Height is double savedHeight ? savedHeight / baseSize.Height : 1;
-            isLocked = textSettings?.IsLocked == true;
+            isLocked = _ownerWindow.IsWorkspaceItemLocked(entry.Id);
             isVisible = textSettings?.IsVisible ?? entry.TextElement.Element.Visibility == Visibility.Visible;
         }
         else
@@ -213,13 +213,14 @@ public partial class WorkspaceAdminWindow : Window
             layout ??= new WorkspaceElementLayout();
             scaleX = layout.ScaleX;
             scaleY = layout.ScaleY;
-            isLocked = layout.IsLocked == true;
+            isLocked = _ownerWindow.IsWorkspaceItemLocked(entry.Id);
             isVisible = layout.IsVisible;
             baseSize = WorkspaceSceneController.GetElementBaseSize(entry.SceneElement!.Element);
         }
         WidthBox.Text = (baseSize.Width * scaleX).ToString(CultureInfo.InvariantCulture);
         HeightBox.Text = (baseSize.Height * scaleY).ToString(CultureInfo.InvariantCulture);
         LockedBox.IsChecked = isLocked;
+        LockedBox.IsEnabled = !_ownerWindow.IsWorkspaceItemInheritedLocked(entry.Id);
         VisibleBox.IsChecked = isVisible;
         StatusText.Text = $"Настраиваемых цветов: {PaletteList.Items.Count}.";
     }
@@ -354,7 +355,7 @@ public partial class WorkspaceAdminWindow : Window
                 OffsetY = previous?.OffsetY ?? 0,
                 Width = width,
                 Height = height,
-                IsLocked = LockedBox.IsChecked == true
+                IsLocked = LockedBox.IsEnabled ? LockedBox.IsChecked == true : previous?.IsLocked
             };
         }
         else
@@ -367,7 +368,7 @@ public partial class WorkspaceAdminWindow : Window
                 ScaleX = scaleX,
                 ScaleY = scaleY,
                 IsVisible = VisibleBox.IsChecked == true,
-                IsLocked = LockedBox.IsChecked == true
+                IsLocked = LockedBox.IsEnabled ? LockedBox.IsChecked == true : previous?.IsLocked
             };
         }
 

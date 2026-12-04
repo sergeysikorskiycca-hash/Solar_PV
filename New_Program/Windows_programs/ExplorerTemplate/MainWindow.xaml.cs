@@ -113,6 +113,10 @@ public partial class MainWindow : Window
         WorkspaceInspector.Refresh(_workspaceAdminSettings);
     }
 
+    internal bool IsWorkspaceItemLocked(string id) => WorkspaceInspector.IsLocked(id);
+
+    internal bool IsWorkspaceItemInheritedLocked(string id) => WorkspaceInspector.IsInheritedLocked(id);
+
     private void WorkspaceBackground_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (!_isAdministratorMode) return;
