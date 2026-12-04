@@ -277,7 +277,10 @@ public partial class WorkspaceInspectorControl : UserControl
         FontSizeBox.Text = entry.TextElement?.Element.FontSize.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         FontFamilyBox.Text = entry.TextElement?.Element.FontFamily.Source ?? string.Empty;
         double width = 0, height = 0, offsetX = 0, offsetY = 0;
-        bool inheritedLock = !entry.IsGroup && !entry.IsCustomGroup && IsInheritedLocked(entry.Id);
+        bool inheritedLock = entry.IsCustomGroup
+            ? _settings.Groups.TryGetValue(entry.Id["custom-group:".Length..], out var selectedGroup) &&
+              selectedGroup.MemberIds.Any(IsLockedCore)
+            : !entry.IsGroup && IsInheritedLocked(entry.Id);
         bool? localLock = GetLocalLockState(entry);
         LockedBox.IsChecked = inheritedLock || localLock == true;
         LockedBox.IsEnabled = !inheritedLock;
