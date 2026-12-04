@@ -25,7 +25,8 @@ public partial class AdminRecoveryWindow : Window
         try
         {
             if (!AdminCredentialsStore.ResetPasswordWithRecovery(
-                    RecoveryLogin.Text, RecoveryCode.Text, NewPassword.Password))
+                    RecoveryLogin.Text, RecoveryCode.Text, NewPassword.Password,
+                    out string? newRecoveryCode))
             {
                 MessageBox.Show("Логин или кодовое слово восстановления не совпадает. Проверьте введённые данные.",
                     "Восстановление не выполнено", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -35,10 +36,35 @@ public partial class AdminRecoveryWindow : Window
             }
 
             try { AdminCredentialsStore.ClearRememberedPassword(); } catch { }
-            MessageBox.Show(
-                "Пароль администратора изменён. Кодовое слово восстановления осталось прежним. " +
-                "При следующем входе введите новый пароль; после успешного входа он будет запомнен.",
-                "Доступ восстановлен", MessageBoxButton.OK, MessageBoxImage.Information);
+
+            if (newRecoveryCode is not null)
+            {
+                bool copied = false;
+                try
+                {
+                    Clipboard.SetText(newRecoveryCode);
+                    copied = true;
+                }
+                catch
+                {
+                    // The new one-time code remains visible in the message.
+                }
+
+                MessageBox.Show(
+                    "Пароль администратора изменён. Использованный одноразовый код больше не действует.\n\n" +
+                    "НОВЫЙ КОД ВОССТАНОВЛЕНИЯ:\n" + newRecoveryCode +
+                    (copied ? "\n\nКод также скопирован в буфер обмена." : "") +
+                    "\n\nСохраните новый код отдельно от компьютера.",
+                    "Доступ восстановлен", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show(
+                    "Пароль администратора изменён. Ваше кодовое слово восстановления осталось прежним. " +
+                    "При следующем входе введите новый пароль; после успешного входа он будет запомнен.",
+                    "Доступ восстановлен", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+
             DialogResult = true;
         }
         catch (Exception ex)
