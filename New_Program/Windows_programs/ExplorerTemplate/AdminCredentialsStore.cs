@@ -28,6 +28,7 @@ internal static class AdminCredentialsStore
         public string? RecoverySalt { get; set; }
         public string? RecoveryHash { get; set; }
         public int RecoveryIterations { get; set; }
+        public bool RecoveryIsCustom { get; set; }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -132,13 +133,15 @@ internal static class AdminCredentialsStore
             stored.RecoverySalt = Convert.ToBase64String(salt);
             stored.RecoveryHash = Convert.ToBase64String(hash);
             stored.RecoveryIterations = Iterations;
+            stored.RecoveryIsCustom = true;
             Save(stored);
         }
     }
 
     public static bool ResetPasswordWithRecovery(
-        string username, string recoveryCode, string newPassword)
+        string username, string recoveryCode, string newPassword, out string? newRecoveryCode)
     {
+        newRecoveryCode = null;
         username = username.Trim();
         ValidateUsername(username);
         ValidatePassword(newPassword);
@@ -172,6 +175,12 @@ internal static class AdminCredentialsStore
             stored.Salt = Convert.ToBase64String(passwordSalt);
             stored.PasswordHash = Convert.ToBase64String(passwordHash);
             stored.Iterations = Iterations;
+
+            // Preserve the original one-time-token behavior for older accounts.
+            // A user-defined recovery word remains valid until changed in account settings.
+            if (!stored.RecoveryIsCustom)
+                newRecoveryCode = SetNewRecoveryCode(stored);
+
             Save(stored);
             return true;
         }
@@ -324,6 +333,7 @@ internal static class AdminCredentialsStore
         credentials.RecoverySalt = Convert.ToBase64String(salt);
         credentials.RecoveryHash = Convert.ToBase64String(hash);
         credentials.RecoveryIterations = Iterations;
+        credentials.RecoveryIsCustom = false;
         return code;
     }
 
