@@ -45,7 +45,7 @@
                          Background="{DynamicResource System.input.background}"
                          Foreground="{DynamicResource System.text.primary}"
                          BorderBrush="{DynamicResource System.border}"/>
-            <TextBlock Text="После успешного сброса старый код перестанет действовать. Программа выдаст новый код — сохраните его."
+            <TextBlock Text="После сброса пароль изменится, а кодовое слово останется прежним. Если вы ещё не задавали собственное слово, используйте ранее выданный одноразовый код."
                        TextWrapping="Wrap" Margin="0,10,0,0" Opacity="0.85"/>
         </StackPanel>
         <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
