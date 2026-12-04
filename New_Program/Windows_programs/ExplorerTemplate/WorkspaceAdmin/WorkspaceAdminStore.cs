@@ -22,7 +22,7 @@ internal sealed class WorkspaceElementLayout
     public double ScaleX { get; set; } = 1;
     public double ScaleY { get; set; } = 1;
     public bool IsVisible { get; set; } = true;
-    public bool? IsLocked { get; set; }
+    public bool? IsLocked { get; set; } = true;
 }
 
 internal sealed class WorkspaceTextSettings
@@ -37,7 +37,7 @@ internal sealed class WorkspaceTextSettings
     public double OffsetY { get; set; }
     public double? Width { get; set; }
     public double? Height { get; set; }
-    public bool? IsLocked { get; set; }
+    public bool? IsLocked { get; set; } = true;
 }
 
 internal sealed class WorkspaceCustomGroup

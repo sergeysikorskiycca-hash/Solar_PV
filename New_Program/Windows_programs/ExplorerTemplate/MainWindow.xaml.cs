@@ -327,7 +327,7 @@ public partial class MainWindow : Window
                 else
                 {
                     if (!_workspaceAdminSettings.Elements.TryGetValue(item.Key, out WorkspaceElementLayout? layout))
-                        _workspaceAdminSettings.Elements[item.Key] = layout = new WorkspaceElementLayout();
+                        _workspaceAdminSettings.Elements[item.Key] = layout = new WorkspaceElementLayout { IsLocked = null };
                     layout.OffsetX = x;
                     layout.OffsetY = y;
                     if (memberElement is Shape shape)
@@ -348,14 +348,14 @@ public partial class MainWindow : Window
         if (_dragTextId is not null)
         {
             if (!_workspaceAdminSettings.Texts.TryGetValue(_dragTextId, out WorkspaceTextSettings? settings))
-                _workspaceAdminSettings.Texts[_dragTextId] = settings = new WorkspaceTextSettings();
+                _workspaceAdminSettings.Texts[_dragTextId] = settings = new WorkspaceTextSettings { IsLocked = null };
             settings.OffsetX = offsetX; settings.OffsetY = offsetY;
             WorkspaceSceneController.ApplyTextLayout((TextBlock)_dragElement, settings);
         }
         else if (_dragElementId is not null)
         {
             if (!_workspaceAdminSettings.Elements.TryGetValue(_dragElementId, out WorkspaceElementLayout? layout))
-                _workspaceAdminSettings.Elements[_dragElementId] = layout = new WorkspaceElementLayout();
+                _workspaceAdminSettings.Elements[_dragElementId] = layout = new WorkspaceElementLayout { IsLocked = null };
             layout.OffsetX = offsetX; layout.OffsetY = offsetY;
             if (_dragElement is Shape shape) WorkspaceSceneController.ApplyElementLayout(shape, layout);
         }
