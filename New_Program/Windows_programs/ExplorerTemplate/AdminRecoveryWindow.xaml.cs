@@ -25,32 +25,19 @@ public partial class AdminRecoveryWindow : Window
         try
         {
             if (!AdminCredentialsStore.ResetPasswordWithRecovery(
-                    RecoveryLogin.Text, RecoveryCode.Text, NewPassword.Password,
-                    out string newRecoveryCode))
+                    RecoveryLogin.Text, RecoveryCode.Text, NewPassword.Password))
             {
-                MessageBox.Show("Логин или код восстановления не совпадает. Проверьте введённые данные.",
+                MessageBox.Show("Логин или кодовое слово восстановления не совпадает. Проверьте введённые данные.",
                     "Восстановление не выполнено", MessageBoxButton.OK, MessageBoxImage.Warning);
                 RecoveryCode.Clear();
                 RecoveryCode.Focus();
                 return;
             }
 
-            bool copied = false;
-            try
-            {
-                Clipboard.SetText(newRecoveryCode);
-                copied = true;
-            }
-            catch
-            {
-                // The code remains visible in the message if clipboard access is unavailable.
-            }
-
+            AdminCredentialsStore.ClearRememberedPassword();
             MessageBox.Show(
-                "Пароль администратора изменён. Старый код восстановления больше не действует.\n\n" +
-                "НОВЫЙ КОД ВОССТАНОВЛЕНИЯ:\n" + newRecoveryCode +
-                (copied ? "\n\nКод также скопирован в буфер обмена." : "") +
-                "\n\nЗапишите его и храните отдельно от компьютера. Повторно программа его не покажет.",
+                "Пароль администратора изменён. Кодовое слово восстановления осталось прежним. " +
+                "При следующем входе введите новый пароль; после успешного входа он будет запомнен.",
                 "Доступ восстановлен", MessageBoxButton.OK, MessageBoxImage.Information);
             DialogResult = true;
         }
