@@ -269,6 +269,8 @@ public partial class WorkspaceInspectorControl : UserControl
 
     private bool TrySize(out double width, out double height)
     {
+        width = 0;
+        height = 0;
         bool ok = double.TryParse(WidthBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out width) &&
                   double.TryParse(HeightBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out height) &&
                   width > 0 && height > 0;
@@ -281,7 +283,7 @@ public partial class WorkspaceInspectorControl : UserControl
         var selected = SceneObjectsList.SelectedItems.Cast<InspectorEntry>().ToArray();
         var ids = selected
             .SelectMany(x => x.IsCustomGroup && _settings.Groups.TryGetValue(x.Id["custom-group:".Length..], out var group)
-                ? group.MemberIds
+                ? (IEnumerable<string>)group.MemberIds
                 : x.SceneElement is not null || x.TextElement is not null ? new[] { x.Id } : Array.Empty<string>())
             .Distinct(StringComparer.Ordinal).ToList();
         if (ids.Count < 2) { StatusText.Text = "Выделите не менее двух отдельных частей, используя Ctrl+щелчок."; return; }
