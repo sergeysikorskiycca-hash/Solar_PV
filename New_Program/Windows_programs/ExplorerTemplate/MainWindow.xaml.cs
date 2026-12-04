@@ -140,7 +140,7 @@ public partial class MainWindow : Window
             if (textMembers.Count == 0) textMembers = WorkspaceInspector.GetDragMemberIds(textId);
             if (WorkspaceInspector.IsSelectionLocked(textMembers))
             {
-                StatusText.Text = "Элемент или группа закреплены. Снимите закрепление у всех родительских объектов в левой панели.";
+                StatusText.Text = "Перемещение заблокировано локальным закреплением или одной из родительских групп. Проверьте состояние в левой панели.";
                 e.Handled = true; return;
             }
             BeginDragMembers(textMembers, e);
@@ -166,7 +166,7 @@ public partial class MainWindow : Window
             if (shapeMembers.Count == 0) shapeMembers = WorkspaceInspector.GetDragMemberIds(sceneElement.Id);
             if (WorkspaceInspector.IsSelectionLocked(shapeMembers))
             {
-                StatusText.Text = "Элемент или группа закреплены. Снимите закрепление у всех родительских объектов в левой панели.";
+                StatusText.Text = "Перемещение заблокировано локальным закреплением или одной из родительских групп. Проверьте состояние в левой панели.";
                 e.Handled = true; return;
             }
             BeginDragMembers(shapeMembers, e);
