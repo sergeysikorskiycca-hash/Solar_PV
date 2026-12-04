@@ -18,6 +18,7 @@ internal static class AdminCredentialsStore
     private static readonly object Sync = new();
     private static string FilePath => Path.Combine(UpdaterService.DataDirectory, "Settings", "admin-credentials.json");
     private static string RememberedPasswordPath => Path.Combine(UpdaterService.DataDirectory, "Settings", "admin-password.cache");
+    private static string RememberedRecoveryWordPath => Path.Combine(UpdaterService.DataDirectory, "Settings", "admin-recovery-word.cache");
 
     private sealed class Credentials
     {
@@ -52,6 +53,27 @@ internal static class AdminCredentialsStore
     private static extern IntPtr LocalFree(IntPtr memory);
 
     public static bool HasCredentials => File.Exists(FilePath);
+
+    public static bool TryGetStoredUsername(out string username)
+    {
+        username = "";
+        if (!File.Exists(FilePath))
+            return false;
+
+        try
+        {
+            lock (Sync)
+            {
+                username = Load().Username;
+                return !string.IsNullOrWhiteSpace(username);
+            }
+        }
+        catch
+        {
+            username = "";
+            return false;
+        }
+    }
 
     public static bool AuthenticateOrCreate(
         string username, string password, out bool created, out string? recoveryCode)
@@ -191,7 +213,7 @@ internal static class AdminCredentialsStore
         byte[] plainText = Encoding.UTF8.GetBytes(password);
         try
         {
-            byte[] protectedBytes = ProtectForCurrentWindowsUser(plainText);
+            byte[] protectedBytes = ProtectForCurrentWindowsUser(plainText, "ExplorerTemplate administrator password");
             try
             {
                 string directory = Path.GetDirectoryName(RememberedPasswordPath)!;
@@ -247,13 +269,74 @@ internal static class AdminCredentialsStore
             File.Delete(RememberedPasswordPath);
     }
 
-    private static byte[] ProtectForCurrentWindowsUser(byte[] plainText)
+    public static void SaveRememberedRecoveryWord(string recoveryWord)
+    {
+        byte[] plainText = Encoding.UTF8.GetBytes(recoveryWord);
+        try
+        {
+            byte[] protectedBytes = ProtectForCurrentWindowsUser(
+                plainText, "ExplorerTemplate administrator recovery word");
+            try
+            {
+                string directory = Path.GetDirectoryName(RememberedRecoveryWordPath)!;
+                Directory.CreateDirectory(directory);
+                string temporaryPath = RememberedRecoveryWordPath + ".tmp";
+                File.WriteAllBytes(temporaryPath, protectedBytes);
+                File.Move(temporaryPath, RememberedRecoveryWordPath, true);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(protectedBytes);
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plainText);
+        }
+    }
+
+    public static bool TryGetRememberedRecoveryWord(out string recoveryWord)
+    {
+        recoveryWord = "";
+        if (!File.Exists(RememberedRecoveryWordPath))
+            return false;
+
+        try
+        {
+            byte[] protectedBytes = File.ReadAllBytes(RememberedRecoveryWordPath);
+            byte[] plainText = UnprotectForCurrentWindowsUser(protectedBytes);
+            try
+            {
+                recoveryWord = Encoding.UTF8.GetString(plainText);
+                return recoveryWord.Length > 0;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(plainText);
+                CryptographicOperations.ZeroMemory(protectedBytes);
+            }
+        }
+        catch
+        {
+            try { ClearRememberedRecoveryWord(); } catch { }
+            recoveryWord = "";
+            return false;
+        }
+    }
+
+    public static void ClearRememberedRecoveryWord()
+    {
+        if (File.Exists(RememberedRecoveryWordPath))
+            File.Delete(RememberedRecoveryWordPath);
+    }
+
+    private static byte[] ProtectForCurrentWindowsUser(byte[] plainText, string description)
     {
         DataBlob input = CreateBlob(plainText);
         DataBlob output = default;
         try
         {
-            if (!CryptProtectData(ref input, "ExplorerTemplate administrator password",
+            if (!CryptProtectData(ref input, description,
                     IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out output))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 

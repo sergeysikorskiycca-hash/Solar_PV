@@ -8,6 +8,9 @@ public partial class AdminAccountSettingsWindow : Window
     public AdminAccountSettingsWindow()
     {
         InitializeComponent();
+
+        if (AdminCredentialsStore.TryGetRememberedRecoveryWord(out string rememberedRecoveryWord))
+            RecoveryWord.Text = rememberedRecoveryWord;
     }
 
     private void ChangePassword_Click(object sender, RoutedEventArgs e)
@@ -47,11 +50,24 @@ public partial class AdminAccountSettingsWindow : Window
     {
         try
         {
-            AdminCredentialsStore.SetRecoveryCode(RecoveryWord.Password);
-            MessageBox.Show(
-                "Кодовое слово для восстановления сохранено. Старый код восстановления больше не действует.",
-                "Кодовое слово сохранено", MessageBoxButton.OK, MessageBoxImage.Information);
-            RecoveryWord.Clear();
+            string recoveryWord = RecoveryWord.Text;
+            AdminCredentialsStore.SetRecoveryCode(recoveryWord);
+
+            try
+            {
+                AdminCredentialsStore.SaveRememberedRecoveryWord(recoveryWord);
+                MessageBox.Show(
+                    "Кодовое слово для восстановления сохранено. Оно будет отображаться в этом поле и после следующих запусков программы. Старый код восстановления больше не действует.",
+                    "Кодовое слово сохранено", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception cacheException)
+            {
+                try { AdminCredentialsStore.ClearRememberedRecoveryWord(); } catch { }
+                MessageBox.Show(
+                    "Кодовое слово сохранено и уже действует, но Windows не позволила сохранить его для отображения после перезапуска. Введите его снова после следующего запуска.\n\n" +
+                    cacheException.Message,
+                    "Кодовое слово сохранено не полностью", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         catch (Exception ex)
         {

@@ -16,10 +16,20 @@ public partial class AdminLoginWindow : Window
             ? "Если пароль уже сохранён на этом компьютере, он подставится автоматически. Удалить его можно через настройки администратора."
             : "Первый вход: задайте логин и пароль администратора (не менее 8 символов). После создания будет показан код восстановления.";
 
-        if (AdminCredentialsStore.TryGetRememberedPassword(out string rememberedPassword))
+        bool hasRememberedUsername =
+            AdminCredentialsStore.TryGetStoredUsername(out string rememberedUsername);
+        if (hasRememberedUsername)
+            AdminLogin.Text = rememberedUsername;
+
+        bool hasRememberedPassword =
+            AdminCredentialsStore.TryGetRememberedPassword(out string rememberedPassword);
+        if (hasRememberedPassword)
             AdminPassword.Text = rememberedPassword;
 
-        AdminLogin.Focus();
+        if (hasRememberedUsername || hasRememberedPassword)
+            AdminPassword.Focus();
+        else
+            AdminLogin.Focus();
     }
 
     private void Login_Click(object sender, RoutedEventArgs e)

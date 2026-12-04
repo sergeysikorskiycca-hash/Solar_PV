@@ -44,16 +44,16 @@
         <StackPanel Grid.Row="6">
             <TextBlock Text="Кодовое слово для восстановления (от 4 до 128 символов)"
                        Margin="0,0,0,5"/>
-            <PasswordBox x:Name="RecoveryWord" Height="30" Padding="7,4"
-                         Background="{DynamicResource System.input.background}"
-                         Foreground="{DynamicResource System.text.primary}"
-                         BorderBrush="{DynamicResource System.border}"/>
+            <TextBox x:Name="RecoveryWord" Height="30" Padding="7,4"
+                     Background="{DynamicResource System.input.background}"
+                     Foreground="{DynamicResource System.text.primary}"
+                     BorderBrush="{DynamicResource System.border}"/>
             <Button Content="Сохранить кодовое слово" Width="190" Height="30"
                     HorizontalAlignment="Left" Margin="0,10,0,0" Padding="8,3"
                     Background="{DynamicResource System.toolbar.background}"
                     Foreground="{DynamicResource System.text.primary}"
                     BorderBrush="{DynamicResource System.border}" Click="SaveRecoveryWord_Click"/>
-            <TextBlock Text="Кодовое слово не хранится в открытом виде. Для восстановления понадобятся логин, кодовое слово и новый пароль."
+            <TextBlock Text="Кодовое слово отображается здесь и после перезапуска программы. Для хранения используется шифрование Windows DPAPI; для восстановления понадобятся логин, кодовое слово и новый пароль."
                        TextWrapping="Wrap" Margin="0,10,0,0" Opacity="0.85"/>
         </StackPanel>
 
