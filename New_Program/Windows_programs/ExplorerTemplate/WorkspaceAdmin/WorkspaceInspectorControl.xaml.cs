@@ -21,14 +21,14 @@ public partial class WorkspaceInspectorControl : UserControl
 
     public WorkspaceInspectorControl() => InitializeComponent();
 
-    public void Initialize(MainWindow owner, WorkspaceAdminSettings settings)
+    internal void Initialize(MainWindow owner, WorkspaceAdminSettings settings)
     {
         _owner = owner;
         _settings = settings;
         RefreshEntries();
     }
 
-    public void Refresh(WorkspaceAdminSettings settings)
+    internal void Refresh(WorkspaceAdminSettings settings)
     {
         _settings = settings;
         RefreshEntries((SceneObjectsList.SelectedItem as InspectorEntry)?.Id);
