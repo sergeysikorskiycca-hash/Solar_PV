@@ -213,7 +213,7 @@ public partial class WorkspaceAdminWindow : Window
             layout ??= new WorkspaceElementLayout();
             scaleX = layout.ScaleX;
             scaleY = layout.ScaleY;
-            isLocked = layout.IsLocked;
+            isLocked = layout.IsLocked == true;
             isVisible = layout.IsVisible;
             baseSize = WorkspaceSceneController.GetElementBaseSize(entry.SceneElement!.Element);
         }
