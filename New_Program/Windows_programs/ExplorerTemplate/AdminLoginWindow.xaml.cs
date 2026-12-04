@@ -13,8 +13,12 @@ public partial class AdminLoginWindow : Window
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         HintText.Text = AdminCredentialsStore.HasCredentials
-            ? "Введите сохранённые учётные данные администратора. Если пароль забыт, используйте одноразовый код восстановления."
+            ? "Пароль подставляется автоматически, если вы ранее разрешили его запомнить. При необходимости его можно изменить в настройках администратора."
             : "Первый вход: задайте логин и пароль администратора (не менее 8 символов). После создания будет показан код восстановления.";
+
+        if (AdminCredentialsStore.TryGetRememberedPassword(out string rememberedPassword))
+            AdminPassword.Text = rememberedPassword;
+
         AdminLogin.Focus();
     }
 
@@ -26,11 +30,24 @@ public partial class AdminLoginWindow : Window
                     AdminLogin.Text, AdminPassword.Text,
                     out bool created, out string? recoveryCode))
             {
+                AdminCredentialsStore.ClearRememberedPassword();
                 MessageBox.Show("Неверный логин или пароль.", "Вход не выполнен",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 AdminPassword.Clear();
                 AdminPassword.Focus();
                 return;
+            }
+
+            try
+            {
+                AdminCredentialsStore.SaveRememberedPassword(AdminPassword.Text);
+            }
+            catch (Exception cacheException)
+            {
+                MessageBox.Show(
+                    "Вход выполнен, но не удалось сохранить пароль для автоматической подстановки.\n\n" +
+                    cacheException.Message,
+                    "Пароль не сохранён", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
             if (recoveryCode is not null)
@@ -52,8 +69,8 @@ public partial class AdminLoginWindow : Window
                 MessageBox.Show(
                     heading + "\n\nКОД ВОССТАНОВЛЕНИЯ:\n" + recoveryCode +
                     (copied ? "\n\nКод также скопирован в буфер обмена." : "") +
-                    "\n\nЗапишите его и храните отдельно от компьютера. " +
-                    "Программа хранит только защищённый хэш и больше не покажет этот код.",
+                    "\n\nЗапишите его отдельно от компьютера. Позже в настройках администратора " +
+                    "можно заменить его собственным кодовым словом.",
                     "Сохраните код восстановления", MessageBoxButton.OK, MessageBoxImage.Information);
             }
 
@@ -81,7 +98,7 @@ public partial class AdminLoginWindow : Window
         if (recoveryWindow.ShowDialog() == true)
         {
             AdminPassword.Clear();
-            HintText.Text = "Пароль изменён. Войдите с новым паролем.";
+            HintText.Text = "Пароль изменён. Введите новый пароль для входа.";
             AdminPassword.Focus();
         }
     }
