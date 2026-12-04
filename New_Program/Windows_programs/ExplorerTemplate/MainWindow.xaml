@@ -37,6 +37,14 @@
                               Header="Вернуться в рабочую программу"
                               Click="ReturnToWorkspace_Click"
                               Visibility="Collapsed"/>
+                    <MenuItem x:Name="ForgetAdminPasswordMenuItem"
+                              Header="Забыть пароль"
+                              Click="ForgetAdminPassword_Click"
+                              Visibility="Collapsed"/>
+                    <MenuItem x:Name="ChangeAdminPasswordMenuItem"
+                              Header="Сменить пароль"
+                              Click="ChangeAdminPassword_Click"
+                              Visibility="Collapsed"/>
                 </MenuItem>
             </MenuItem>
             <MenuItem Header="_Справка">
