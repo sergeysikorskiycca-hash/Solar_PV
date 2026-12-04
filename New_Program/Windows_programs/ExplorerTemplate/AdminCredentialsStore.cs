@@ -276,9 +276,9 @@ internal static class AdminCredentialsStore
         }
         finally
         {
-            Marshal.FreeHGlobal(input.Data);
+            ClearAndFreeBlob(input, localAllocated: false);
             if (output.Data != IntPtr.Zero)
-                LocalFree(output.Data);
+                ClearAndFreeBlob(output, localAllocated: true);
         }
     }
 
