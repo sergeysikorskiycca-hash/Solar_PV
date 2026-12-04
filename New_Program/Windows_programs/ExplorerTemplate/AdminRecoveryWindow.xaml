@@ -21,14 +21,14 @@
         </Grid.RowDefinitions>
         <TextBlock Grid.Row="0" Text="Восстановление доступа" FontSize="18"
                    FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <TextBlock Grid.Row="1" Text="Введите логин и одноразовый код восстановления, который был выдан при настройке админки."
+        <TextBlock Grid.Row="1" Text="Введите логин и кодовое слово восстановления, заданное в настройках администратора. Ранее выданный одноразовый код также продолжает работать, если вы его ещё не заменили."
                    TextWrapping="Wrap" Margin="0,0,0,12"/>
         <TextBlock Grid.Row="2" Text="Логин" Margin="0,0,0,5"/>
         <TextBox x:Name="RecoveryLogin" Grid.Row="3" Height="30" Padding="7,4"
                  Background="{DynamicResource System.input.background}"
                  Foreground="{DynamicResource System.text.primary}"
                  BorderBrush="{DynamicResource System.border}"/>
-        <TextBlock Grid.Row="4" Text="Код восстановления" Margin="0,10,0,5"/>
+        <TextBlock Grid.Row="4" Text="Кодовое слово или код восстановления" Margin="0,10,0,5"/>
         <TextBox x:Name="RecoveryCode" Grid.Row="5" Height="30" Padding="7,4"
                  CharacterCasing="Upper"
                  Background="{DynamicResource System.input.background}"
