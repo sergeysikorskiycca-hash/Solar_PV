@@ -319,7 +319,7 @@ public partial class MainWindow : Window
                 if (item.Key.StartsWith("workspace-text:", StringComparison.Ordinal))
                 {
                     if (!_workspaceAdminSettings.Texts.TryGetValue(item.Key, out WorkspaceTextSettings? layout))
-                        _workspaceAdminSettings.Texts[item.Key] = layout = new WorkspaceTextSettings();
+                        _workspaceAdminSettings.Texts[item.Key] = layout = new WorkspaceTextSettings { IsLocked = null };
                     layout.OffsetX = x;
                     layout.OffsetY = y;
                     WorkspaceSceneController.ApplyTextLayout((TextBlock)memberElement, layout);
