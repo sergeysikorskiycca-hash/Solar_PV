@@ -145,7 +145,7 @@ public partial class WorkspaceInspectorControl : UserControl
             {
                 if (entry.IsCustomGroup &&
                     _settings.Groups.TryGetValue(entry.Id["custom-group:".Length..], out var group))
-                    return group.MemberIds;
+                    return (IEnumerable<string>)group.MemberIds;
                 if (entry.SceneElement is not null || entry.TextElement is not null)
                     return new[] { entry.Id };
                 return Array.Empty<string>();
