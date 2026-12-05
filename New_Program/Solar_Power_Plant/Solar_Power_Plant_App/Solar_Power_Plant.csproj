@@ -16,7 +16,7 @@
     <PackageReference Include="Svg.Skia" Version="5.2.5" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="themes\**\*">
+    <Content Include="themes\**\*" Exclude="themes\**\*.cs;themes\**\*.xaml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
