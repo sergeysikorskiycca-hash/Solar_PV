@@ -39,15 +39,6 @@ internal sealed class ObjectEditorWindow : Window
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var save = new Button { Content = "Сохранить", MinWidth = 95, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 5, 8, 5), IsDefault = true };
         var cancel = new Button { Content = "Отмена", MinWidth = 85, Padding = new Thickness(8, 5, 8, 5), IsCancel = true };
-        var buttonBackground = (Brush?)FindResource("SystemMenuBackground");
-        var buttonForeground = (Brush?)FindResource("SystemMenuText");
-        var buttonBorder = (Brush?)FindResource("SystemBorderBrush");
-        foreach (var button in new[] { save, cancel })
-        {
-            button.Background = buttonBackground;
-            button.Foreground = buttonForeground;
-            button.BorderBrush = buttonBorder;
-        }
         save.Click += Save_Click;
         cancel.Click += (_, _) => DialogResult = false;
         buttons.Children.Add(save);
@@ -91,15 +82,12 @@ internal sealed class ObjectEditorWindow : Window
             if (control is TextBox box)
             {
                 box.Padding = new Thickness(5, 4, 5, 4);
-                box.Background = (Brush?)FindResource("SystemNavigationBackground");
-                box.Foreground = (Brush?)FindResource("SystemNavigationText");
-                box.BorderBrush = (Brush?)FindResource("SystemBorderBrush");
+
             }
             else if (control is ComboBox combo)
             {
                 combo.Padding = new Thickness(4);
-                combo.Background = (Brush?)FindResource("SystemNavigationBackground");
-                combo.Foreground = (Brush?)FindResource("SystemNavigationText");
+
             }
         }
 
