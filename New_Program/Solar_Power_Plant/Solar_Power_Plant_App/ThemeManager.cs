@@ -38,6 +38,16 @@ internal static class ThemeManager
             resources[key] = brush;
             AppliedResourceKeys.Add(key);
         }
+
+        // Старые и новые окна используют единое имя системной кисти границ.
+        if (brushes.TryGetValue("SystemWindowBorder", out var windowBorder))
+        {
+            if (brushes.ContainsKey("SystemBorderBrush"))
+                throw new InvalidDataException("Ключ палитры конфликтует с системным ресурсом границ SystemBorderBrush.");
+
+            resources["SystemBorderBrush"] = windowBorder;
+            AppliedResourceKeys.Add("SystemBorderBrush");
+        }
     }
 
     internal static IReadOnlyDictionary<string, string> ReadSystemPalette(string path)
