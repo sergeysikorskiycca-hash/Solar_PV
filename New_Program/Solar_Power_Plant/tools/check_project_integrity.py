@@ -98,9 +98,13 @@ def main() -> int:
 
         referenced = set()
         for layer in layers:
-            relative = layer.attrib["data-object"].replace("\\", "/")
+            relative = layer.attrib["data-object"].strip().replace("\\", "/")
+            if not relative or Path(relative).is_absolute():
+                fail(f"Путь объекта должен быть относительным: {relative!r}")
             candidate = (ROOT / relative).resolve()
-            if ROOT.resolve() not in candidate.parents:
+            try:
+                candidate.relative_to(ROOT.resolve())
+            except ValueError:
                 fail(f"Путь объекта выходит за пределы проекта: {relative}")
             if not candidate.is_file() or candidate.suffix.lower() != ".svg":
                 fail(f"SVG-объект отсутствует или имеет неверный тип: {relative}")
