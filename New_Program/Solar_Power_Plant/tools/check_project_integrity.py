@@ -179,7 +179,7 @@ def main() -> int:
         if "themes/system/SystemStyles.xaml" not in app_xaml:
             fail("Единые системные стили не подключены глобально из App.xaml.")
         system_dialog = (APP / "themes" / "system" / "SystemDialog.cs").read_text(encoding="utf-8")
-        if "SystemDialog.Show" not in system_dialog or "ShowDialog()" not in system_dialog:
+        if "internal static class SystemDialog" not in system_dialog or "public static MessageBoxResult Show" not in system_dialog or "ShowDialog()" not in system_dialog:
             fail("Не найден общий WPF-диалог приложения.")
         for source_file in APP.rglob("*.cs"):
             if "MessageBox.Show(" in source_file.read_text(encoding="utf-8"):
