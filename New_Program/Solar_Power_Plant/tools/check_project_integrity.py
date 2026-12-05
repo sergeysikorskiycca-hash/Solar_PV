@@ -322,7 +322,8 @@ def main() -> int:
         usb_code = (APP / "Connections" / "Transports" / "USB" / "UsbPortDiscovery.cs").read_text(encoding="utf-8")
         project_file = (APP / "Solar_Power_Plant.csproj").read_text(encoding="utf-8")
         for required in ("PortSelectionMode.Automatic", "PortSelectionMode.Manual",
-                         "connection-settings.json", "Обновить список", "Сохранить выбор"):
+                         "connection-settings.json", "Обновить список", "Сохранить выбор",
+                         "DispatcherTimer", "RefreshPortsIfChanged"):
             if required not in connection_code:
                 fail(f"В окне подключений отсутствует обязательная функция: {required}")
         if "SerialPort.GetPortNames()" not in usb_code or "Win32_PnPEntity" not in usb_code:
