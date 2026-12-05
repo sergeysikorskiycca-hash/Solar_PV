@@ -200,7 +200,7 @@ def main() -> int:
             "DrawSelection",
             "SaveObjectNames",
             "object-names.json",
-            "HitBounds.Contains",
+            "HitBounds.Any",
         ]:
             if required_behavior not in main_code:
                 fail(f"В главном окне отсутствует механизм работы с объектами: {required_behavior}")
