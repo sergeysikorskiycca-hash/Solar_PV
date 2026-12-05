@@ -19,7 +19,7 @@
             </Style.Triggers>
         </Style>
         <Style TargetType="{x:Type TreeViewItem}">
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Background" Value="{DynamicResource SystemNavigationBackground}"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemNavigationText}"/>
             <Setter Property="Padding" Value="3,2"/>
             <Style.Triggers>
