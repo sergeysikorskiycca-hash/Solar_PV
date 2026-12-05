@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<defs>
+ <linearGradient id="inverter-metal" x2="0" y2="1"><stop stop-color="{{workspace.inverter.body.top}}"/><stop offset="1" stop-color="{{workspace.inverter.body.bottom}}"/></linearGradient>
+ <filter id="inverter-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="{{style.shadow.dx}}" dy="{{style.shadow.dy}}" stdDeviation="{{style.shadow.blur}}" flood-color="{{workspace.shadow.color}}" flood-opacity="{{style.shadow.opacity}}"/></filter>
+</defs>
+<g id="inverter">
+ <rect x="581" y="181" width="280" height="270" rx="{{style.inverter.corner-radius}}" fill="url(#inverter-metal)" stroke="{{workspace.inverter.outline}}" stroke-width="{{style.line.inverter-outline}}" filter="url(#inverter-shadow)"/>
+ <rect x="646" y="239" width="151" height="125" rx="{{style.inverter.screen-radius}}" fill="{{workspace.inverter.screen.frame}}" stroke="{{workspace.inverter.screen.outline}}" stroke-width="{{style.line.inverter-screen}}"/>
+ <rect x="660" y="252" width="123" height="96" rx="{{style.inverter.screen-inner-radius}}" fill="{{workspace.inverter.screen.background}}"/>
+ <path d="M670 378q12 -25 24 0t24 0t24 0t24 0t24 0" fill="none" stroke="{{workspace.inverter.indicator}}" stroke-width="{{style.line.inverter-indicator}}"/>
+ <g fill="{{workspace.inverter.screw}}" stroke="{{workspace.inverter.screw-outline}}" stroke-width="{{style.line.inverter-screw}}"><circle cx="623" cy="200" r="{{style.inverter.screw-radius}}"/><circle cx="820" cy="200" r="{{style.inverter.screw-radius}}"/><circle cx="623" cy="426" r="{{style.inverter.screw-radius}}"/><circle cx="820" cy="426" r="{{style.inverter.screw-radius}}"/></g>
+</g>
+</svg>

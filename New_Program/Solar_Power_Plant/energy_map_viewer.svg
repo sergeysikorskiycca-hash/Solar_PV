@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<!-- Scene manifest: SceneComposer replaces each data-object layer with the referenced SVG content. -->
+<g id="layer-background" data-object="Objects/Background.svg"/>
+<g id="layer-house" data-object="Objects/House.svg"/>
+<g id="layer-power-grid" data-object="Objects/Power_Grid.svg"/>
+<g id="layer-inverter" data-object="Objects/Inverter.svg"/>
+<g id="layer-solar-panel-1" data-object="Objects/Solar_Panel_1.svg"/>
+<g id="layer-solar-panel-2" data-object="Objects/Solar_Panel_2.svg"/>
+<g id="layer-battery" data-object="Objects/Battery.svg"/>
+<g id="layer-flow-house" data-object="Objects/Energy_Flow_House.svg"/>
+<g id="layer-flow-grid" data-object="Objects/Energy_Flow_Grid.svg"/>
+<g id="layer-flow-solar-1" data-object="Objects/Energy_Flow_Solar_1.svg"/>
+<g id="layer-flow-solar-2" data-object="Objects/Energy_Flow_Solar_2.svg"/>
+<g id="layer-flow-battery-red" data-object="Objects/Energy_Flow_Battery_Red.svg"/>
+<g id="layer-flow-battery-green" data-object="Objects/Energy_Flow_Battery_Green.svg"/>
+</svg>

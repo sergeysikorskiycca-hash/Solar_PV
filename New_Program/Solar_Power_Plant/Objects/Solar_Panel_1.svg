@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<defs><filter id="solar-panel-1-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="{{style.shadow.dx}}" dy="{{style.shadow.dy}}" stdDeviation="{{style.shadow.blur}}" flood-color="{{workspace.shadow.color}}" flood-opacity="{{style.shadow.opacity}}"/></filter></defs>
+<g id="solar-panel-1" filter="url(#solar-panel-1-shadow)" transform="translate(22 635) skewX(-12)">
+ <rect width="238" height="172" rx="{{style.panel.corner-radius}}" fill="{{workspace.solar_panel_1.frame}}" stroke="{{workspace.solar_panel_1.border}}" stroke-width="{{style.line.panel-border}}"/>
+ <path d="M0 43H238M0 86H238M0 129H238M59 0V172M119 0V172M179 0V172" stroke="{{workspace.solar_panel_1.cell-grid}}" stroke-width="{{style.line.panel-grid}}"/>
+ <path d="M0 172L-8 198M238 172L247 198M-8 198H247" stroke="{{workspace.solar_panel_1.support}}" stroke-width="{{style.line.panel-support}}" fill="none"/>
+</g>
+</svg>

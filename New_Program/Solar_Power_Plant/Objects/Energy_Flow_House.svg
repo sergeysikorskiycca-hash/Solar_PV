@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<defs><marker id="flow-to-house-arrow" markerWidth="{{style.arrow.marker-size}}" markerHeight="{{style.arrow.marker-size}}" refX="{{style.arrow.reference-x}}" refY="{{style.arrow.reference-y}}" orient="auto"><path d="M0 0L6 3L0 6Z" fill="{{workspace.flows.house}}"/></marker></defs>
+<path id="flow-to-house" d="M580 331H373" stroke="{{workspace.flows.house}}" stroke-width="{{style.line.flow-house}}" fill="none" marker-end="url(#flow-to-house-arrow)"/>
+</svg>

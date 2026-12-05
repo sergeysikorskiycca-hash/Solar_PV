@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<defs>
+ <linearGradient id="background-sky" x2="0" y2="1"><stop stop-color="{{workspace.background.sky.top}}"/><stop offset="1" stop-color="{{workspace.background.sky.bottom}}"/></linearGradient>
+ <linearGradient id="background-grass" x2="0" y2="1"><stop stop-color="{{workspace.background.grass.top}}"/><stop offset="1" stop-color="{{workspace.background.grass.bottom}}"/></linearGradient>
+</defs>
+<rect width="1409" height="905" fill="url(#background-sky)"/>
+<circle cx="105" cy="82" r="42" fill="{{workspace.background.sun.core}}"/>
+<circle cx="105" cy="82" r="60" fill="{{workspace.background.sun.glow}}" opacity="{{workspace.background.sun.glow-opacity}}"/>
+<path d="M0 430Q170 395 330 430T680 425T1030 430T1409 410V905H0Z" fill="url(#background-grass)"/>
+<path d="M0 475Q250 445 500 475T1000 470T1409 465" fill="none" stroke="{{workspace.background.horizon}}" stroke-width="{{style.line.background-horizon}}" opacity="{{workspace.background.horizon-opacity}}"/>
+</svg>

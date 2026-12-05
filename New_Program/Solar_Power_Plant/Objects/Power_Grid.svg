@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<g id="power-grid" stroke="{{workspace.grid.structure}}" stroke-width="{{style.line.grid-structure}}" fill="none">
+ <path d="M1248 163L1194 435M1248 163L1310 435M1210 340H1290M1200 385H1300M1222 282H1278M1235 222H1260"/>
+ <path d="M1195 435L1309 435M1210 340L1290 340M1200 385L1300 385M1222 282L1278 282"/>
+ <path d="M1188 220H1305M1170 248H1324M1199 195H1296" stroke-width="{{style.line.grid-crossbar}}"/>
+ <path d="M1248 163L1210 340L1300 385M1248 163L1290 340L1200 385" stroke-width="{{style.line.grid-diagonal}}"/>
+</g>
+<g stroke="{{workspace.grid.wire}}" stroke-width="{{style.line.grid-wire}}" fill="none">
+ <path d="M1188 220Q1080 270 985 300M1305 220Q1360 245 1409 260M1170 248Q1070 292 985 320M1324 248L1409 290"/>
+</g>
+</svg>

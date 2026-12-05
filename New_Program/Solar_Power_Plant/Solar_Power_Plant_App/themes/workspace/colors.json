@@ -1,0 +1,96 @@
+{
+  "shadow": {
+    "color": "#102b4c"
+  },
+  "background": {
+    "canvas": "#00000000",
+    "sky": {
+      "top": "#8bd4ff",
+      "bottom": "#e6f7ff"
+    },
+    "sun": {
+      "core": "#ffd84c",
+      "glow": "#ffe783",
+      "glow-opacity": 0.25
+    },
+    "grass": {
+      "top": "#a8d96a",
+      "bottom": "#4b9b32"
+    },
+    "horizon": "#d4ef9a",
+    "horizon-opacity": 0.8
+  },
+  "house": {
+    "wall": "#f3eee3",
+    "outline": "#44586a",
+    "roof": "#bd4c24",
+    "roof-outline": "#71321d",
+    "roof-highlight": "#e77836",
+    "window-lit": "#ffdc8c",
+    "window-frame": "#654a2b",
+    "door": "#a85b2a",
+    "door-outline": "#57351f",
+    "door-handle": "#ffe28a",
+    "window-blue": "#aee3ff",
+    "window-cross": "#ffffff",
+    "wall-detail": "#e8e4da",
+    "detail-outline": "#64717b"
+  },
+  "solar_panel_1": {
+    "frame": "#073e86",
+    "border": "#e4f5ff",
+    "cell-grid": "#7fc8ff",
+    "support": "#4b5661"
+  },
+  "solar_panel_2": {
+    "frame": "#073e86",
+    "border": "#e4f5ff",
+    "cell-grid": "#7fc8ff",
+    "support": "#4b5661"
+  },
+  "grid": {
+    "structure": "#344d61",
+    "wire": "#263f55"
+  },
+  "inverter": {
+    "body": {
+      "top": "#f9fbfd",
+      "bottom": "#8b9baa"
+    },
+    "outline": "#465767",
+    "screen": {
+      "frame": "#172a3b",
+      "outline": "#65798a",
+      "background": "#10395a"
+    },
+    "indicator": "#21e879",
+    "screw": "#d7e0e7",
+    "screw-outline": "#35495a"
+  },
+  "battery": {
+    "status-indicator": "#20db35",
+    "status-outline": "#b8ffb8",
+    "body": "#263746",
+    "outline": "#111d27",
+    "surface": {
+      "top": "#f9fbfd",
+      "bottom": "#8b9baa"
+    },
+    "surface-outline": "#566879",
+    "positive-terminal": "#df2626",
+    "positive-outline": "#6e1717",
+    "negative-terminal": "#087bdb",
+    "negative-outline": "#16456e",
+    "display": "#e8eef3",
+    "display-outline": "#243746",
+    "symbol": "#283d53"
+  },
+  "flows": {
+    "house": "#ffb400",
+    "grid": "#087bff",
+    "solar_1": "#087bff",
+    "solar_2": "#087bff",
+    "battery_red": "#f02b20",
+    "battery_green": "#13b944"
+  }
+}

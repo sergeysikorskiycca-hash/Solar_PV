@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<defs><linearGradient id="battery-metal" x2="0" y2="1"><stop stop-color="{{workspace.battery.surface.top}}"/><stop offset="1" stop-color="{{workspace.battery.surface.bottom}}"/></linearGradient><filter id="battery-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="{{style.shadow.dx}}" dy="{{style.shadow.dy}}" stdDeviation="{{style.shadow.blur}}" flood-color="{{workspace.shadow.color}}" flood-opacity="{{style.shadow.opacity}}"/></filter></defs>
+<g id="battery">
+ <circle cx="1308" cy="590" r="{{style.battery.status-radius}}" fill="{{workspace.battery.status-indicator}}" stroke="{{workspace.battery.status-outline}}" stroke-width="{{style.line.battery-status}}"/>
+ <rect x="1030" y="652" width="323" height="198" rx="{{style.battery.corner-radius}}" fill="{{workspace.battery.body}}" stroke="{{workspace.battery.outline}}" stroke-width="{{style.line.battery-outline}}" filter="url(#battery-shadow)"/>
+ <rect x="1050" y="682" width="283" height="155" rx="{{style.battery.inner-radius}}" fill="url(#battery-metal)" stroke="{{workspace.battery.surface-outline}}" stroke-width="{{style.line.battery-surface}}"/>
+ <rect x="1066" y="640" width="42" height="31" rx="{{style.battery.terminal-radius}}" fill="{{workspace.battery.positive-terminal}}" stroke="{{workspace.battery.positive-outline}}" stroke-width="{{style.line.battery-terminal}}"/>
+ <rect x="1276" y="640" width="42" height="31" rx="{{style.battery.terminal-radius}}" fill="{{workspace.battery.negative-terminal}}" stroke="{{workspace.battery.negative-outline}}" stroke-width="{{style.line.battery-terminal}}"/>
+ <rect x="1130" y="711" width="72" height="80" rx="{{style.battery.display-radius}}" fill="{{workspace.battery.display}}" stroke="{{workspace.battery.display-outline}}" stroke-width="{{style.line.battery-display}}"/>
+ <path d="M1174 723L1151 758H1168L1159 779L1185 746H1168Z" fill="{{workspace.battery.symbol}}"/>
+</g>
+</svg>

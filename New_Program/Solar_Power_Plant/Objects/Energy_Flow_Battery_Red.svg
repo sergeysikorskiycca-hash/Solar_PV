@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<defs><marker id="flow-battery-red-arrow" markerWidth="{{style.arrow.marker-size}}" markerHeight="{{style.arrow.marker-size}}" refX="{{style.arrow.reference-x}}" refY="{{style.arrow.reference-y}}" orient="auto"><path d="M0 0L6 3L0 6Z" fill="{{workspace.flows.battery_red}}"/></marker></defs>
+<path id="flow-battery-red" d="M813 454V660Q813 703 857 703H1025" stroke="{{workspace.flows.battery_red}}" stroke-width="{{style.line.flow-battery}}" fill="none" marker-end="url(#flow-battery-red-arrow)"/>
+</svg>

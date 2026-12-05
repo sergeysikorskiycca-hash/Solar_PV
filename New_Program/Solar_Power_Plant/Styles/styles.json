@@ -1,0 +1,59 @@
+{
+  "line": {
+    "background-horizon": 4,
+    "house-outline": 5,
+    "house-roof": 6,
+    "house-highlight": 9,
+    "house-window": 5,
+    "house-window-cross": 4,
+    "house-door": 5,
+    "house-detail": 4,
+    "panel-border": 7,
+    "panel-grid": 3,
+    "panel-support": 7,
+    "grid-structure": 5,
+    "grid-crossbar": 4,
+    "grid-diagonal": 3,
+    "grid-wire": 2,
+    "inverter-outline": 6,
+    "inverter-screen": 5,
+    "inverter-indicator": 4,
+    "inverter-screw": 3,
+    "battery-status": 3,
+    "battery-outline": 7,
+    "battery-surface": 4,
+    "battery-terminal": 4,
+    "battery-display": 4,
+    "flow-house": 13,
+    "flow-grid": 13,
+    "flow-solar": 11,
+    "flow-battery": 12
+  },
+  "shadow": {
+    "dx": 0,
+    "dy": 4,
+    "blur": 5,
+    "opacity": 0.35
+  },
+  "panel": {
+    "corner-radius": 5
+  },
+  "inverter": {
+    "corner-radius": 22,
+    "screen-radius": 15,
+    "screen-inner-radius": 9,
+    "screw-radius": 6
+  },
+  "battery": {
+    "corner-radius": 22,
+    "inner-radius": 12,
+    "terminal-radius": 7,
+    "display-radius": 8,
+    "status-radius": 15
+  },
+  "arrow": {
+    "marker-size": 6,
+    "reference-x": 4.5,
+    "reference-y": 3
+  }
+}
