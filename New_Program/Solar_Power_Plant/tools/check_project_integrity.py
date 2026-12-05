@@ -276,14 +276,14 @@ def main() -> int:
             fail("Русские названия областей должны загружаться из документации системной палитры.")
         if "parent[segments[^1]] = JsonValue.Create(ToHex(color))" not in color_settings:
             fail("Редактор системных цветов не сохраняет выбранные цвета в исходную структуру JSON.")
-        color_menu = (APP / "MainWindow.ColorSettings.cs").read_text(encoding="utf-8")
+        color_menu = (APP / "themes" / "system" / "MainWindow.ColorSettings.cs").read_text(encoding="utf-8")
         if "OpenColorSettings_Click" not in color_menu or "ColorSettingsWindow" not in color_menu:
             fail("Пункт меню настроек цветов не связан с окном редактора.")
-        theme_manager = (APP / "ThemeManager.cs").read_text(encoding="utf-8")
+        theme_manager = (APP / "themes" / "system" / "ThemeManager.cs").read_text(encoding="utf-8")
         if "ToResourceKey" not in theme_manager or "AppliedResourceKeys" not in theme_manager:
             fail("ThemeManager не формирует ресурсы WPF из всех ключей системной палитры.")
-        if 'resources["SystemBorderBrush"] = windowBorder;' not in theme_manager:
-            fail("ThemeManager не предоставляет совместимый системный ресурс цвета границ.")
+        if 'AddAlias(resources, brushes, "SystemBorderBrush", "SystemSurfaceBorder");' not in theme_manager:
+            fail("ThemeManager не связывает старый ресурс границ с общей системной палитрой.")
 
         if "Не удалось открыть редактор или создать объект:" not in main_code:
             fail("Ошибки открытия редактора нового объекта должны обрабатываться без закрытия приложения.")
