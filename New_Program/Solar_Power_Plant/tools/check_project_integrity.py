@@ -160,6 +160,8 @@ def main() -> int:
         main_code = (APP / "MainWindow.xaml.cs").read_text(encoding="utf-8")
         if "UpdaterService.ConfirmSuccessfulStartup()" not in main_code:
             fail("После загрузки сцены не подтверждается успешный запуск новой версии.")
+        if "Сцена не загружена." not in main_code or "Close();" not in main_code:
+            fail("При ошибке загрузки сцены приложение должно сообщить о проблеме и закрыть пустое окно.")
         app_code = (APP / "App.xaml.cs").read_text(encoding="utf-8")
         if "ConfigureStartupConfirmation(e.Args)" not in app_code:
             fail("Приложение не обрабатывает аргумент подтверждения запуска обновления.")
