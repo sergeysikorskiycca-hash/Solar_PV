@@ -52,7 +52,13 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             StatusText.Text = "Ошибка загрузки энергетической схемы";
-            MessageBox.Show(exception.Message, "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(
+                exception.Message + Environment.NewLine + Environment.NewLine +
+                "Сцена не загружена. Программа будет закрыта, чтобы не оставлять пустое рабочее окно.",
+                "Solar Power Plant",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Close();
         }
     }
 
