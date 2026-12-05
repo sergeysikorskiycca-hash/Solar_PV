@@ -7,7 +7,6 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 
 namespace SolarPowerPlant;
 
@@ -81,7 +80,7 @@ public partial class MainWindow : Window
                     : layer.DisplayName;
 
                 _sceneObjects.Add(new SceneObjectState(
-                    layer.Id, layer.RelativePath, layer.DisplayName, displayName,
+                    layer.Id, layer.RelativePath, displayName,
                     layer.Selectable, layer.HitBounds, svg, picture));
             }
             catch
@@ -375,7 +374,6 @@ public partial class MainWindow : Window
     private sealed class SceneObjectState(
         string id,
         string relativePath,
-        string defaultName,
         string displayName,
         bool selectable,
         IReadOnlyList<SKRect> hitBounds,
@@ -384,7 +382,6 @@ public partial class MainWindow : Window
     {
         public string Id { get; } = id;
         public string RelativePath { get; } = relativePath;
-        public string DefaultName { get; } = defaultName;
         public string DisplayName { get; set; } = displayName;
         public bool Selectable { get; } = selectable;
         public IReadOnlyList<SKRect> HitBounds { get; } = hitBounds;
