@@ -631,6 +631,12 @@ public partial class MainWindow : Window
         SystemDialog.Show(this, _projectRoot, "Папка проекта", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private void Connections_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new ConnectionWindow { Owner = this };
+        window.ShowDialog();
+    }
+
     private void Update_Click(object sender, RoutedEventArgs e)
     {
         var window = new UpdateWindow { Owner = this };
