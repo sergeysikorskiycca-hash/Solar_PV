@@ -47,6 +47,7 @@ public partial class MainWindow : Window
             _svg = newSvg;
             SceneCanvas.InvalidateVisual();
             StatusText.Text = "Готово  |  Объектов сцены: 13  |  SVG-компоненты загружены отдельно";
+            UpdaterService.ConfirmSuccessfulStartup();
         }
         catch (Exception exception)
         {
@@ -110,6 +111,12 @@ public partial class MainWindow : Window
     private void ProjectInfo_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(_projectRoot, "Папка проекта", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void Update_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new UpdateWindow { Owner = this };
+        window.ShowDialog();
     }
 
     private void About_Click(object sender, RoutedEventArgs e)
