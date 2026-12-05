@@ -8,6 +8,30 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource SystemWindowBackground}"
         Foreground="{DynamicResource SystemWindowText}">
+    <Window.Resources>
+        <Style TargetType="{x:Type MenuItem}">
+            <Setter Property="Background" Value="{DynamicResource SystemMenuBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SystemMenuText}"/>
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SystemMenuHover}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="{x:Type TreeViewItem}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource SystemNavigationText}"/>
+            <Setter Property="Padding" Value="3,2"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SystemNavigationHover}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SystemNavigationSelected}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <DockPanel LastChildFill="True">
         <Menu DockPanel.Dock="Top"
               Background="{DynamicResource SystemMenuBackground}"
