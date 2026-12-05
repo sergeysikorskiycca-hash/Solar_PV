@@ -151,7 +151,7 @@ internal sealed class ObjectEditorWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(exception.Message, "Параметры объекта", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SystemDialog.Show(this, exception.Message, "Параметры объекта", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
