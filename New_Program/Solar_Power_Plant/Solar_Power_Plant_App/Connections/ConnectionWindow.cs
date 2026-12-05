@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SolarPowerPlant;
 using SolarPowerPlant.Connections.Core;
 using SolarPowerPlant.Connections.Transports.USB;
@@ -17,6 +18,7 @@ public sealed class ConnectionWindow : Window
     private readonly TextBlock _status;
     private readonly TextBlock _deviceDetails;
     private readonly string _settingsPath;
+    private readonly DispatcherTimer _deviceScanTimer;
     private IReadOnlyList<UsbSerialPortInfo> _ports = [];
     private ConnectionSettings _settings = new();
 
@@ -112,6 +114,10 @@ public sealed class ConnectionWindow : Window
         Content = content;
         LoadSettings();
         RefreshPorts();
+        _deviceScanTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _deviceScanTimer.Tick += (_, _) => RefreshPortsIfChanged();
+        _deviceScanTimer.Start();
+        Closed += (_, _) => _deviceScanTimer.Stop();
     }
 
     private void LoadSettings()
@@ -184,14 +190,23 @@ public sealed class ConnectionWindow : Window
         {
             var saved = _ports.FirstOrDefault(port =>
                 string.Equals(port.PortName, previousPort, StringComparison.OrdinalIgnoreCase));
-            _portList.SelectedItem = saved ?? _ports[0];
-            ShowSelectedPort();
+            var selected = saved ?? (string.IsNullOrWhiteSpace(previousPort) ? _ports[0] : null);
+            _portList.SelectedItem = selected;
+            if (selected is null)
+            {
+                _deviceDetails.Text = $"Сохранённый порт {previousPort} сейчас недоступен. Выберите новый порт вручную.";
+                _status.Text = "Ручной выбор сохранён; подключение не установлено.";
+            }
+            else
+            {
+                ShowSelectedPort();
+            }
         }
 
         UpdateModeControls();
     }
 
-    private void UpdateModeControls()
+    private void RefreshPortsIfChanged()\n    {\n        if (_automaticMode.IsChecked != true)\n            return;\n\n        var current = UsbPortDiscovery.GetAvailablePorts();\n        if (_ports.SequenceEqual(current))\n            return;\n\n        RefreshPorts();\n    }\n\n    private void UpdateModeControls()
     {
         var manual = _manualMode.IsChecked == true;
         _portList.IsEnabled = manual;
