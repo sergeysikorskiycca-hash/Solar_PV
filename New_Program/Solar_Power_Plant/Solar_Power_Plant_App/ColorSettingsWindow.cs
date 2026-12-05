@@ -1,8 +1,10 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace SolarPowerPlant;
@@ -10,52 +12,53 @@ namespace SolarPowerPlant;
 internal sealed class ColorSettingsWindow : Window
 {
     private readonly string _palettePath;
-    private readonly Dictionary<string, TextBox> _inputs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Color> _selectedColors = new(StringComparer.Ordinal);
     private readonly TextBlock _status = new();
 
     public ColorSettingsWindow(string palettePath)
     {
         _palettePath = palettePath;
         var values = ThemeManager.ReadSystemPalette(_palettePath);
+        var descriptions = ReadDescriptions(Path.Combine(Path.GetDirectoryName(_palettePath)!, "README.md"));
 
         Title = "Цвета интерфейса";
-        Width = 760;
+        Width = 720;
         Height = 720;
-        MinWidth = 600;
+        MinWidth = 560;
         MinHeight = 440;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         SetResourceReference(BackgroundProperty, "SystemWindowBackground");
         SetResourceReference(ForegroundProperty, "SystemWindowText");
 
-        var layout = new DockPanel { LastChildFill = true, Margin = new Thickness(14) };
+        var layout = new DockPanel { LastChildFill = true, Margin = new Thickness(16) };
         Content = layout;
 
         var header = new TextBlock
         {
-            Text = "Системные цвета программы. Список автоматически формируется из всех параметров themes/system/colors.json.",
+            Text = "Выберите, какие части окна нужно перекрасить. Нажмите на образец цвета справа — откроется стандартная палитра Windows.",
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 12),
+            Margin = new Thickness(0, 0, 0, 14),
             FontSize = 14
         };
         header.SetResourceReference(ForegroundProperty, "SystemWindowText");
         DockPanel.SetDock(header, Dock.Top);
         layout.Children.Add(header);
 
-        var footer = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+        var footer = new Grid { Margin = new Thickness(0, 14, 0, 0) };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         DockPanel.SetDock(footer, Dock.Bottom);
         layout.Children.Add(footer);
 
-        _status.Text = "Измените значения и нажмите «Сохранить и применить».";
+        _status.Text = "Цвета применятся сразу после сохранения.";
         _status.VerticalAlignment = VerticalAlignment.Center;
         _status.TextWrapping = TextWrapping.Wrap;
         _status.SetResourceReference(ForegroundProperty, "SystemWindowText");
         Grid.SetColumn(_status, 0);
         footer.Children.Add(_status);
 
-        var saveButton = CreateButton("Сохранить и применить");
+        var saveButton = CreateButton("Сохранить");
         saveButton.Click += Save_Click;
         Grid.SetColumn(saveButton, 1);
         footer.Children.Add(saveButton);
@@ -66,62 +69,157 @@ internal sealed class ColorSettingsWindow : Window
         Grid.SetColumn(cancelButton, 2);
         footer.Children.Add(cancelButton);
 
-        var rows = new StackPanel();
-        foreach (var (key, value) in values.OrderBy(item => item.Key, StringComparer.Ordinal))
+        var groups = new StackPanel();
+        var groupedValues = values
+            .GroupBy(item => GetGroupName(item.Key))
+            .OrderBy(group => group.Key, StringComparer.CurrentCulture);
+
+        foreach (var group in groupedValues)
         {
-            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
-
-            var name = new TextBlock
+            var groupTitle = new TextBlock
             {
-                Text = key,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(2, 0, 8, 0)
+                Text = group.Key,
+                FontSize = 15,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(2, 12, 0, 6)
             };
-            name.SetResourceReference(ForegroundProperty, "SystemWindowText");
-            Grid.SetColumn(name, 0);
-            row.Children.Add(name);
+            groupTitle.SetResourceReference(ForegroundProperty, "SystemWindowText");
+            groups.Children.Add(groupTitle);
 
-            var input = new TextBox
+            foreach (var (key, value) in group.OrderBy(item => GetFriendlyName(item.Key, descriptions), StringComparer.CurrentCulture))
             {
-                Text = value,
-                Padding = new Thickness(6, 4, 6, 4),
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 8, 0)
-            };
-            input.SetResourceReference(Control.BackgroundProperty, "SystemNavigationBackground");
-            input.SetResourceReference(Control.ForegroundProperty, "SystemNavigationText");
-            input.SetResourceReference(Control.BorderBrushProperty, "SystemBorderBrush");
-            Grid.SetColumn(input, 1);
-            row.Children.Add(input);
+                if (!TryParseColor(value, out var initialColor))
+                    throw new InvalidDataException($"В системной палитре задан некорректный цвет для области «{GetFriendlyName(key, descriptions)}».");
 
-            var preview = new Border
-            {
-                Width = 30,
-                Height = 25,
-                BorderThickness = new Thickness(1),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            preview.SetResourceReference(Border.BorderBrushProperty, "SystemBorderBrush");
-            UpdatePreview(input, preview);
-            input.TextChanged += (_, _) => UpdatePreview(input, preview);
-            Grid.SetColumn(preview, 2);
-            row.Children.Add(preview);
+                _selectedColors.Add(key, initialColor);
 
-            _inputs.Add(key, input);
-            rows.Children.Add(row);
+                var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var name = new TextBlock
+                {
+                    Text = GetFriendlyName(key, descriptions),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(4, 5, 12, 5)
+                };
+                name.SetResourceReference(ForegroundProperty, "SystemWindowText");
+                Grid.SetColumn(name, 0);
+                row.Children.Add(name);
+
+                var preview = new Border
+                {
+                    Width = 42,
+                    Height = 28,
+                    CornerRadius = new CornerRadius(3),
+                    BorderThickness = new Thickness(1),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Background = new SolidColorBrush(initialColor)
+                };
+                preview.SetResourceReference(Border.BorderBrushProperty, "SystemBorderBrush");
+
+                var chooseButton = CreateButton("Выбрать цвет");
+                chooseButton.MinWidth = 142;
+                chooseButton.HorizontalContentAlignment = HorizontalAlignment.Left;
+                var buttonContent = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                buttonContent.Children.Add(preview);
+                var chooseLabel = new TextBlock
+                {
+                    Text = "Изменить",
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(9, 0, 0, 0)
+                };
+                buttonContent.Children.Add(chooseLabel);
+                chooseButton.Content = buttonContent;
+                chooseButton.ToolTip = $"Изменить: {GetFriendlyName(key, descriptions)}";
+                chooseButton.Click += (_, _) => ChooseColor(key, preview);
+                Grid.SetColumn(chooseButton, 1);
+                row.Children.Add(chooseButton);
+
+                var separator = new Border
+                {
+                    Height = 1,
+                    Margin = new Thickness(0, 3, 0, 3)
+                };
+                separator.SetResourceReference(BackgroundProperty, "SystemBorderBrush");
+
+                groups.Children.Add(row);
+                groups.Children.Add(separator);
+            }
         }
 
         var scroll = new ScrollViewer
         {
-            Content = rows,
+            Content = groups,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
         layout.Children.Add(scroll);
+    }
+
+    private static Dictionary<string, string> ReadDescriptions(string readmePath)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!File.Exists(readmePath))
+            return result;
+
+        foreach (var line in File.ReadLines(readmePath))
+        {
+            if (!line.TrimStart().StartsWith("|", StringComparison.Ordinal))
+                continue;
+
+            var columns = line.Split('|');
+            if (columns.Length < 4)
+                continue;
+
+            var key = columns[1].Trim().Trim('`');
+            var description = columns[3].Trim();
+            if (key.Contains('.', StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(description))
+                result[key] = description;
+        }
+
+        return result;
+    }
+
+    private static string GetGroupName(string key)
+    {
+        var group = key.Split('.', 2)[0];
+        return group switch
+        {
+            "window" => "Главное окно",
+            "menu" => "Верхнее меню",
+            "navigation" => "Панель навигации",
+            "workspace" => "Рабочая область",
+            "status" => "Строка состояния",
+            _ => "Другие элементы интерфейса"
+        };
+    }
+
+    private static string GetFriendlyName(string key, IReadOnlyDictionary<string, string> descriptions)
+    {
+        if (descriptions.TryGetValue(key, out var description))
+            return description;
+
+        var segments = key.Split('.');
+        var part = segments[^1] switch
+        {
+            "background" => "Фон",
+            "text" => "Текст",
+            "border" => "Границы",
+            "hover" => "Подсветка при наведении",
+            "selected" => "Выбранный элемент",
+            "accent" => "Акцент",
+            "foreground" => "Основной цвет элементов",
+            _ => "Дополнительный цвет"
+        };
+
+        return $"{GetGroupName(key)} — {part}";
     }
 
     private static Button CreateButton(string caption)
@@ -129,13 +227,85 @@ internal sealed class ColorSettingsWindow : Window
         var button = new Button
         {
             Content = caption,
-            Padding = new Thickness(10, 6, 10, 6),
+            Padding = new Thickness(10, 7, 10, 7),
             MinWidth = 112
         };
         button.SetResourceReference(Control.BackgroundProperty, "SystemMenuBackground");
         button.SetResourceReference(Control.ForegroundProperty, "SystemMenuText");
         button.SetResourceReference(Control.BorderBrushProperty, "SystemBorderBrush");
         return button;
+    }
+
+    private void ChooseColor(string key, Border preview)
+    {
+        var current = _selectedColors[key];
+        var customColors = new int[16];
+        var pinnedColors = GCHandle.Alloc(customColors, GCHandleType.Pinned);
+
+        try
+        {
+            var dialog = new NativeChooseColor
+            {
+                lStructSize = Marshal.SizeOf<NativeChooseColor>(),
+                hwndOwner = new WindowInteropHelper(this).Handle,
+                rgbResult = ToColorRef(current),
+                lpCustColors = pinnedColors.AddrOfPinnedObject(),
+                Flags = ChooseColorRgbInit | ChooseColorFullOpen
+            };
+
+            if (!ChooseColorW(ref dialog))
+                return;
+
+            var selected = FromColorRef(dialog.rgbResult);
+            _selectedColors[key] = selected;
+            preview.Background = new SolidColorBrush(selected);
+        }
+        finally
+        {
+            pinnedColors.Free();
+        }
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var root = JsonNode.Parse(File.ReadAllText(_palettePath)) as JsonObject
+                ?? throw new InvalidDataException("Системная палитра повреждена.");
+
+            foreach (var (key, color) in _selectedColors)
+            {
+                var segments = key.Split('.');
+                var parent = root;
+                for (var index = 0; index < segments.Length - 1; index++)
+                {
+                    parent = parent[segments[index]] as JsonObject
+                        ?? throw new InvalidDataException($"Не удалось найти настройку «{GetFriendlyName(key, ReadDescriptions(Path.Combine(Path.GetDirectoryName(_palettePath)!, "README.md")))}».");
+                }
+
+                if (parent[segments[^1]] is not JsonValue)
+                    throw new InvalidDataException("Структура системной палитры изменилась. Закройте окно и откройте настройки снова.");
+
+                parent[segments[^1]] = JsonValue.Create(ToHex(color));
+            }
+
+            var temporaryPath = _palettePath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(root, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, _palettePath, true);
+
+            ThemeManager.ApplySystemPalette(Application.Current.Resources, _palettePath);
+            _status.Text = "Новые цвета сохранены и применены.";
+            DialogResult = true;
+        }
+        catch (Exception exception)
+        {
+            _status.Text = "Не удалось применить цвета. Проверьте файл системной палитры.";
+            MessageBox.Show(
+                "Не удалось сохранить настройки цветов:" + Environment.NewLine + exception.Message,
+                "Цвета интерфейса",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 
     private static bool TryParseColor(string value, out Color color)
@@ -156,67 +326,36 @@ internal sealed class ColorSettingsWindow : Window
         return false;
     }
 
-    private static void UpdatePreview(TextBox input, Border preview)
+    private static string ToHex(Color color) =>
+        $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    private static int ToColorRef(Color color) =>
+        color.R | (color.G << 8) | (color.B << 16);
+
+    private static Color FromColorRef(int colorRef) =>
+        Color.FromRgb(
+            (byte)(colorRef & 0xFF),
+            (byte)((colorRef >> 8) & 0xFF),
+            (byte)((colorRef >> 16) & 0xFF));
+
+    private const int ChooseColorRgbInit = 0x00000001;
+    private const int ChooseColorFullOpen = 0x00000002;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NativeChooseColor
     {
-        if (TryParseColor(input.Text, out var color))
-        {
-            preview.Background = new SolidColorBrush(color);
-            input.ToolTip = null;
-        }
-        else
-        {
-            input.ToolTip = "Введите корректное значение цвета.";
-        }
+        public int lStructSize;
+        public IntPtr hwndOwner;
+        public IntPtr hInstance;
+        public int rgbResult;
+        public IntPtr lpCustColors;
+        public int Flags;
+        public IntPtr lCustData;
+        public IntPtr lpfnHook;
+        public IntPtr lpTemplateName;
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var validated = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var (key, input) in _inputs)
-            {
-                var value = input.Text.Trim();
-                if (string.IsNullOrWhiteSpace(value) || !TryParseColor(value, out _))
-                    throw new InvalidDataException($"Некорректное значение цвета: {key}");
-
-                validated.Add(key, value);
-            }
-
-            var root = JsonNode.Parse(File.ReadAllText(_palettePath)) as JsonObject
-                ?? throw new InvalidDataException("Системная палитра должна иметь корневой JSON-объект.");
-
-            foreach (var (key, value) in validated)
-            {
-                var segments = key.Split('.');
-                var parent = root;
-                for (var index = 0; index < segments.Length - 1; index++)
-                {
-                    parent = parent[segments[index]] as JsonObject
-                        ?? throw new InvalidDataException($"Не удалось найти параметр палитры: {key}");
-                }
-
-                if (parent[segments[^1]] is not JsonValue)
-                    throw new InvalidDataException($"Не удалось обновить параметр палитры: {key}");
-
-                parent[segments[^1]] = JsonValue.Create(value);
-            }
-
-            var temporaryPath = _palettePath + ".tmp";
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(root, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporaryPath, _palettePath, true);
-
-            ThemeManager.ApplySystemPalette(Application.Current.Resources, _palettePath);
-            DialogResult = true;
-        }
-        catch (Exception exception)
-        {
-            _status.Text = exception.Message;
-            MessageBox.Show(
-                "Не удалось сохранить системную палитру:" + Environment.NewLine + exception.Message,
-                "Цвета интерфейса",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
-        }
-    }
+    [DllImport("comdlg32.dll", EntryPoint = "ChooseColorW", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChooseColorW(ref NativeChooseColor chooseColor);
 }

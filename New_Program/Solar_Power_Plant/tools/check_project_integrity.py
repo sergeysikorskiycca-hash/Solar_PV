@@ -245,10 +245,16 @@ def main() -> int:
             if required_behavior not in main_code:
                 fail(f"В главном окне отсутствует механизм работы с объектами: {required_behavior}")
         color_settings = (APP / "ColorSettingsWindow.cs").read_text(encoding="utf-8")
-        if "ThemeManager.ReadSystemPalette" not in color_settings or "OrderBy(item => item.Key" not in color_settings:
-            fail("Редактор системных цветов не загружает динамический список ключей палитры.")
-        if "parent[segments[^1]] = JsonValue.Create(value)" not in color_settings:
-            fail("Редактор системных цветов не сохраняет значения в исходную структуру JSON.")
+        if "ThemeManager.ReadSystemPalette" not in color_settings or "GetFriendlyName" not in color_settings:
+            fail("Редактор системных цветов не загружает динамические параметры с русскими названиями.")
+        if "ChooseColorW" not in color_settings or "ChooseColorFullOpen" not in color_settings:
+            fail("Редактор системных цветов не открывает визуальный выбор цвета Windows.")
+        if "TextBox" in color_settings or "Введите HEX" in color_settings:
+            fail("В редакторе цветов не должно быть ручного ввода кодов цвета.")
+        if "ReadDescriptions" not in color_settings or 'columns[3].Trim()' not in color_settings:
+            fail("Русские названия областей должны загружаться из документации системной палитры.")
+        if "parent[segments[^1]] = JsonValue.Create(ToHex(color))" not in color_settings:
+            fail("Редактор системных цветов не сохраняет выбранные цвета в исходную структуру JSON.")
         color_menu = (APP / "MainWindow.ColorSettings.cs").read_text(encoding="utf-8")
         if "OpenColorSettings_Click" not in color_menu or "ColorSettingsWindow" not in color_menu:
             fail("Пункт меню настроек цветов не связан с окном редактора.")
