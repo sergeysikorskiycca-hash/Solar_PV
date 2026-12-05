@@ -64,7 +64,7 @@ public partial class ObjectTrashWindow : Window
         if (_trash.GetTrashedItems().Count == 0)
             return;
 
-        if (MessageBox.Show(
+        if (SystemDialog.Show(this, 
                 "Окончательно удалить все объекты из корзины? Это действие нельзя отменить.",
                 "Очистка корзины", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
@@ -83,6 +83,6 @@ public partial class ObjectTrashWindow : Window
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private static void ShowError(string message, Exception exception) =>
-        MessageBox.Show(message + Environment.NewLine + exception.Message,
+        SystemDialog.Show(message + Environment.NewLine + exception.Message,
             "Корзина объектов", MessageBoxButton.OK, MessageBoxImage.Error);
 }
