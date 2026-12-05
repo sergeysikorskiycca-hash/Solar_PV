@@ -7,7 +7,7 @@ using System.Xml.Linq;
 
 namespace SolarPowerPlant;
 
-internal sealed record SceneLayer(string Id, string RelativePath, string SvgText, string DisplayName, bool Selectable, SKRect HitBounds);
+internal sealed record SceneLayer(string Id, string RelativePath, string SvgText, string DisplayName, bool Selectable, IReadOnlyList<SKRect> HitBounds);
 
 internal static class SceneComposer
 {
@@ -72,9 +72,8 @@ internal static class SceneComposer
             var id = (string?)layer.Attribute("id") ?? fileKey;
             var displayName = DisplayNames.TryGetValue(fileKey, out var knownName) ? knownName : fileKey;
             var hitBoxText = (string?)layer.Attribute("data-hit-box");
-            var selectable = !string.IsNullOrWhiteSpace(hitBoxText);
             var hitBounds = ParseHitBounds(hitBoxText, id);
-            result.Add(new SceneLayer(id, pathFromProjectRoot, svgText, displayName, selectable, hitBounds));
+            result.Add(new SceneLayer(id, pathFromProjectRoot, svgText, displayName, hitBounds.Count > 0, hitBounds));
         }
 
         if (result.Count == 0)
@@ -105,21 +104,26 @@ internal static class SceneComposer
         return manifest.ToString(SaveOptions.DisableFormatting);
     }
 
-    private static SKRect ParseHitBounds(string? value, string objectId)
+    private static List<SKRect> ParseHitBounds(string? value, string objectId)
     {
+        var result = new List<SKRect>();
         if (string.IsNullOrWhiteSpace(value))
-            return SKRect.Empty;
+            return result;
 
-        var parts = value.Split(',', StringSplitOptions.TrimEntries);
-        if (parts.Length != 4 ||
-            !float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
-            !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) ||
-            !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var width) ||
-            !float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var height) ||
-            width <= 0 || height <= 0)
-            throw new InvalidDataException($"Некорректная область выбора SVG-объекта {objectId}: {value}");
+        foreach (var box in value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = box.Split(',', StringSplitOptions.TrimEntries);
+            if (parts.Length != 4 ||
+                !float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
+                !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) ||
+                !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var width) ||
+                !float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var height) ||
+                width < 0 || height <= 0 || width <= 0)
+                throw new InvalidDataException($"Некорректная область выбора SVG-объекта {objectId}: {box}");
 
-        return new SKRect(x, y, x + width, y + height);
+            result.Add(new SKRect(x, y, x + width, y + height));
+        }
+        return result;
     }
 
     private static string ResolveTokens(string svgText, IReadOnlyDictionary<string, string> values, string relativePath)
