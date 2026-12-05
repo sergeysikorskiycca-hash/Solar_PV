@@ -39,6 +39,9 @@ Solar_Power_Plant/
 │   ├── MainWindow.xaml.cs
 │   ├── ThemeManager.cs
 │   ├── SceneComposer.cs
+│   ├── UpdaterService.cs
+│   ├── UpdateWindow.xaml
+│   ├── UpdateWindow.xaml.cs
 │   └── themes/
 │       ├── system/
 │       │   ├── colors.json
@@ -47,6 +50,7 @@ Solar_Power_Plant/
 │           ├── colors.json
 │           └── README.md
 └── tools/
+    ├── check_project_integrity.py
     └── check_color_policy.py
 ```
 
