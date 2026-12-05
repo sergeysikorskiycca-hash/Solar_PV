@@ -29,6 +29,13 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Verify protected release branch
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}" -ne "refs/heads/main") {
+            throw "Solar Power Plant разрешено собирать только из ветки main."
+          }
+
       - name: Check project integrity
         shell: pwsh
         run: |
