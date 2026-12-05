@@ -38,6 +38,7 @@ REQUIRED_FILES = [
     APP / "themes" / "system" / "colors.json",
     APP / "themes" / "system" / "README.md",
     APP / "themes" / "system" / "SystemStyles.xaml",
+    APP / "themes" / "system" / "SystemDialog.cs",
     APP / "themes" / "workspace" / "colors.json",
     APP / "themes" / "workspace" / "README.md",
 ]
@@ -177,6 +178,13 @@ def main() -> int:
         app_xaml = (APP / "App.xaml").read_text(encoding="utf-8")
         if "themes/system/SystemStyles.xaml" not in app_xaml:
             fail("Единые системные стили не подключены глобально из App.xaml.")
+        system_dialog = (APP / "themes" / "system" / "SystemDialog.cs").read_text(encoding="utf-8")
+        if "SystemDialog.Show" not in system_dialog or "ShowDialog()" not in system_dialog:
+            fail("Не найден общий WPF-диалог приложения.")
+        for source_file in APP.rglob("*.cs"):
+            if "MessageBox.Show(" in source_file.read_text(encoding="utf-8"):
+                fail(f"Нативный MessageBox остался вне общего стиля: {source_file.relative_to(ROOT)}")
+
         system_styles = (APP / "themes" / "system" / "SystemStyles.xaml").read_text(encoding="utf-8")
         for control in ("ComboBox", "ComboBoxItem", "Menu", "MenuItem", "ContextMenu",
                         "TextBox", "ListBox", "ListBoxItem", "Button", "ToolTip",
