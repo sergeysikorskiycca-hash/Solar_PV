@@ -20,7 +20,9 @@ REQUIRED_FILES = [
     ROOT / "Styles" / "styles.json",
     APP / "Solar_Power_Plant.csproj",
     APP / "App.xaml",
+    APP / "App.xaml.cs",
     APP / "MainWindow.xaml",
+    APP / "MainWindow.xaml.cs",
     APP / "ThemeManager.cs",
     APP / "SceneComposer.cs",
     APP / "UpdaterService.cs",
@@ -151,6 +153,12 @@ def main() -> int:
         main_window = (APP / "MainWindow.xaml").read_text(encoding="utf-8")
         if 'Click="Update_Click"' not in main_window:
             fail("В меню «Справка» отсутствует вход в окно обновления.")
+        main_code = (APP / "MainWindow.xaml.cs").read_text(encoding="utf-8")
+        if "UpdaterService.ConfirmSuccessfulStartup()" not in main_code:
+            fail("После загрузки сцены не подтверждается успешный запуск новой версии.")
+        app_code = (APP / "App.xaml.cs").read_text(encoding="utf-8")
+        if "ConfigureStartupConfirmation(e.Args)" not in app_code:
+            fail("Приложение не обрабатывает аргумент подтверждения запуска обновления.")
 
         print("Проверка целостности проекта пройдена.")
         print(f"Обязательных файлов: {len(REQUIRED_FILES)}")
