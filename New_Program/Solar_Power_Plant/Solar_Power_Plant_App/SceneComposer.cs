@@ -67,8 +67,8 @@ internal static class SceneComposer
     private static XNode CloneNode(XNode node) => node switch
     {
         XElement element => new XElement(element),
-        XText text => new XText(text.Value),
         XCData cdata => new XCData(cdata.Value),
+        XText text => new XText(text.Value),
         XComment comment => new XComment(comment.Value),
         _ => throw new InvalidDataException($"Неподдерживаемый тип SVG-узла: {node.NodeType}")
     };
