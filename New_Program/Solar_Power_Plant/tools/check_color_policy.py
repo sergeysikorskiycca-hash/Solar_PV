@@ -14,6 +14,7 @@ SYSTEM_JSON = APP / "themes" / "system" / "colors.json"
 WORKSPACE_JSON = APP / "themes" / "workspace" / "colors.json"
 SYSTEM_README = APP / "themes" / "system" / "README.md"
 WORKSPACE_README = APP / "themes" / "workspace" / "README.md"
+STYLE_JSON = ROOT / "Styles" / "styles.json"
 MANIFEST = ROOT / "energy_map_viewer.svg"
 
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b")
@@ -59,8 +60,13 @@ def main() -> int:
     try:
         system = load_json(SYSTEM_JSON)
         workspace = load_json(WORKSPACE_JSON)
+        styles = load_json(STYLE_JSON)
         check_documented_keys(system, SYSTEM_README)
         check_documented_keys(workspace, WORKSPACE_README)
+
+        style_text = STYLE_JSON.read_text(encoding="utf-8")
+        if HEX_COLOR.search(style_text) or FUNCTION_COLOR.search(style_text):
+            raise ValueError("В Styles/styles.json обнаружено цветовое значение")
 
         if not MANIFEST.is_file():
             raise ValueError("Не найден energy_map_viewer.svg")
@@ -74,6 +80,11 @@ def main() -> int:
             object_path = ROOT / relative
             if not object_path.is_file():
                 raise ValueError(f"Не найден SVG-объект: {relative}")
+            svg_text = object_path.read_text(encoding="utf-8")
+            for namespace, key in re.findall(r"\\{\\{(workspace|style)\\.([a-zA-Z0-9_.-]+)\\}\\}", svg_text):
+                registry = workspace if namespace == "workspace" else styles
+                if key not in registry:
+                    raise ValueError(f"Неизвестная переменная {namespace}.{key} в {relative}")
 
         scanned = []
         for folder in (ROOT / "Objects", APP):
