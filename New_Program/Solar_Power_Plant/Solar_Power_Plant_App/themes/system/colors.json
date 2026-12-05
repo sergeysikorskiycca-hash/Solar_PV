@@ -1,26 +1,22 @@
 {
   "window": {
     "background": "#20252b",
+    "text": "#f2f4f6"
+  },
+  "surface": {
+    "background": "#252b31",
     "text": "#f2f4f6",
     "border": "#56616c"
   },
   "menu": {
     "background": "#30363d",
-    "text": "#f2f4f6",
-    "hover": "#45515d"
+    "text": "#f2f4f6"
   },
-  "navigation": {
-    "background": "#252b31",
-    "text": "#f2f4f6",
-    "selected": "#3e566b",
-    "hover": "#35414c"
-  },
-  "workspace": {
-    "background": "#171c21",
+  "selection": {
+    "background": "#3e566b",
     "text": "#f2f4f6"
   },
   "status": {
-    "background": "#30363d",
-    "text": "#f2f4f6"
+    "background": "#30363d"
   }
 }
