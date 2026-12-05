@@ -48,6 +48,8 @@
                 <MenuItem Header="О папке проекта" Click="ProjectInfo_Click"/>
             </MenuItem>
             <MenuItem Header="_Справка">
+                <MenuItem Header="Обновление программы..." Click="Update_Click"/>
+                <Separator/>
                 <MenuItem Header="О программе" Click="About_Click"/>
             </MenuItem>
         </Menu>
