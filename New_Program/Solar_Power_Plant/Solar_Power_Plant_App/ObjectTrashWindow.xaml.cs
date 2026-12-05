@@ -82,7 +82,7 @@ public partial class ObjectTrashWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
-    private static void ShowError(string message, Exception exception) =>
-        SystemDialog.Show(message + Environment.NewLine + exception.Message,
+    private void ShowError(string message, Exception exception) =>
+        SystemDialog.Show(this, message + Environment.NewLine + exception.Message,
             "Корзина объектов", MessageBoxButton.OK, MessageBoxImage.Error);
 }
