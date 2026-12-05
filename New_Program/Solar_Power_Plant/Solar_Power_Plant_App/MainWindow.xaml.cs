@@ -19,9 +19,7 @@ public partial class MainWindow : Window
     private string _projectRoot = string.Empty;
     private string _namesFilePath = string.Empty;
     private SKColor _canvasBackground;
-    private SKColor _selectionGlow;
-    private SKColor _selectionOutline;
-    private SKColor _selectionFill;
+    private SKColor _selectionShadow;
     private SceneObjectState? _selectedObject;
 
     public MainWindow()
@@ -41,7 +39,7 @@ public partial class MainWindow : Window
             LoadObjectNames();
 
             var layers = SceneComposer.BuildLayers(_projectRoot, appBase);
-            LoadSelectionColors(Path.Combine(appBase, "themes", "workspace", "colors.json"));
+            LoadSelectionShadowColor(Path.Combine(appBase, "themes", "workspace", "colors.json"));
             LoadSceneLayers(layers);
             BuildObjectTree();
 
@@ -138,14 +136,12 @@ public partial class MainWindow : Window
         File.Move(temporaryPath, _namesFilePath, true);
     }
 
-    private void LoadSelectionColors(string palettePath)
+    private void LoadSelectionShadowColor(string palettePath)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(palettePath));
-        var selection = document.RootElement.GetProperty("selection");
-        _canvasBackground = SKColor.Parse(document.RootElement.GetProperty("background").GetProperty("canvas").GetString()!);
-        _selectionGlow = SKColor.Parse(selection.GetProperty("glow").GetString()!);
-        _selectionOutline = SKColor.Parse(selection.GetProperty("outline").GetString()!);
-        _selectionFill = SKColor.Parse(selection.GetProperty("fill").GetString()!);
+        var root = document.RootElement;
+        _canvasBackground = SKColor.Parse(root.GetProperty("background").GetProperty("canvas").GetString()!);
+        _selectionShadow = SKColor.Parse(root.GetProperty("shadow").GetProperty("color").GetString()!);
     }
 
     private static string FindProjectRoot()
@@ -173,71 +169,37 @@ public partial class MainWindow : Window
         canvas.Save();
         canvas.Scale(scaleX, scaleY);
         foreach (var sceneObject in _sceneObjects)
-            canvas.DrawPicture(sceneObject.Picture);
+        {
+            if (!ReferenceEquals(sceneObject, _selectedObject))
+                canvas.DrawPicture(sceneObject.Picture);
+        }
 
         if (_selectedObject is not null)
-            DrawSelection(canvas, _selectedObject.HitBounds);
+            DrawRaisedObject(canvas, _selectedObject);
         canvas.Restore();
     }
 
-    private void DrawSelection(SKCanvas canvas, IReadOnlyList<SKRect> objectBounds)
+    private void DrawRaisedObject(SKCanvas canvas, SceneObjectState sceneObject)
     {
-        foreach (var objectBound in objectBounds)
+        using var shadowFilter = SKColorFilter.CreateBlendMode(_selectionShadow, SKBlendMode.SrcIn);
+        using var shadowPaint = new SKPaint
         {
-            var bounds = new SKRect(
-                objectBound.Left - 8,
-                objectBound.Top - 8,
-                objectBound.Right + 8,
-                objectBound.Bottom + 8);
+            IsAntialias = true,
+            ColorFilter = shadowFilter,
+            Alpha = 190
+        };
 
-            using (var glowWide = new SKPaint
-            {
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeWidth = 18,
-                Color = WithAlpha(_selectionGlow, 38)
-            })
-                canvas.DrawRoundRect(bounds, 12, 12, glowWide);
+        // Тень остаётся немного ниже исходного положения, а сам объект приподнимается на 6 пикселей.
+        canvas.Save();
+        canvas.Translate(2, 4);
+        canvas.DrawPicture(sceneObject.Picture, shadowPaint);
+        canvas.Restore();
 
-            using (var glowTight = new SKPaint
-            {
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeWidth = 8,
-                Color = WithAlpha(_selectionGlow, 105)
-            })
-                canvas.DrawRoundRect(bounds, 12, 12, glowTight);
-
-            using (var surface = new SKPaint
-            {
-                IsAntialias = true,
-                Style = SKPaintStyle.Fill,
-                Color = WithAlpha(_selectionFill, 34)
-            })
-                canvas.DrawRoundRect(bounds, 12, 12, surface);
-
-            using (var outline = new SKPaint
-            {
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeWidth = 3,
-                Color = _selectionOutline
-            })
-                canvas.DrawRoundRect(bounds, 12, 12, outline);
-
-            var topEdge = new SKRect(bounds.Left + 8, bounds.Top + 3, bounds.Right - 8, bounds.Top + 6);
-            using var highlight = new SKPaint
-            {
-                IsAntialias = true,
-                Style = SKPaintStyle.Fill,
-                Color = WithAlpha(_selectionOutline, 190)
-            };
-            canvas.DrawRoundRect(topEdge, 2, 2, highlight);
-        }
+        canvas.Save();
+        canvas.Translate(-6, -6);
+        canvas.DrawPicture(sceneObject.Picture);
+        canvas.Restore();
     }
-
-    private static SKColor WithAlpha(SKColor color, byte alpha) =>
-        new(color.Red, color.Green, color.Blue, alpha);
 
     private void SceneCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
