@@ -88,15 +88,14 @@ internal static class SceneComposer
         var manifest = XDocument.Load(manifestPath, LoadOptions.PreserveWhitespace);
         var root = manifest.Root ?? throw new InvalidDataException("Файл просмотра не содержит корневой SVG-элемент.");
         var layers = BuildLayers(projectRoot, appBaseDirectory);
-        var byPath = layers.ToDictionary(item => item.RelativePath, item => item.SvgText, StringComparer.OrdinalIgnoreCase);
+        var byPath = layers.ToDictionary(item => item.RelativePath.Replace('\\', '/'), item => item.SvgText, StringComparer.OrdinalIgnoreCase);
 
         foreach (var layer in root.Descendants().Where(element => element.Attribute("data-object") is not null).ToList())
         {
             var relativePath = layer.Attribute("data-object")!.Value.Trim().Replace('\\', '/');
-            var match = byPath.FirstOrDefault(pair => string.Equals(pair.Key.Replace('\\', '/'), relativePath, StringComparison.OrdinalIgnoreCase));
-            if (match.Key is null)
+            if (!byPath.TryGetValue(relativePath, out var objectSvg))
                 throw new InvalidDataException($"Не удалось сопоставить SVG-объект: {relativePath}");
-            var fragment = XDocument.Parse(match.Value, LoadOptions.PreserveWhitespace);
+            var fragment = XDocument.Parse(objectSvg, LoadOptions.PreserveWhitespace);
             var fragmentRoot = fragment.Root ?? throw new InvalidDataException($"Пустой SVG-объект: {relativePath}");
             foreach (var node in fragmentRoot.Nodes())
                 layer.Add(CloneNode(node));
