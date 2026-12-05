@@ -53,6 +53,7 @@ Solar_Power_Plant/
 │       │   ├── ThemeManager.cs
 │       │   ├── ColorSettingsWindow.cs
 │       │   ├── MainWindow.ColorSettings.cs
+│       │   ├── SystemDialog.cs
 │       │   └── README.md
 │       └── workspace/
 │           ├── colors.json
