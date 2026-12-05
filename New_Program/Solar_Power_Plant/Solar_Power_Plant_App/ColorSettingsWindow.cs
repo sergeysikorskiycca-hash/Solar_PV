@@ -189,7 +189,7 @@ internal sealed class ColorSettingsWindow : Window
 
     private static string GetGroupName(string key)
     {
-        var group = key.Split('.', 2)[0];
+        var group = key.Split('.')[0];
         return group switch
         {
             "window" => "Главное окно",
