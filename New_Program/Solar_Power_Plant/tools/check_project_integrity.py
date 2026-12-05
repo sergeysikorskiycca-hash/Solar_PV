@@ -37,6 +37,7 @@ REQUIRED_FILES = [
     APP / "UpdateWindow.xaml.cs",
     APP / "themes" / "system" / "colors.json",
     APP / "themes" / "system" / "README.md",
+    APP / "themes" / "system" / "SystemStyles.xaml",
     APP / "themes" / "workspace" / "colors.json",
     APP / "themes" / "workspace" / "README.md",
 ]
@@ -89,8 +90,17 @@ def main() -> int:
         system = read_json(APP / "themes" / "system" / "colors.json")
         workspace = read_json(APP / "themes" / "workspace" / "colors.json")
         styles = read_json(ROOT / "Styles" / "styles.json")
-        if not system or not workspace:
-            fail("Одна из обязательных цветовых палитр пуста.")
+        expected_system = {
+            "window.background", "window.text",
+            "surface.background", "surface.text", "surface.border",
+            "menu.background", "menu.text",
+            "selection.background", "selection.text",
+            "status.background",
+        }
+        if set(system) != expected_system:
+            fail("SYSTEM_THEME должен содержать ровно 10 общих параметров оформления.")
+        if not workspace:
+            fail("Рабочая цветовая палитра пуста.")
         if not styles:
             fail("Файл Styles/styles.json пуст.")
         if "shadow.color" not in workspace:
@@ -164,7 +174,18 @@ def main() -> int:
             fail("Набор областей выбора объектов не совпадает с ожидаемым: " +
                  ", ".join(sorted(selectable)))
 
-        for path in [APP / "App.xaml", APP / "MainWindow.xaml"]:
+        app_xaml = (APP / "App.xaml").read_text(encoding="utf-8")
+        if "themes/system/SystemStyles.xaml" not in app_xaml:
+            fail("Единые системные стили не подключены глобально из App.xaml.")
+        system_styles = (APP / "themes" / "system" / "SystemStyles.xaml").read_text(encoding="utf-8")
+        for control in ("ComboBox", "ComboBoxItem", "Menu", "MenuItem", "ContextMenu",
+                        "TextBox", "ListBox", "ListBoxItem", "Button", "ToolTip",
+                        "ScrollBar", "StatusBar"):
+            marker = 'TargetType="{x:Type ' + control + '}"'
+            if marker not in system_styles:
+                fail(f"В общей таблице стилей отсутствует {control}.")
+
+        for path in [APP / "App.xaml", APP / "MainWindow.xaml", APP / "themes" / "system" / "SystemStyles.xaml"]:
             try:
                 ET.parse(path)
             except Exception as error:
