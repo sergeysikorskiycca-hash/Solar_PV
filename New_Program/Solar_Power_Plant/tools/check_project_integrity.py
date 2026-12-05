@@ -41,6 +41,19 @@ REQUIRED_FILES = [
     APP / "themes" / "system" / "SystemDialog.cs",
     APP / "themes" / "workspace" / "colors.json",
     APP / "themes" / "workspace" / "README.md",
+    APP / "Connections" / "README.md",
+    APP / "Connections" / "ConnectionWindow.cs",
+    APP / "Connections" / "Core" / "ConnectionSettings.cs",
+    APP / "Connections" / "Core" / "README.md",
+    APP / "Connections" / "Transports" / "USB" / "UsbPortDiscovery.cs",
+    APP / "Connections" / "Transports" / "USB" / "UsbSerialPortInfo.cs",
+    APP / "Connections" / "Transports" / "USB" / "README.md",
+    APP / "Connections" / "Transports" / "WiFi" / "README.md",
+    APP / "Connections" / "Devices" / "ESP8266" / "README.md",
+    APP / "Connections" / "Devices" / "ESP32" / "README.md",
+    APP / "Connections" / "Protocol" / "README.md",
+    APP / "Connections" / "Sensors" / "README.md",
+    APP / "Connections" / "Diagnostics" / "README.md",
 ]
 TOKEN = re.compile(r"\{\{(workspace|style)\.([a-zA-Z0-9_.-]+)\}\}")
 EXPECTED_OBJECTS = {
@@ -230,6 +243,8 @@ def main() -> int:
         main_window = (APP / "MainWindow.xaml").read_text(encoding="utf-8")
         if 'Click="Update_Click"' not in main_window:
             fail("В меню «Справка» отсутствует вход в окно обновления.")
+        if 'Click="Connections_Click"' not in main_window:
+            fail("В меню «Проект» отсутствует окно подключений.")
         for required_ui in [
             'MouseLeftButtonDown="SceneCanvas_MouseLeftButtonDown"',
             'x:Name="ObjectTree"',
@@ -247,6 +262,8 @@ def main() -> int:
             if required_ui not in main_window:
                 fail(f"В главном окне отсутствует элемент выбора/переименования объекта: {required_ui}")
         main_code = (APP / "MainWindow.xaml.cs").read_text(encoding="utf-8")
+        if "Connections_Click" not in main_code or "new ConnectionWindow" not in main_code:
+            fail("Окно подключений не связано с главным меню.")
         if "UpdaterService.ConfirmSuccessfulStartup()" not in main_code:
             fail("После загрузки сцены не подтверждается успешный запуск новой версии.")
         if "Сцена не загружена." not in main_code or "Close();" not in main_code:
@@ -301,6 +318,22 @@ def main() -> int:
             fail("SceneComposer не обрабатывает области выбора объектов из манифеста.")
         if "UserObjectService" not in scene_composer or "LoadAll()" not in scene_composer:
             fail("SceneComposer не загружает пользовательские SVG-объекты из Data/UserObjects.")
+        connection_code = (APP / "Connections" / "ConnectionWindow.cs").read_text(encoding="utf-8")
+        usb_code = (APP / "Connections" / "Transports" / "USB" / "UsbPortDiscovery.cs").read_text(encoding="utf-8")
+        project_file = (APP / "Solar_Power_Plant.csproj").read_text(encoding="utf-8")
+        for required in ("PortSelectionMode.Automatic", "PortSelectionMode.Manual",
+                         "connection-settings.json", "Обновить список", "Сохранить выбор"):
+            if required not in connection_code:
+                fail(f"В окне подключений отсутствует обязательная функция: {required}")
+        if "SerialPort.GetPortNames()" not in usb_code or "Win32_PnPEntity" not in usb_code:
+            fail("USB-обнаружение не перечисляет COM-порты и сведения об USB-устройствах.")
+        if "VID_1A86&PID_7523" not in usb_code or "VID_10C4&PID_EA60" not in usb_code:
+            fail("Автоматическое распознавание не учитывает распространённые USB-UART адаптеры.")
+        if "System.IO.Ports" not in project_file or "System.Management" not in project_file:
+            fail("В проекте отсутствуют зависимости для COM-портов и USB-идентификации.")
+        if "SerialPort.Open" in connection_code or "Write(" in connection_code:
+            fail("На этапе обнаружения порт не должен открываться или получать команды до реализации протокола.")
+
         app_code = (APP / "App.xaml.cs").read_text(encoding="utf-8")
         if "ConfigureStartupConfirmation(e.Args)" not in app_code:
             fail("Приложение не обрабатывает аргумент подтверждения запуска обновления.")
