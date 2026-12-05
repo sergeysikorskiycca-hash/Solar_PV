@@ -23,9 +23,9 @@ REQUIRED_FILES = [
     APP / "App.xaml.cs",
     APP / "MainWindow.xaml",
     APP / "MainWindow.xaml.cs",
-    APP / "ThemeManager.cs",
-    APP / "ColorSettingsWindow.cs",
-    APP / "MainWindow.ColorSettings.cs",
+    APP / "themes" / "system" / "ThemeManager.cs",
+    APP / "themes" / "system" / "ColorSettingsWindow.cs",
+    APP / "themes" / "system" / "MainWindow.ColorSettings.cs",
     APP / "SceneComposer.cs",
     APP / "ObjectTrashService.cs",
     APP / "UserObjectService.cs",
@@ -265,7 +265,7 @@ def main() -> int:
         ]:
             if required_behavior not in main_code:
                 fail(f"В главном окне отсутствует механизм работы с объектами: {required_behavior}")
-        color_settings = (APP / "ColorSettingsWindow.cs").read_text(encoding="utf-8")
+        color_settings = (APP / "themes" / "system" / "ColorSettingsWindow.cs").read_text(encoding="utf-8")
         if "ThemeManager.ReadSystemPalette" not in color_settings or "GetFriendlyName" not in color_settings:
             fail("Редактор системных цветов не загружает динамические параметры с русскими названиями.")
         if "ChooseColorW" not in color_settings or "ChooseColorFullOpen" not in color_settings:
