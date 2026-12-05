@@ -128,8 +128,8 @@ internal static class SystemDialog
         }
 
         dialog.ShowDialog();
-        return dialog.Tag is MessageBoxResult result
-            ? result
+        return dialog.Tag is MessageBoxResult dialogResult
+            ? dialogResult
             : MessageBoxResult.None;
     }
 }
