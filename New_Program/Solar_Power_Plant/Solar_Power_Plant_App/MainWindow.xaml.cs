@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             StatusText.Text = "Ошибка загрузки энергетической схемы";
-            MessageBox.Show(
+            SystemDialog.Show(this, 
                 exception.Message + Environment.NewLine + Environment.NewLine +
                 "Сцена не загружена. Программа будет закрыта, чтобы не оставлять пустое рабочее окно.",
                 "Solar Power Plant",
@@ -381,7 +381,7 @@ public partial class MainWindow : Window
                 changed.UserDefinition.Height = _dragStartHeight;
             }
             changed.UpdateHitBounds();
-            MessageBox.Show("Не удалось сохранить положение объекта:" + Environment.NewLine + exception.Message,
+            SystemDialog.Show(this, "Не удалось сохранить положение объекта:" + Environment.NewLine + exception.Message,
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -439,7 +439,7 @@ public partial class MainWindow : Window
         var newName = ObjectNameInput.Text.Trim();
         if (string.IsNullOrWhiteSpace(newName))
         {
-            MessageBox.Show("Название не может быть пустым.", "Переименование объекта",
+            SystemDialog.Show(this, "Название не может быть пустым.", "Переименование объекта",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             ObjectNameInput.Text = _selectedObject.DisplayName;
             return;
@@ -485,7 +485,7 @@ public partial class MainWindow : Window
             SelectedObjectName.Text = previousName;
             ObjectNameInput.Text = previousName;
 
-            MessageBox.Show("Не удалось сохранить название объекта рядом с программой:" +
+            SystemDialog.Show(this, "Не удалось сохранить название объекта рядом с программой:" +
                             Environment.NewLine + exception.Message,
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -518,7 +518,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Не удалось открыть редактор или создать объект:" +
+            SystemDialog.Show(this, "Не удалось открыть редактор или создать объект:" +
                             Environment.NewLine + exception.Message,
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -528,7 +528,7 @@ public partial class MainWindow : Window
     {
         if (_selectedObject is not { IsUserCreated: true, UserDefinition: not null } selected || _userObjects is null)
         {
-            MessageBox.Show("Редактировать параметры можно у пользовательских объектов. Для штатных объектов доступно переименование.",
+            SystemDialog.Show(this, "Редактировать параметры можно у пользовательских объектов. Для штатных объектов доступно переименование.",
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -564,7 +564,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Не удалось сохранить объект:" + Environment.NewLine + exception.Message,
+            SystemDialog.Show(this, "Не удалось сохранить объект:" + Environment.NewLine + exception.Message,
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -586,7 +586,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Не удалось обновить сцену:" + Environment.NewLine + exception.Message,
+            SystemDialog.Show(this, "Не удалось обновить сцену:" + Environment.NewLine + exception.Message,
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -605,7 +605,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Не удалось переместить объект в корзину:" +
+            SystemDialog.Show(this, "Не удалось переместить объект в корзину:" +
                             Environment.NewLine + exception.Message,
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -627,7 +627,7 @@ public partial class MainWindow : Window
 
     private void ProjectInfo_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show(_projectRoot, "Папка проекта", MessageBoxButton.OK, MessageBoxImage.Information);
+        SystemDialog.Show(this, _projectRoot, "Папка проекта", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void Update_Click(object sender, RoutedEventArgs e)
@@ -638,7 +638,7 @@ public partial class MainWindow : Window
 
     private void About_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show(
+        SystemDialog.Show(this, 
             "Solar Power Plant\nПросмотр энергетической схемы дома.\nГрафика собрана из независимых SVG-объектов.",
             "О программе",
             MessageBoxButton.OK,
