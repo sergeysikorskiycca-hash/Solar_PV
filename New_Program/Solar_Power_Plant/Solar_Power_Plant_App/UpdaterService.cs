@@ -467,6 +467,28 @@ function Merge-PaletteValues {
         Write-Log "Пользовательские значения палитры сохранены: $relativePath"
     }
 }
+function Save-UserObjects {
+    $source = Join-Path $cfg.InstallPath 'Objects'
+    $preserve = Join-Path $cfg.DataPath 'Updater/UserObjectsPreserve'
+    if (Test-Path -LiteralPath $preserve) {
+        Remove-Item -LiteralPath $preserve -Recurse -Force
+    }
+    New-Item -ItemType Directory -Force -Path $preserve | Out-Null
+    if (Test-Path -LiteralPath $source -PathType Container) {
+        Get-ChildItem -LiteralPath $source -File -Filter 'User_*.svg' |
+            Copy-Item -Destination $preserve -Force
+    }
+    Write-Log 'Пользовательские SVG сохранены перед заменой файлов.'
+}
+function Restore-UserObjects {
+    $preserve = Join-Path $cfg.DataPath 'Updater/UserObjectsPreserve'
+    if (!(Test-Path -LiteralPath $preserve -PathType Container)) { return }
+    $destination = Join-Path $cfg.InstallPath 'Objects'
+    New-Item -ItemType Directory -Force -Path $destination | Out-Null
+    Get-ChildItem -LiteralPath $preserve -File -Filter 'User_*.svg' |
+        Copy-Item -Destination $destination -Force
+    Write-Log 'Пользовательские SVG восстановлены в Objects.'
+}
 function Restore-Payload([string]$Backup) {
     if (!(Test-Path -LiteralPath $Backup -PathType Container)) {
         throw "Резервная копия не найдена: $Backup"
@@ -474,8 +496,10 @@ function Restore-Payload([string]$Backup) {
     if ($script:PaletteValues.Count -eq 0) {
         Capture-PaletteValues
     }
+    Save-UserObjects
     Clear-Payload $cfg.InstallPath
     Copy-Payload $Backup $cfg.InstallPath
+    Restore-UserObjects
     Merge-PaletteValues
     $exe = Join-Path $cfg.InstallPath $cfg.ExecutableName
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {
@@ -602,8 +626,10 @@ try {
     Set-Step 'Замена файлов программы' 70
     $installModified = $true
     Capture-PaletteValues
+    Save-UserObjects
     Clear-Payload $cfg.InstallPath
     Copy-Payload $payload $cfg.InstallPath
+    Restore-UserObjects
     Merge-PaletteValues
 
     $newExe = Join-Path $cfg.InstallPath $cfg.ExecutableName

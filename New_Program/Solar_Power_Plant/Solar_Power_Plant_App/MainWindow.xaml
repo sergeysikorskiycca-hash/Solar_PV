@@ -60,6 +60,8 @@
             </MenuItem>
             <MenuItem Header="_Проект">
                 <MenuItem Header="О папке проекта" Click="ProjectInfo_Click"/>
+                <Separator/>
+                <MenuItem Header="Корзина объектов..." Click="OpenTrash_Click"/>
             </MenuItem>
             <MenuItem Header="_Справка">
                 <MenuItem Header="Обновление программы..." Click="Update_Click"/>
@@ -142,6 +144,10 @@
                                     Margin="0,8,0,0"
                                     Padding="7,5"
                                     Click="RenameObject_Click"/>
+                            <Button Content="Удалить в корзину"
+                                    Margin="0,6,0,0"
+                                    Padding="7,5"
+                                    Click="DeleteSelectedObject_Click"/>
                         </StackPanel>
                     </Border>
                     <TreeView x:Name="ObjectTree"

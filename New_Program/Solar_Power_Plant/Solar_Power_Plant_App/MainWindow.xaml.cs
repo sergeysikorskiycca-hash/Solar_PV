@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private const float SceneHeight = 905f;
     private readonly List<SceneObjectState> _sceneObjects = [];
     private readonly Dictionary<string, string> _objectNames = new(StringComparer.Ordinal);
+    private ObjectTrashService? _objectTrash;
     private string _projectRoot = string.Empty;
     private string _namesFilePath = string.Empty;
     private SKColor _canvasBackground;
@@ -35,7 +36,8 @@ public partial class MainWindow : Window
         {
             _projectRoot = FindProjectRoot();
             var appBase = AppContext.BaseDirectory;
-            _namesFilePath = Path.Combine(appBase, "Data", "object-names.json");
+            _objectTrash = new ObjectTrashService(_projectRoot, UpdaterService.DataDirectory);
+            _namesFilePath = Path.Combine(UpdaterService.DataDirectory, "object-names.json");
             LoadObjectNames();
 
             var layers = SceneComposer.BuildLayers(_projectRoot, appBase);
@@ -63,7 +65,7 @@ public partial class MainWindow : Window
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
     {
         DisposeScene();
-        foreach (var layer in layers)
+        foreach (var layer in layers.Where(item => _objectTrash?.IsUnavailable(item.Id) != true))
         {
             var svg = new SKSvg();
             try
@@ -317,7 +319,57 @@ public partial class MainWindow : Window
         _selectedObject = null;
     }
 
-    private void RefreshScene_Click(object sender, RoutedEventArgs e) => MainWindow_Loaded(this, e);
+    private void RefreshScene_Click(object sender, RoutedEventArgs e) => ReloadScene();
+
+    private void ReloadScene()
+    {
+        if (string.IsNullOrWhiteSpace(_projectRoot))
+            return;
+
+        try
+        {
+            var layers = SceneComposer.BuildLayers(_projectRoot, AppContext.BaseDirectory);
+            LoadSceneLayers(layers);
+            BuildObjectTree();
+            SceneCanvas.InvalidateVisual();
+            StatusText.Text = $"Сцена обновлена  |  Объектов: {_sceneObjects.Count}";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("Не удалось обновить сцену:" + Environment.NewLine + exception.Message,
+                "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void DeleteSelectedObject_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedObject is null || _objectTrash is null)
+            return;
+
+        var selected = _selectedObject;
+        try
+        {
+            _objectTrash.MoveToTrash(selected.Id, selected.DisplayName, selected.RelativePath, false);
+            ReloadScene();
+            StatusText.Text = $"Объект перемещён в корзину: {selected.DisplayName}";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("Не удалось переместить объект в корзину:" +
+                            Environment.NewLine + exception.Message,
+                "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void OpenTrash_Click(object sender, RoutedEventArgs e)
+    {
+        if (_objectTrash is null)
+            return;
+
+        var window = new ObjectTrashWindow(_objectTrash) { Owner = this };
+        window.ShowDialog();
+        ReloadScene();
+    }
 
     private void FitScene_Click(object sender, RoutedEventArgs e) => SceneCanvas.InvalidateVisual();
 

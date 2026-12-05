@@ -25,6 +25,9 @@ REQUIRED_FILES = [
     APP / "MainWindow.xaml.cs",
     APP / "ThemeManager.cs",
     APP / "SceneComposer.cs",
+    APP / "ObjectTrashService.cs",
+    APP / "ObjectTrashWindow.xaml",
+    APP / "ObjectTrashWindow.xaml.cs",
     APP / "UpdaterService.cs",
     APP / "UpdateWindow.xaml",
     APP / "UpdateWindow.xaml.cs",
@@ -168,6 +171,9 @@ def main() -> int:
             'new UTF8Encoding(true)',
             'Data',
             'Backups',
+            'Save-UserObjects',
+            'Restore-UserObjects',
+            'User_*.svg',
         ]
         missing_contract = [item for item in updater_contract if item not in updater]
         if missing_contract:
@@ -186,6 +192,8 @@ def main() -> int:
             'x:Name="ObjectDetailsPanel"',
             'x:Name="ObjectNameInput"',
             'Click="RenameObject_Click"',
+            'Click="DeleteSelectedObject_Click"',
+            'Click="OpenTrash_Click"',
         ]:
             if required_ui not in main_window:
                 fail(f"В главном окне отсутствует элемент выбора/переименования объекта: {required_ui}")
@@ -203,6 +211,9 @@ def main() -> int:
             "SaveObjectNames",
             "object-names.json",
             "HitBounds.Any",
+            "ObjectTrashService",
+            "MoveToTrash",
+            "ReloadScene",
         ]:
             if required_behavior not in main_code:
                 fail(f"В главном окне отсутствует механизм работы с объектами: {required_behavior}")
