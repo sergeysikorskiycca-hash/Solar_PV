@@ -206,7 +206,19 @@ public sealed class ConnectionWindow : Window
         UpdateModeControls();
     }
 
-    private void RefreshPortsIfChanged()\n    {\n        if (_automaticMode.IsChecked != true)\n            return;\n\n        var current = UsbPortDiscovery.GetAvailablePorts();\n        if (_ports.SequenceEqual(current))\n            return;\n\n        RefreshPorts();\n    }\n\n    private void UpdateModeControls()
+    private void RefreshPortsIfChanged()
+    {
+        if (_automaticMode.IsChecked != true)
+            return;
+
+        var current = UsbPortDiscovery.GetAvailablePorts();
+        if (_ports.SequenceEqual(current))
+            return;
+
+        RefreshPorts();
+    }
+
+    private void UpdateModeControls()
     {
         var manual = _manualMode.IsChecked == true;
         _portList.IsEnabled = manual;
