@@ -89,10 +89,10 @@ internal sealed class UserObjectService
         ValidateId(id);
         var svgPath = GetSvgPath(id);
         var metadataPath = GetMetadataPath(id);
-        if (File.Exists(svgPath))
-            File.Delete(svgPath);
         if (File.Exists(metadataPath))
             File.Delete(metadataPath);
+        if (File.Exists(svgPath))
+            File.Delete(svgPath);
     }
 
     public string GetSvgPath(string id)
@@ -100,6 +100,8 @@ internal sealed class UserObjectService
         ValidateId(id);
         return Path.Combine(_objectsRoot, id + ".svg");
     }
+
+    public bool HasMetadata(string id) => File.Exists(GetMetadataPath(id));
 
     private string GetMetadataPath(string id)
     {

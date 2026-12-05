@@ -67,6 +67,13 @@ internal sealed class ObjectTrashService
         if (item is null)
             return;
 
+        if (item.IsUserCreated)
+        {
+            var svgPath = ValidateUserObjectPath(item.RelativePath);
+            if (!File.Exists(svgPath) || !_userObjects.HasMetadata(item.Id))
+                throw new InvalidDataException("Файлы пользовательского объекта отсутствуют или уже удалены; восстановить его нельзя.");
+        }
+
         _state.Trash.Remove(item);
         SaveState();
     }
