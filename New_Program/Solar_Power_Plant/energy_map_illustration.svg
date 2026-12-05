@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8bd4ff" /><stop offset="1" stop-color="#e6f7ff" /></linearGradient>
+ <linearGradient id="panel" x2="0" y2="1"><stop stop-color="#087bd3" /><stop offset="1" stop-color="#062d68" /></linearGradient>
+ <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#f9fbfd" /><stop offset="1" stop-color="#8b9baa" /></linearGradient>
+ <linearGradient id="grass" x2="0" y2="1"><stop stop-color="#a8d96a" /><stop offset="1" stop-color="#4b9b32" /></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#102b4c" flood-opacity=".35" /></filter>
+ <marker id="arrBlue" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#087bff" /></marker>
+ <marker id="arrAmber" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ffad00" /></marker>
+ <marker id="arrRed" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#f02b20" /></marker>
+ <marker id="arrGreen" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#13b944" /></marker>
+</defs>
+<rect width="1409" height="905" fill="url(#sky)" />
+<circle cx="105" cy="82" r="42" fill="#ffd84c" /><circle cx="105" cy="82" r="60" fill="#ffe783" opacity=".25" />
+<path d="M0 430Q170 395 330 430T680 425T1030 430T1409 410V905H0Z" fill="url(#grass)" />
+<path d="M0 475Q250 445 500 475T1000 470T1409 465" fill="none" stroke="#d4ef9a" stroke-width="4" opacity=".8" />
+<g font-family="Arial,DejaVu Sans,sans-serif" text-anchor="middle">
+ 
+ 
+ <!-- House -->
+ <g filter="url(#shadow)" transform="scale(0.9 1)">
+  <path d="M22 300L255 178L392 300V434H22Z" fill="#f3eee3" stroke="#44586a" stroke-width="5" />
+  <path d="M4 306L252 160L414 294L394 320L252 205L24 337Z" fill="#bd4c24" stroke="#71321d" stroke-width="6" />
+  <path d="M55 286L252 190L367 288" fill="none" stroke="#e77836" stroke-width="9" />
+  <rect x="66" y="330" width="50" height="70" fill="#ffdc8c" stroke="#654a2b" stroke-width="5" />
+  <path d="M91 330V400M66 365H116" stroke="#654a2b" stroke-width="4" />
+  <rect x="165" y="333" width="55" height="101" fill="#a85b2a" stroke="#57351f" stroke-width="5" />
+  <circle cx="207" cy="384" r="4" fill="#ffe28a" />
+  <rect x="278" y="326" width="60" height="54" fill="#aee3ff" stroke="#604d39" stroke-width="5" />
+  <path d="M308 326V380M278 353H338" stroke="#fff" stroke-width="4" />
+  <rect x="45" y="245" width="42" height="55" fill="#e8e4da" stroke="#64717b" stroke-width="4" />
+ </g>
+ 
+ 
+ 
+ 
+ <!-- Grid pylon -->
+ <g stroke="#344d61" stroke-width="5" fill="none">
+  <path d="M1248 163L1194 435M1248 163L1310 435M1210 340H1290M1200 385H1300M1222 282H1278M1235 222H1260" />
+  <path d="M1195 435L1309 435M1210 340L1290 340M1200 385L1300 385M1222 282L1278 282" />
+  <path d="M1188 220H1305M1170 248H1324M1199 195H1296" stroke-width="4" />
+  <path d="M1248 163L1210 340L1300 385M1248 163L1290 340L1200 385" stroke-width="3" />
+ </g>
+ <g stroke="#263f55" stroke-width="2" fill="none"><path d="M1188 220Q1080 270 985 300M1305 220Q1360 245 1409 260M1170 248Q1070 292 985 320M1324 248L1409 290" /></g>
+ 
+ 
+ 
+ <!-- Inverter -->
+ 
+ 
+ <rect x="581" y="181" width="280" height="270" rx="22" fill="url(#metal)" stroke="#465767" stroke-width="6" filter="url(#shadow)" />
+ <rect x="646" y="239" width="151" height="125" rx="15" fill="#172a3b" stroke="#65798a" stroke-width="5" />
+ <rect x="660" y="252" width="123" height="96" rx="9" fill="#10395a" />
+ 
+ 
+ <path d="M670 378q12 -25 24 0t24 0t24 0t24 0t24 0" fill="none" stroke="#21e879" stroke-width="4" />
+ <g fill="#d7e0e7" stroke="#35495a" stroke-width="3"><circle cx="623" cy="200" r="6" /><circle cx="820" cy="200" r="6" /><circle cx="623" cy="426" r="6" /><circle cx="820" cy="426" r="6" /></g>
+ <!-- Solar panels -->
+ <g filter="url(#shadow)">
+  <g transform="translate(22 635) skewX(-12)">
+   <rect width="238" height="172" rx="5" fill="#073e86" stroke="#e4f5ff" stroke-width="7" />
+   <path d="M0 43H238M0 86H238M0 129H238M59 0V172M119 0V172M179 0V172" stroke="#7fc8ff" stroke-width="3" />
+   <path d="M0 172L-8 198M238 172L247 198M-8 198H247" stroke="#4b5661" stroke-width="7" fill="none" />
+  </g>
+  <g transform="translate(283 635) skewX(-12)">
+   <rect width="238" height="172" rx="5" fill="#073e86" stroke="#e4f5ff" stroke-width="7" />
+   <path d="M0 43H238M0 86H238M0 129H238M59 0V172M119 0V172M179 0V172" stroke="#7fc8ff" stroke-width="3" />
+   <path d="M0 172L-8 198M238 172L247 198M-8 198H247" stroke="#4b5661" stroke-width="7" fill="none" />
+  </g>
+ </g>
+ 
+ 
+ 
+ 
+ <!-- Battery -->
+ 
+ 
+ 
+ <circle cx="1308" cy="590" r="15" fill="#20db35" stroke="#b8ffb8" stroke-width="3" />
+ <rect x="1030" y="652" width="323" height="198" rx="22" fill="#263746" stroke="#111d27" stroke-width="7" filter="url(#shadow)" />
+ <rect x="1050" y="682" width="283" height="155" rx="12" fill="url(#metal)" stroke="#566879" stroke-width="4" />
+ <rect x="1066" y="640" width="42" height="31" rx="7" fill="#df2626" stroke="#6e1717" stroke-width="4" />
+ <rect x="1276" y="640" width="42" height="31" rx="7" fill="#087bdb" stroke="#16456e" stroke-width="4" />
+ <rect x="1130" y="711" width="72" height="80" rx="8" fill="#e8eef3" stroke="#243746" stroke-width="4" />
+ <path d="M1174 723L1151 758H1168L1159 779L1185 746H1168Z" fill="#283d53" />
+ <!-- Energy arrows and labels -->
+ <path d="M580 331H373" stroke="#ffb400" stroke-width="13" fill="none" marker-end="url(#arrAmber)" />
+ 
+ <path d="M1130 331H865" stroke="#087bff" stroke-width="13" fill="none" marker-end="url(#arrBlue)" />
+ 
+ 
+ <path d="M250 850H570Q648 850 648 772V454" stroke="#087bff" stroke-width="11" fill="none" marker-end="url(#arrBlue)" />
+ <path d="M520 790H700Q700 790 700 705V454" stroke="#087bff" stroke-width="11" fill="none" marker-end="url(#arrBlue)" />
+ 
+ 
+ <path d="M813 454V660Q813 703 857 703H1025" stroke="#f02b20" stroke-width="12" fill="none" marker-end="url(#arrRed)" />
+ 
+ <path d="M779 454V735Q779 751 822 751H1025" stroke="#13b944" stroke-width="12" fill="none" marker-end="url(#arrGreen)" />
+ 
+</g>
+</svg>
