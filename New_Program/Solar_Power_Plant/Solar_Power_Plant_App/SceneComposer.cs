@@ -118,7 +118,7 @@ internal static class SceneComposer
                 !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) ||
                 !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var width) ||
                 !float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var height) ||
-                width < 0 || height <= 0 || width <= 0)
+                width <= 0 || height <= 0)
                 throw new InvalidDataException($"Некорректная область выбора SVG-объекта {objectId}: {box}");
 
             result.Add(new SKRect(x, y, x + width, y + height));
