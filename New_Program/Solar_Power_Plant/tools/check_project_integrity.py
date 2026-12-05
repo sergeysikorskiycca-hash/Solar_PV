@@ -261,6 +261,11 @@ def main() -> int:
         theme_manager = (APP / "ThemeManager.cs").read_text(encoding="utf-8")
         if "ToResourceKey" not in theme_manager or "AppliedResourceKeys" not in theme_manager:
             fail("ThemeManager не формирует ресурсы WPF из всех ключей системной палитры.")
+        if 'resources["SystemBorderBrush"] = windowBorder;' not in theme_manager:
+            fail("ThemeManager не предоставляет совместимый системный ресурс цвета границ.")
+
+        if "Не удалось открыть редактор или создать объект:" not in main_code:
+            fail("Ошибки открытия редактора нового объекта должны обрабатываться без закрытия приложения.")
 
         scene_composer = (APP / "SceneComposer.cs").read_text(encoding="utf-8")
         if "ParseHitBounds" not in scene_composer or "data-hit-box" not in scene_composer:
