@@ -86,6 +86,9 @@ def main() -> int:
             fail("Одна из обязательных цветовых палитр пуста.")
         if not styles:
             fail("Файл Styles/styles.json пуст.")
+        for selection_key in ("selection.glow", "selection.outline", "selection.fill"):
+            if selection_key not in workspace:
+                fail(f"В рабочей палитре отсутствует обязательный цвет выделения: {selection_key}")
 
         manifest_path = ROOT / "energy_map_viewer.svg"
         manifest = ET.parse(manifest_path).getroot()
