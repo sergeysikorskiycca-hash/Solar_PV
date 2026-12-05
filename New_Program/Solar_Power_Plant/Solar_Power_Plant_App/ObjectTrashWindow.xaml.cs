@@ -43,7 +43,7 @@ public partial class ObjectTrashWindow : Window
         if (TrashItems.SelectedItem is not TrashEntry item)
             return;
 
-        if (MessageBox.Show(
+        if (SystemDialog.Show(this, 
                 $"Окончательно удалить объект «{item.DisplayName}»? Это действие нельзя отменить.",
                 "Корзина объектов", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
