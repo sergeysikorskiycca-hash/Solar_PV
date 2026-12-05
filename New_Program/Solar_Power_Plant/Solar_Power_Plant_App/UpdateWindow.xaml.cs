@@ -76,7 +76,7 @@ public partial class UpdateWindow : Window
 
     private void Rollback_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this,
+        if (SystemDialog.Show(this,
                 "Восстановить последнюю сохранённую предыдущую версию? Текущая версия будет заменена.",
                 "Подтверждение отката", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
