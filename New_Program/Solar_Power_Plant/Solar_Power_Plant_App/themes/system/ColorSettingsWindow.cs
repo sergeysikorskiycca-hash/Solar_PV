@@ -299,7 +299,7 @@ internal sealed class ColorSettingsWindow : Window
         catch (Exception exception)
         {
             _status.Text = "Не удалось применить цвета. Проверьте файл системной палитры.";
-            MessageBox.Show(
+            SystemDialog.Show(this, 
                 "Не удалось сохранить настройки цветов:" + Environment.NewLine + exception.Message,
                 "Цвета интерфейса",
                 MessageBoxButton.OK,
