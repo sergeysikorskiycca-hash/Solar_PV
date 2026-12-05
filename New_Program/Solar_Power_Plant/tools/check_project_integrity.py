@@ -123,6 +123,29 @@ def main() -> int:
         if missing_objects:
             fail("В манифесте отсутствуют обязательные объекты: " + ", ".join(missing_objects))
 
+        expected_selectable = {
+            "House.svg", "Power_Grid.svg", "Inverter.svg",
+            "Solar_Panel_1.svg", "Solar_Panel_2.svg", "Battery.svg",
+        }
+        selectable = set()
+        for layer in layers:
+            object_name = Path(layer.attrib["data-object"].replace("\\\\", "/")).name
+            hit_box = layer.attrib.get("data-hit-box")
+            if hit_box:
+                parts = [part.strip() for part in hit_box.split(",")]
+                if len(parts) != 4:
+                    fail(f"Область выбора должна содержать x,y,width,height: {object_name}")
+                try:
+                    x, y, width, height = (float(part) for part in parts)
+                except ValueError:
+                    fail(f"Область выбора содержит нечисловые координаты: {object_name}")
+                if width <= 0 or height <= 0:
+                    fail(f"Область выбора имеет нулевой или отрицательный размер: {object_name}")
+                selectable.add(object_name)
+        if selectable != expected_selectable:
+            fail("Набор областей выбора объектов не совпадает с ожидаемым: " +
+                 ", ".join(sorted(selectable)))
+
         for path in [APP / "App.xaml", APP / "MainWindow.xaml"]:
             try:
                 ET.parse(path)
@@ -157,11 +180,32 @@ def main() -> int:
         main_window = (APP / "MainWindow.xaml").read_text(encoding="utf-8")
         if 'Click="Update_Click"' not in main_window:
             fail("В меню «Справка» отсутствует вход в окно обновления.")
+        for required_ui in [
+            'MouseLeftButtonDown="SceneCanvas_MouseLeftButtonDown"',
+            'x:Name="ObjectTree"',
+            'x:Name="ObjectDetailsPanel"',
+            'x:Name="ObjectNameInput"',
+            'Click="RenameObject_Click"',
+        ]:
+            if required_ui not in main_window:
+                fail(f"В главном окне отсутствует элемент выбора/переименования объекта: {required_ui}")
         main_code = (APP / "MainWindow.xaml.cs").read_text(encoding="utf-8")
         if "UpdaterService.ConfirmSuccessfulStartup()" not in main_code:
             fail("После загрузки сцены не подтверждается успешный запуск новой версии.")
         if "Сцена не загружена." not in main_code or "Close();" not in main_code:
             fail("При ошибке загрузки сцены приложение должно сообщить о проблеме и закрыть пустое окно.")
+        for required_behavior in [
+            "SceneComposer.BuildLayers",
+            "DrawSelection",
+            "SaveObjectNames",
+            "object-names.json",
+            "HitBounds.Contains",
+        ]:
+            if required_behavior not in main_code:
+                fail(f"В главном окне отсутствует механизм работы с объектами: {required_behavior}")
+        scene_composer = (APP / "SceneComposer.cs").read_text(encoding="utf-8")
+        if "ParseHitBounds" not in scene_composer or "data-hit-box" not in scene_composer:
+            fail("SceneComposer не обрабатывает области выбора объектов из манифеста.")
         app_code = (APP / "App.xaml.cs").read_text(encoding="utf-8")
         if "ConfigureStartupConfirmation(e.Args)" not in app_code:
             fail("Приложение не обрабатывает аргумент подтверждения запуска обновления.")
