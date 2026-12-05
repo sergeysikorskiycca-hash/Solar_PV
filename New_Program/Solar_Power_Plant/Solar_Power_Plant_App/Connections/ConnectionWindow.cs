@@ -195,8 +195,27 @@ public sealed class ConnectionWindow : Window
     {
         var manual = _manualMode.IsChecked == true;
         _portList.IsEnabled = manual;
-        if (!manual && _portList.SelectedItem is null && _ports.Count > 0)
-            _status.Text = "Автоматический режим не выбрал порт: требуется уточнить устройство.";
+        if (manual || _ports.Count == 0)
+            return;
+
+        var knownAdapters = _ports.Where(port => port.IsKnownUsbUart).ToArray();
+        UsbSerialPortInfo? candidate = knownAdapters.Length == 1
+            ? knownAdapters[0]
+            : knownAdapters.Length == 0 && _ports.Count == 1
+                ? _ports[0]
+                : null;
+
+        _portList.SelectedItem = candidate;
+        if (candidate is null)
+        {
+            _settings.SelectedPortName = null;
+            _status.Text = "Автоматический режим не выбрал порт однозначно. Переключитесь на ручной режим.";
+        }
+        else
+        {
+            _settings.SelectedPortName = candidate.PortName;
+            _status.Text = $"Автоматически выбран кандидат {candidate.PortName}. Идентификация ESP8266 по протоколу ещё не выполнена.";
+        }
     }
 
     private void ShowSelectedPort()
