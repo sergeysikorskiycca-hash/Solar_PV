@@ -92,5 +92,38 @@
     "solar_2": "#087bff",
     "battery_red": "#f02b20",
     "battery_green": "#13b944"
+  },
+  "user_objects": {
+    "handle": "#f2b632",
+    "blue": {
+      "background": "#dceeff",
+      "outline": "#225b91",
+      "text": "#12304a",
+      "accent": "#087bff"
+    },
+    "green": {
+      "background": "#e0f3df",
+      "outline": "#387a3c",
+      "text": "#1d3d22",
+      "accent": "#13b944"
+    },
+    "orange": {
+      "background": "#fff0d6",
+      "outline": "#a45b13",
+      "text": "#51310d",
+      "accent": "#ff9f1c"
+    },
+    "red": {
+      "background": "#ffe1df",
+      "outline": "#9e3029",
+      "text": "#4a1815",
+      "accent": "#e34b43"
+    },
+    "light": {
+      "background": "#f4f6f8",
+      "outline": "#586574",
+      "text": "#263746",
+      "accent": "#8398aa"
+    }
   }
 }

@@ -17,10 +17,19 @@ public partial class MainWindow : Window
     private readonly List<SceneObjectState> _sceneObjects = [];
     private readonly Dictionary<string, string> _objectNames = new(StringComparer.Ordinal);
     private ObjectTrashService? _objectTrash;
+    private UserObjectService? _userObjects;
+    private SceneObjectState? _dragObject;
+    private Point _dragStart;
+    private float _dragStartX;
+    private float _dragStartY;
+    private float _dragStartWidth;
+    private float _dragStartHeight;
+    private bool _resizingObject;
     private string _projectRoot = string.Empty;
     private string _namesFilePath = string.Empty;
     private SKColor _canvasBackground;
     private SKColor _selectionShadow;
+    private SKColor _resizeHandleColor;
     private SceneObjectState? _selectedObject;
 
     public MainWindow()
@@ -36,6 +45,7 @@ public partial class MainWindow : Window
         {
             _projectRoot = FindProjectRoot();
             var appBase = AppContext.BaseDirectory;
+            _userObjects = new UserObjectService(_projectRoot, UpdaterService.DataDirectory);
             _objectTrash = new ObjectTrashService(_projectRoot, UpdaterService.DataDirectory);
             _namesFilePath = Path.Combine(UpdaterService.DataDirectory, "object-names.json");
             LoadObjectNames();
@@ -81,7 +91,8 @@ public partial class MainWindow : Window
 
                 _sceneObjects.Add(new SceneObjectState(
                     layer.Id, layer.RelativePath, displayName,
-                    layer.Selectable, layer.HitBounds, svg, picture));
+                    layer.Selectable, layer.HitBounds, svg, picture,
+                    layer.IsUserCreated, layer.X, layer.Y, layer.Width, layer.Height, layer.UserDefinition));
             }
             catch
             {
@@ -144,6 +155,7 @@ public partial class MainWindow : Window
         var root = document.RootElement;
         _canvasBackground = SKColor.Parse(root.GetProperty("background").GetProperty("canvas").GetString()!);
         _selectionShadow = SKColor.Parse(root.GetProperty("shadow").GetProperty("color").GetString()!);
+        _resizeHandleColor = SKColor.Parse(root.GetProperty("user_objects").GetProperty("handle").GetString()!);
     }
 
     private static string FindProjectRoot()
@@ -173,11 +185,32 @@ public partial class MainWindow : Window
         foreach (var sceneObject in _sceneObjects)
         {
             if (!ReferenceEquals(sceneObject, _selectedObject))
-                canvas.DrawPicture(sceneObject.Picture);
+                DrawSceneObject(canvas, sceneObject);
         }
 
         if (_selectedObject is not null)
+        {
             DrawRaisedObject(canvas, _selectedObject);
+            if (_selectedObject.IsUserCreated)
+                DrawResizeHandle(canvas, _selectedObject);
+        }
+        canvas.Restore();
+    }
+
+    private void DrawSceneObject(SKCanvas canvas, SceneObjectState sceneObject)
+    {
+        if (!sceneObject.IsUserCreated)
+        {
+            canvas.DrawPicture(sceneObject.Picture);
+            return;
+        }
+
+        canvas.Save();
+        canvas.Translate(sceneObject.X, sceneObject.Y);
+        canvas.Scale(
+            sceneObject.Width / sceneObject.Picture.CullRect.Width,
+            sceneObject.Height / sceneObject.Picture.CullRect.Height);
+        canvas.DrawPicture(sceneObject.Picture);
         canvas.Restore();
     }
 
@@ -187,17 +220,53 @@ public partial class MainWindow : Window
         using var shadowPaint = new SKPaint
         {
             IsAntialias = true,
-            Color = new SKColor(255, 255, 255, 190),
             ColorFilter = shadowFilter
         };
 
         // Силуэт остаётся в исходном положении, а сам объект приподнимается на 8 пикселей.
-        canvas.DrawPicture(sceneObject.Picture, shadowPaint);
+        if (sceneObject.IsUserCreated)
+        {
+            canvas.Save();
+            canvas.Translate(sceneObject.X, sceneObject.Y);
+            canvas.Scale(
+                sceneObject.Width / sceneObject.Picture.CullRect.Width,
+                sceneObject.Height / sceneObject.Picture.CullRect.Height);
+            canvas.DrawPicture(sceneObject.Picture, shadowPaint);
+            canvas.Restore();
+            canvas.Save();
+            canvas.Translate(-8, -8);
+            DrawSceneObject(canvas, sceneObject);
+            canvas.Restore();
+        }
+        else
+        {
+            canvas.DrawPicture(sceneObject.Picture, shadowPaint);
+            canvas.Save();
+            canvas.Translate(-8, -8);
+            canvas.DrawPicture(sceneObject.Picture);
+            canvas.Restore();
+        }
+    }
 
-        canvas.Save();
-        canvas.Translate(-8, -8);
-        canvas.DrawPicture(sceneObject.Picture);
-        canvas.Restore();
+    private void DrawResizeHandle(SKCanvas canvas, SceneObjectState sceneObject)
+    {
+        using var fill = new SKPaint { Color = _resizeHandleColor, IsAntialias = true, Style = SKPaintStyle.Fill };
+        using var outline = new SKPaint { Color = _selectionShadow, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+        var handle = new SKRect(
+            sceneObject.X + sceneObject.Width - 7,
+            sceneObject.Y + sceneObject.Height - 7,
+            sceneObject.X + sceneObject.Width + 7,
+            sceneObject.Y + sceneObject.Height + 7);
+        canvas.DrawRect(handle, fill);
+        canvas.DrawRect(handle, outline);
+    }
+
+    private Point GetScenePoint(MouseEventArgs e)
+    {
+        var position = e.GetPosition(SceneCanvas);
+        return new Point(
+            position.X / SceneCanvas.ActualWidth * SceneWidth,
+            position.Y / SceneCanvas.ActualHeight * SceneHeight);
     }
 
     private void SceneCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -205,13 +274,32 @@ public partial class MainWindow : Window
         if (_sceneObjects.Count == 0 || SceneCanvas.ActualWidth <= 0 || SceneCanvas.ActualHeight <= 0)
             return;
 
-        var position = e.GetPosition(SceneCanvas);
-        var sceneX = (float)(position.X / SceneCanvas.ActualWidth * SceneWidth);
-        var sceneY = (float)(position.Y / SceneCanvas.ActualHeight * SceneHeight);
+        var point = GetScenePoint(e);
+        var sceneX = (float)point.X;
+        var sceneY = (float)point.Y;
+
+        if (_selectedObject is { IsUserCreated: true } selected)
+        {
+            var handle = new SKRect(
+                selected.X + selected.Width - 12,
+                selected.Y + selected.Height - 12,
+                selected.X + selected.Width + 12,
+                selected.Y + selected.Height + 12);
+            if (handle.Contains(sceneX, sceneY))
+            {
+                BeginObjectTransform(selected, point, true);
+                e.Handled = true;
+                return;
+            }
+        }
 
         var hit = _sceneObjects
-            .Where(item => item.Selectable && item.HitBounds.Any(bounds => bounds.Contains(sceneX, sceneY)))
-            .OrderByDescending(item => item.RelativePath.Contains("Energy_Flow_", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+            .Where(item => item.Selectable &&
+                (item.IsUserCreated
+                    ? new SKRect(item.X, item.Y, item.X + item.Width, item.Y + item.Height).Contains(sceneX, sceneY)
+                    : item.HitBounds.Any(bounds => bounds.Contains(sceneX, sceneY))))
+            .OrderByDescending(item => item.IsUserCreated ? 3 :
+                item.RelativePath.Contains("Energy_Flow_", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
             .ThenByDescending(item => _sceneObjects.IndexOf(item))
             .FirstOrDefault();
 
@@ -219,6 +307,88 @@ public partial class MainWindow : Window
             return;
 
         SelectObject(hit);
+        if (hit.IsUserCreated)
+            BeginObjectTransform(hit, point, false);
+        e.Handled = true;
+    }
+
+    private void BeginObjectTransform(SceneObjectState sceneObject, Point point, bool resize)
+    {
+        _dragObject = sceneObject;
+        _dragStart = point;
+        _dragStartX = sceneObject.X;
+        _dragStartY = sceneObject.Y;
+        _dragStartWidth = sceneObject.Width;
+        _dragStartHeight = sceneObject.Height;
+        _resizingObject = resize;
+        SceneCanvas.CaptureMouse();
+    }
+
+    private void SceneCanvas_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragObject is null || e.LeftButton != MouseButtonState.Pressed ||
+            SceneCanvas.ActualWidth <= 0 || SceneCanvas.ActualHeight <= 0)
+            return;
+
+        var point = GetScenePoint(e);
+        var dx = (float)(point.X - _dragStart.X);
+        var dy = (float)(point.Y - _dragStart.Y);
+        if (_resizingObject)
+        {
+            _dragObject.Width = Math.Clamp(_dragStartWidth + dx, 40, SceneWidth - _dragObject.X);
+            _dragObject.Height = Math.Clamp(_dragStartHeight + dy, 32, SceneHeight - _dragObject.Y);
+        }
+        else
+        {
+            _dragObject.X = Math.Clamp(_dragStartX + dx, 0, SceneWidth - _dragObject.Width);
+            _dragObject.Y = Math.Clamp(_dragStartY + dy, 0, SceneHeight - _dragObject.Height);
+        }
+        _dragObject.UpdateHitBounds();
+        SceneCanvas.InvalidateVisual();
+    }
+
+    private void SceneCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_dragObject is null)
+            return;
+
+        var changed = _dragObject;
+        _dragObject = null;
+        SceneCanvas.ReleaseMouseCapture();
+        try
+        {
+            var definition = changed.UserDefinition
+                ?? throw new InvalidDataException("Не найдены настройки пользовательского объекта.");
+            definition.X = changed.X;
+            definition.Y = changed.Y;
+            definition.Width = changed.Width;
+            definition.Height = changed.Height;
+            _userObjects?.Save(definition);
+            changed.UserDefinition = definition;
+            StatusText.Text = $"Положение и размер сохранены: {changed.DisplayName}";
+        }
+        catch (Exception exception)
+        {
+            changed.X = _dragStartX;
+            changed.Y = _dragStartY;
+            changed.Width = _dragStartWidth;
+            changed.Height = _dragStartHeight;
+            if (changed.UserDefinition is not null)
+            {
+                changed.UserDefinition.X = _dragStartX;
+                changed.UserDefinition.Y = _dragStartY;
+                changed.UserDefinition.Width = _dragStartWidth;
+                changed.UserDefinition.Height = _dragStartHeight;
+            }
+            changed.UpdateHitBounds();
+            MessageBox.Show("Не удалось сохранить положение объекта:" + Environment.NewLine + exception.Message,
+                "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _resizingObject = false;
+            SceneCanvas.InvalidateVisual();
+        }
         e.Handled = true;
     }
 
@@ -290,11 +460,21 @@ public partial class MainWindow : Window
 
         try
         {
+            if (_selectedObject.IsUserCreated && _selectedObject.UserDefinition is not null)
+            {
+                _selectedObject.UserDefinition.Name = newName;
+                _userObjects?.Save(_selectedObject.UserDefinition);
+            }
             SaveObjectNames();
             StatusText.Text = $"Объект переименован: {newName}";
         }
         catch (Exception exception)
         {
+            if (_selectedObject.IsUserCreated && _selectedObject.UserDefinition is not null)
+            {
+                _selectedObject.UserDefinition.Name = previousName;
+                try { _userObjects?.Save(_selectedObject.UserDefinition); } catch { }
+            }
             _selectedObject.DisplayName = previousName;
             if (hadPreviousSavedName)
                 _objectNames[_selectedObject.Id] = previousSavedName!;
@@ -317,6 +497,75 @@ public partial class MainWindow : Window
             sceneObject.Svg.Dispose();
         _sceneObjects.Clear();
         _selectedObject = null;
+    }
+
+    private void AddObject_Click(object sender, RoutedEventArgs e)
+    {
+        if (_userObjects is null)
+            return;
+
+        var definition = _userObjects.CreateDefault();
+        var window = new ObjectEditorWindow(definition, true) { Owner = this };
+        if (window.ShowDialog() != true || window.Result is null)
+            return;
+
+        try
+        {
+            _userObjects.Save(window.Result);
+            ReloadScene();
+            SelectObject(_sceneObjects.FirstOrDefault(item => item.Id == window.Result.Id));
+            StatusText.Text = $"Добавлен объект: {window.Result.Name}";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("Не удалось создать объект:" + Environment.NewLine + exception.Message,
+                "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void EditSelectedObject_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedObject is not { IsUserCreated: true, UserDefinition: not null } selected || _userObjects is null)
+        {
+            MessageBox.Show("Редактировать параметры можно у пользовательских объектов. Для штатных объектов доступно переименование.",
+                "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var copy = new UserObjectDefinition
+        {
+            Id = selected.UserDefinition.Id,
+            Type = selected.UserDefinition.Type,
+            Name = selected.UserDefinition.Name,
+            Text = selected.UserDefinition.Text,
+            Value = selected.UserDefinition.Value,
+            Unit = selected.UserDefinition.Unit,
+            X = selected.UserDefinition.X,
+            Y = selected.UserDefinition.Y,
+            Width = selected.UserDefinition.Width,
+            Height = selected.UserDefinition.Height,
+            ColorTheme = selected.UserDefinition.ColorTheme,
+            Shape = selected.UserDefinition.Shape,
+            ZIndex = selected.UserDefinition.ZIndex
+        };
+        var window = new ObjectEditorWindow(copy, false) { Owner = this };
+        if (window.ShowDialog() != true || window.Result is null)
+            return;
+
+        try
+        {
+            _userObjects.Save(window.Result);
+            _objectNames[window.Result.Id] = window.Result.Name;
+            SaveObjectNames();
+            ReloadScene();
+            SelectObject(_sceneObjects.FirstOrDefault(item => item.Id == window.Result.Id));
+            StatusText.Text = $"Объект изменён: {window.Result.Name}";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("Не удалось сохранить объект:" + Environment.NewLine + exception.Message,
+                "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void RefreshScene_Click(object sender, RoutedEventArgs e) => ReloadScene();
@@ -349,7 +598,7 @@ public partial class MainWindow : Window
         var selected = _selectedObject;
         try
         {
-            _objectTrash.MoveToTrash(selected.Id, selected.DisplayName, selected.RelativePath, false);
+            _objectTrash.MoveToTrash(selected.Id, selected.DisplayName, selected.RelativePath, selected.IsUserCreated);
             ReloadScene();
             StatusText.Text = $"Объект перемещён в корзину: {selected.DisplayName}";
         }
@@ -402,15 +651,33 @@ public partial class MainWindow : Window
         bool selectable,
         IReadOnlyList<SKRect> hitBounds,
         SKSvg svg,
-        SKPicture picture)
+        SKPicture picture,
+        bool isUserCreated,
+        float x,
+        float y,
+        float width,
+        float height,
+        UserObjectDefinition? userDefinition)
     {
         public string Id { get; } = id;
         public string RelativePath { get; } = relativePath;
         public string DisplayName { get; set; } = displayName;
         public bool Selectable { get; } = selectable;
-        public IReadOnlyList<SKRect> HitBounds { get; } = hitBounds;
+        public IReadOnlyList<SKRect> HitBounds { get; private set; } = hitBounds;
         public SKSvg Svg { get; } = svg;
         public SKPicture Picture { get; } = picture;
+        public bool IsUserCreated { get; } = isUserCreated;
+        public float X { get; set; } = x;
+        public float Y { get; set; } = y;
+        public float Width { get; set; } = width;
+        public float Height { get; set; } = height;
+        public UserObjectDefinition? UserDefinition { get; set; } = userDefinition;
         public TreeViewItem? TreeItem { get; set; }
+
+        public void UpdateHitBounds()
+        {
+            if (IsUserCreated)
+                HitBounds = new[] { new SKRect(X, Y, X + Width, Y + Height) };
+        }
     }
 }

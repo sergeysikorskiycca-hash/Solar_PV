@@ -70,3 +70,33 @@
 | `flows.battery_green` | `#13b944` | Зелёная линия потока к аккумулятору |
 
 Ключи первого и второго массивов намеренно независимы, даже если их начальные значения совпадают. Цветовые ссылки SVG разрешаются SceneComposer; локальные цвета в SVG запрещены.
+
+
+## Пользовательские объекты
+
+Эти ключи задают цвета для создаваемых в редакторе текстовых блоков, кнопок, информационных панелей и измерительных индикаторов. В каждой схеме отдельно задаются фон, контур, основной текст и акцент.
+
+| Ключ | Значение | Назначение и потребители |
+|---|---|---|
+| `user_objects.handle` | `#f2b632` | Маркер изменения размера выбранного пользовательского объекта |
+| `user_objects.blue.background` | `#dceeff` | Фон синей схемы |
+| `user_objects.blue.outline` | `#225b91` | Контур синей схемы |
+| `user_objects.blue.text` | `#12304a` | Текст синей схемы |
+| `user_objects.blue.accent` | `#087bff` | Акцент синей схемы |
+| `user_objects.green.background` | `#e0f3df` | Фон зелёной схемы |
+| `user_objects.green.outline` | `#387a3c` | Контур зелёной схемы |
+| `user_objects.green.text` | `#1d3d22` | Текст зелёной схемы |
+| `user_objects.green.accent` | `#13b944` | Акцент зелёной схемы |
+| `user_objects.orange.background` | `#fff0d6` | Фон оранжевой схемы |
+| `user_objects.orange.outline` | `#a45b13` | Контур оранжевой схемы |
+| `user_objects.orange.text` | `#51310d` | Текст оранжевой схемы |
+| `user_objects.orange.accent` | `#ff9f1c` | Акцент оранжевой схемы |
+| `user_objects.red.background` | `#ffe1df` | Фон красной схемы |
+| `user_objects.red.outline` | `#9e3029` | Контур красной схемы |
+| `user_objects.red.text` | `#4a1815` | Текст красной схемы |
+| `user_objects.red.accent` | `#e34b43` | Акцент красной схемы |
+| `user_objects.light.background` | `#f4f6f8` | Фон светлой схемы |
+| `user_objects.light.outline` | `#586574` | Контур светлой схемы |
+| `user_objects.light.text` | `#263746` | Текст светлой схемы |
+| `user_objects.light.accent` | `#8398aa` | Акцент светлой схемы |
+

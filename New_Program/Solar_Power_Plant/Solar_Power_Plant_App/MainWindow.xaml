@@ -59,6 +59,7 @@
                 <MenuItem Header="Вписать в рабочую область" Click="FitScene_Click"/>
             </MenuItem>
             <MenuItem Header="_Проект">
+                <MenuItem Header="Добавить объект..." Click="AddObject_Click"/>
                 <MenuItem Header="О папке проекта" Click="ProjectInfo_Click"/>
                 <Separator/>
                 <MenuItem Header="Корзина объектов..." Click="OpenTrash_Click"/>
@@ -140,8 +141,12 @@
                                      Foreground="{DynamicResource SystemNavigationText}"
                                      BorderBrush="{DynamicResource SystemBorderBrush}"
                                      KeyDown="ObjectNameInput_KeyDown"/>
-                            <Button Content="Переименовать"
+                            <Button Content="Редактировать объект..."
                                     Margin="0,8,0,0"
+                                    Padding="7,5"
+                                    Click="EditSelectedObject_Click"/>
+                            <Button Content="Переименовать"
+                                    Margin="0,6,0,0"
                                     Padding="7,5"
                                     Click="RenameObject_Click"/>
                             <Button Content="Удалить в корзину"
@@ -166,6 +171,8 @@
                 <skia:SKElement x:Name="SceneCanvas"
                                 PaintSurface="SceneCanvas_PaintSurface"
                                 MouseLeftButtonDown="SceneCanvas_MouseLeftButtonDown"
+                                MouseMove="SceneCanvas_MouseMove"
+                                MouseLeftButtonUp="SceneCanvas_MouseLeftButtonUp"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"/>
             </Border>

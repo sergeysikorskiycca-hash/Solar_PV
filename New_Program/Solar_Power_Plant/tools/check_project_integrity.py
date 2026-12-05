@@ -26,6 +26,8 @@ REQUIRED_FILES = [
     APP / "ThemeManager.cs",
     APP / "SceneComposer.cs",
     APP / "ObjectTrashService.cs",
+    APP / "UserObjectService.cs",
+    APP / "ObjectEditorWindow.cs",
     APP / "ObjectTrashWindow.xaml",
     APP / "ObjectTrashWindow.xaml.cs",
     APP / "UpdaterService.cs",
@@ -91,6 +93,17 @@ def main() -> int:
             fail("Файл Styles/styles.json пуст.")
         if "shadow.color" not in workspace:
             fail("В рабочей палитре отсутствует централизованный цвет тени объекта: shadow.color")
+        for theme in ("blue", "green", "orange", "red", "light"):
+            for part in ("background", "outline", "text", "accent"):
+                key = f"user_objects.{theme}.{part}"
+                if key not in workspace:
+                    fail(f"В рабочей палитре отсутствует цвет пользовательских объектов: {key}")
+        if "user_objects.handle" not in workspace:
+            fail("В рабочей палитре отсутствует цвет маркера изменения размера: user_objects.handle")
+        for key in ("user-objects.border-width", "user-objects.corner-radius",
+                    "user-objects.button-radius", "user-objects.title-size", "user-objects.value-size"):
+            if key not in styles:
+                fail(f"В Styles/styles.json отсутствует параметр пользовательских объектов: {key}")
 
         manifest_path = ROOT / "energy_map_viewer.svg"
         manifest = ET.parse(manifest_path).getroot()
@@ -194,6 +207,10 @@ def main() -> int:
             'Click="RenameObject_Click"',
             'Click="DeleteSelectedObject_Click"',
             'Click="OpenTrash_Click"',
+            'Click="AddObject_Click"',
+            'Click="EditSelectedObject_Click"',
+            'MouseMove="SceneCanvas_MouseMove"',
+            'MouseLeftButtonUp="SceneCanvas_MouseLeftButtonUp"',
         ]:
             if required_ui not in main_window:
                 fail(f"В главном окне отсутствует элемент выбора/переименования объекта: {required_ui}")
@@ -212,6 +229,13 @@ def main() -> int:
             "object-names.json",
             "HitBounds.Any",
             "ObjectTrashService",
+            "UserObjectService",
+            "AddObject_Click",
+            "EditSelectedObject_Click",
+            "SceneCanvas_MouseMove",
+            "Math.Clamp",
+            "_userObjects.Save",
+            "IsUserCreated",
             "MoveToTrash",
             "ReloadScene",
         ]:
@@ -220,6 +244,8 @@ def main() -> int:
         scene_composer = (APP / "SceneComposer.cs").read_text(encoding="utf-8")
         if "ParseHitBounds" not in scene_composer or "data-hit-box" not in scene_composer:
             fail("SceneComposer не обрабатывает области выбора объектов из манифеста.")
+        if "UserObjectService" not in scene_composer or "LoadAll()" not in scene_composer:
+            fail("SceneComposer не загружает пользовательские SVG-объекты из Data/UserObjects.")
         app_code = (APP / "App.xaml.cs").read_text(encoding="utf-8")
         if "ConfigureStartupConfirmation(e.Args)" not in app_code:
             fail("Приложение не обрабатывает аргумент подтверждения запуска обновления.")

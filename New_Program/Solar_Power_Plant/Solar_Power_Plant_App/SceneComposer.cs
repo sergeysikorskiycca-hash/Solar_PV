@@ -7,7 +7,7 @@ using System.Xml.Linq;
 
 namespace SolarPowerPlant;
 
-internal sealed record SceneLayer(string Id, string RelativePath, string SvgText, string DisplayName, bool Selectable, IReadOnlyList<SKRect> HitBounds);
+internal sealed record SceneLayer(string Id, string RelativePath, string SvgText, string DisplayName, bool Selectable, IReadOnlyList<SKRect> HitBounds, bool IsUserCreated = false, float X = 0, float Y = 0, float Width = 0, float Height = 0, UserObjectDefinition? UserDefinition = null);
 
 internal static class SceneComposer
 {
@@ -74,6 +74,18 @@ internal static class SceneComposer
             var hitBoxText = (string?)layer.Attribute("data-hit-box");
             var hitBounds = ParseHitBounds(hitBoxText, id);
             result.Add(new SceneLayer(id, pathFromProjectRoot, svgText, displayName, hitBounds.Count > 0, hitBounds));
+        }
+
+        var userObjectService = new UserObjectService(projectRoot, UpdaterService.DataDirectory);
+        foreach (var definition in userObjectService.LoadAll())
+        {
+            var relativePath = Path.Combine("Objects", definition.Id + ".svg").Replace('\\', '/');
+            var objectPath = userObjectService.GetSvgPath(definition.Id);
+            var svgText = ResolveTokens(File.ReadAllText(objectPath), values, relativePath);
+            var bounds = new[] { new SKRect(definition.X, definition.Y, definition.X + definition.Width, definition.Y + definition.Height) };
+            result.Add(new SceneLayer(
+                definition.Id, relativePath, svgText, definition.Name, true, bounds,
+                true, definition.X, definition.Y, definition.Width, definition.Height, definition));
         }
 
         if (result.Count == 0)

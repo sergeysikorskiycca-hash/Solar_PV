@@ -55,5 +55,12 @@
     "marker-size": 6,
     "reference-x": 4.5,
     "reference-y": 3
+  },
+  "user-objects": {
+    "border-width": 2.5,
+    "corner-radius": 12,
+    "button-radius": 18,
+    "title-size": 14,
+    "value-size": 24
   }
 }

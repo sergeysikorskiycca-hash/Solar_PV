@@ -21,6 +21,7 @@ internal sealed class ObjectTrashService
     private readonly string _projectRoot;
     private readonly string _objectsRoot;
     private readonly string _statePath;
+    private readonly UserObjectService _userObjects;
     private readonly ObjectTrashState _state;
 
     public ObjectTrashService(string projectRoot, string dataRoot)
@@ -29,6 +30,7 @@ internal sealed class ObjectTrashService
         _objectsRoot = Path.GetFullPath(Path.Combine(_projectRoot, "Objects"));
         Directory.CreateDirectory(dataRoot);
         _statePath = Path.Combine(dataRoot, "objects-state.json");
+        _userObjects = new UserObjectService(_projectRoot, dataRoot);
         _state = LoadState();
     }
 
@@ -79,6 +81,7 @@ internal sealed class ObjectTrashService
         if (item.IsUserCreated)
         {
             string filePath = ValidateUserObjectPath(item.RelativePath);
+            _userObjects.DeletePermanently(item.Id);
             if (File.Exists(filePath))
                 File.Delete(filePath);
         }
