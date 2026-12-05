@@ -6,7 +6,7 @@ public partial class ObjectTrashWindow : Window
 {
     private readonly ObjectTrashService _trash;
 
-    public ObjectTrashWindow(ObjectTrashService trash)
+    internal ObjectTrashWindow(ObjectTrashService trash)
     {
         InitializeComponent();
         _trash = trash;
