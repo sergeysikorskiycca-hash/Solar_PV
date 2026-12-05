@@ -28,7 +28,7 @@
                  AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                  Background="{DynamicResource SystemNavigationBackground}"
-                 Foreground="{DynamicResource SystemWindowText}"
+                 Foreground="{DynamicResource SystemSurfaceText}"
                  BorderBrush="{DynamicResource SystemBorderBrush}"
                  FontFamily="Consolas" FontSize="12"/>
     </DockPanel>
