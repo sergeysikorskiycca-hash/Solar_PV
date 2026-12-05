@@ -189,14 +189,11 @@ public partial class MainWindow : Window
             Alpha = 190
         };
 
-        // Тень остаётся немного ниже исходного положения, а сам объект приподнимается на 6 пикселей.
-        canvas.Save();
-        canvas.Translate(2, 4);
+        // Силуэт остаётся в исходном положении, а сам объект приподнимается на 8 пикселей.
         canvas.DrawPicture(sceneObject.Picture, shadowPaint);
-        canvas.Restore();
 
         canvas.Save();
-        canvas.Translate(-6, -6);
+        canvas.Translate(-8, -8);
         canvas.DrawPicture(sceneObject.Picture);
         canvas.Restore();
     }
