@@ -3,21 +3,23 @@ name: Solar Power Plant Build
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 concurrency:
-  group: solar-power-plant-build
+  group: solar-power-plant-release
   cancel-in-progress: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
-    name: Build portable Windows x64 application
+    name: Build, verify and publish portable Windows x64
     runs-on: windows-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v4
@@ -33,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           if ("${{ github.ref }}" -ne "refs/heads/main") {
-            throw "Solar Power Plant разрешено собирать только из ветки main."
+            throw "Релизы Solar Power Plant разрешено собирать только из ветки main."
           }
 
       - name: Check project integrity
@@ -52,58 +54,106 @@ jobs:
             throw "Проверка цветовой архитектуры завершилась с ошибкой."
           }
 
-      - name: Publish self-contained Windows x64
+      - name: Automatically bump patch version
+        shell: pwsh
+        run: |
+          $projectPath = "New_Program/Solar_Power_Plant/Solar_Power_Plant_App/Solar_Power_Plant.csproj"
+          [xml]$project = Get-Content $projectPath
+          $currentVersion = [version]$project.Project.PropertyGroup.Version
+          $nextVersion = "{0}.{1}.{2}" -f $currentVersion.Major, $currentVersion.Minor, ($currentVersion.Build + 1)
+          $assemblyVersion = "$nextVersion.0"
+
+          $content = Get-Content $projectPath -Raw
+          $content = [regex]::Replace($content, '<Version>[^<]+</Version>', "<Version>$nextVersion</Version>", 1)
+          $content = [regex]::Replace($content, '<AssemblyVersion>[^<]+</AssemblyVersion>', "<AssemblyVersion>$assemblyVersion</AssemblyVersion>", 1)
+          $content = [regex]::Replace($content, '<FileVersion>[^<]+</FileVersion>', "<FileVersion>$assemblyVersion</FileVersion>", 1)
+          [System.IO.File]::WriteAllText($projectPath, $content, [System.Text.UTF8Encoding]::new($false))
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $projectPath
+          git commit -m "Bump Solar Power Plant version to $nextVersion"
+          if ($LASTEXITCODE -ne 0) { throw "Не удалось создать коммит с новой версией." }
+
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { throw "Не удалось отправить новую версию в main." }
+
+      - name: Read release version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content "New_Program/Solar_Power_Plant/Solar_Power_Plant_App/Solar_Power_Plant.csproj"
+          $appVersion = $project.Project.PropertyGroup.Version
+          if ([string]::IsNullOrWhiteSpace($appVersion)) { throw "Версия Solar Power Plant не найдена." }
+          "app_version=$appVersion" >> $env:GITHUB_OUTPUT
+          "release_tag=solar-power-plant-v$appVersion" >> $env:GITHUB_OUTPUT
+          "release_commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+
+      - name: Publish portable Windows x64
         shell: pwsh
         run: |
           $projectRoot = Join-Path $env:GITHUB_WORKSPACE "New_Program/Solar_Power_Plant"
           $projectFile = Join-Path $projectRoot "Solar_Power_Plant_App/Solar_Power_Plant.csproj"
-          $stageRoot = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar_Power_Plant"
-          $appPublish = Join-Path $stageRoot "Solar_Power_Plant_App/publish/win-x64"
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/publish/win-x64"
+          New-Item -ItemType Directory -Force -Path $publishDir | Out-Null
 
-          New-Item -ItemType Directory -Force -Path $appPublish | Out-Null
+          dotnet publish $projectFile -c Release -r win-x64 --self-contained true -o $publishDir
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish завершился с ошибкой: $LASTEXITCODE" }
 
-          dotnet publish $projectFile -c Release -r win-x64 --self-contained true -o $appPublish
-          if ($LASTEXITCODE -ne 0) {
-            throw "dotnet publish завершился с ошибкой: $LASTEXITCODE"
-          }
-
-          $requiredExe = Join-Path $appPublish "Solar_Power_Plant.exe"
-          if (-not (Test-Path $requiredExe)) {
+          if (-not (Test-Path (Join-Path $publishDir "Solar_Power_Plant.exe"))) {
             throw "После публикации не найден Solar_Power_Plant.exe"
           }
 
-          Copy-Item (Join-Path $projectRoot "Objects") -Destination $stageRoot -Recurse
-          Copy-Item (Join-Path $projectRoot "Styles") -Destination $stageRoot -Recurse
-          Copy-Item (Join-Path $projectRoot "energy_map_viewer.svg") -Destination $stageRoot
-          Copy-Item (Join-Path $projectRoot "Запуск Solar Power Plant.cmd") -Destination $stageRoot
-          Copy-Item (Join-Path $projectRoot "README.md") -Destination $stageRoot
+          Copy-Item (Join-Path $projectRoot "Objects") -Destination $publishDir -Recurse
+          Copy-Item (Join-Path $projectRoot "Styles") -Destination $publishDir -Recurse
+          Copy-Item (Join-Path $projectRoot "energy_map_viewer.svg") -Destination $publishDir
+          Copy-Item (Join-Path $projectRoot "Запуск Solar Power Plant.cmd") -Destination $publishDir
+          Copy-Item (Join-Path $projectRoot "README.md") -Destination $publishDir
 
-          if (-not (Test-Path (Join-Path $stageRoot "Objects/Background.svg"))) {
-            throw "В архив не попал каталог SVG-объектов."
-          }
-          if (-not (Test-Path (Join-Path $appPublish "themes/system/colors.json"))) {
-            throw "В публикацию не попала системная цветовая палитра."
-          }
-          if (-not (Test-Path (Join-Path $appPublish "themes/workspace/colors.json"))) {
-            throw "В публикацию не попала палитра рабочей области."
+          foreach ($required in @(
+            "Objects/Background.svg",
+            "Styles/styles.json",
+            "energy_map_viewer.svg",
+            "themes/system/colors.json",
+            "themes/workspace/colors.json",
+            "Запуск Solar Power Plant.cmd"
+          )) {
+            if (-not (Test-Path (Join-Path $publishDir $required))) {
+              throw "В переносимую сборку не попал обязательный ресурс: $required"
+            }
           }
 
-      - name: Create portable ZIP archive
+      - name: Create portable ZIP
         shell: pwsh
         run: |
-          $stageRoot = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar_Power_Plant"
-          $zipPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar_Power_Plant-win-x64.zip"
-
-          Compress-Archive -Path (Join-Path $stageRoot "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force
-
-          if (-not (Test-Path $zipPath)) {
-            throw "ZIP-архив не был создан."
-          }
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/publish/win-x64"
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar-Power-Plant-win-x64.zip"
+          Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force
+          if (-not (Test-Path $zipPath)) { throw "ZIP-архив не был создан." }
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: Solar-Power-Plant-win-x64
-          path: artifacts/Solar_Power_Plant-win-x64.zip
+          path: artifacts/Solar-Power-Plant-win-x64.zip
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar-Power-Plant-win-x64.zip"
+          $version = "${{ steps.version.outputs.app_version }}"
+          $tag = "${{ steps.version.outputs.release_tag }}"
+          $releaseCommit = "${{ steps.version.outputs.release_commit }}"
+          $notes = @"
+          Автоматически собранная переносимая версия Solar Power Plant $version.
+
+          Архив: Solar-Power-Plant-win-x64.zip
+          Платформа: Windows x64, self-contained .NET 10.
+          "@
+
+          gh release create $tag $zipPath --repo "$env:GITHUB_REPOSITORY" --target $releaseCommit --title "Solar Power Plant v$version" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw "Не удалось опубликовать GitHub Release $tag" }
