@@ -21,7 +21,7 @@ public partial class App : Application
         }
         catch (Exception exception)
         {
-            MessageBox.Show(
+            SystemDialog.Show(
                 exception.Message,
                 "Solar Power Plant — ошибка запуска",
                 MessageBoxButton.OK,
