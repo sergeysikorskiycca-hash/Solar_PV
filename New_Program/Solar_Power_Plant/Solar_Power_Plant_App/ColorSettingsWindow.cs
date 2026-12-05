@@ -138,9 +138,27 @@ internal sealed class ColorSettingsWindow : Window
         return button;
     }
 
+    private static bool TryParseColor(string value, out Color color)
+    {
+        try
+        {
+            if (ColorConverter.ConvertFromString(value) is Color parsed)
+            {
+                color = parsed;
+                return true;
+            }
+        }
+        catch (FormatException)
+        {
+        }
+
+        color = default;
+        return false;
+    }
+
     private static void UpdatePreview(TextBox input, Border preview)
     {
-        if (ColorConverter.ConvertFromString(input.Text) is Color color)
+        if (TryParseColor(input.Text, out var color))
         {
             preview.Background = new SolidColorBrush(color);
             input.ToolTip = null;
@@ -159,7 +177,7 @@ internal sealed class ColorSettingsWindow : Window
             foreach (var (key, input) in _inputs)
             {
                 var value = input.Text.Trim();
-                if (string.IsNullOrWhiteSpace(value) || ColorConverter.ConvertFromString(value) is not Color)
+                if (string.IsNullOrWhiteSpace(value) || !TryParseColor(value, out _))
                     throw new InvalidDataException($"Некорректное значение цвета: {key}");
 
                 validated.Add(key, value);
