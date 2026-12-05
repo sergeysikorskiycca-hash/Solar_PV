@@ -129,7 +129,7 @@ def main() -> int:
         expected_selectable = EXPECTED_OBJECTS - {"Background.svg"}
         selectable = set()
         for layer in layers:
-            object_name = Path(layer.attrib["data-object"].replace("\\\\", "/")).name
+            object_name = Path(layer.attrib["data-object"].replace("\\", "/")).name
             hit_box = layer.attrib.get("data-hit-box")
             if hit_box:
                 for box in hit_box.split(";"):
