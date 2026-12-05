@@ -92,13 +92,11 @@ public partial class MainWindow : Window
             return;
 
         var source = _picture.CullRect;
-        var scale = Math.Min(e.Info.Width / source.Width, e.Info.Height / source.Height);
-        var offsetX = (e.Info.Width - source.Width * scale) / 2f;
-        var offsetY = (e.Info.Height - source.Height * scale) / 2f;
+        var scaleX = e.Info.Width / source.Width;
+        var scaleY = e.Info.Height / source.Height;
 
         canvas.Save();
-        canvas.Translate(offsetX, offsetY);
-        canvas.Scale(scale);
+        canvas.Scale(scaleX, scaleY);
         canvas.DrawPicture(_picture);
         canvas.Restore();
     }
