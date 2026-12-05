@@ -232,9 +232,6 @@ internal sealed class ColorSettingsWindow : Window
             Padding = new Thickness(10, 7, 10, 7),
             MinWidth = 112
         };
-        button.SetResourceReference(Control.BackgroundProperty, "SystemSurfaceBackground");
-        button.SetResourceReference(Control.ForegroundProperty, "SystemSurfaceText");
-        button.SetResourceReference(Control.BorderBrushProperty, "SystemBorderBrush");
         return button;
     }
 
