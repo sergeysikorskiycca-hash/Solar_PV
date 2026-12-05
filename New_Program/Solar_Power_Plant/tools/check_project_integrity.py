@@ -23,6 +23,9 @@ REQUIRED_FILES = [
     APP / "MainWindow.xaml",
     APP / "ThemeManager.cs",
     APP / "SceneComposer.cs",
+    APP / "UpdaterService.cs",
+    APP / "UpdateWindow.xaml",
+    APP / "UpdateWindow.xaml.cs",
     APP / "themes" / "system" / "colors.json",
     APP / "themes" / "system" / "README.md",
     APP / "themes" / "workspace" / "colors.json",
@@ -123,6 +126,31 @@ def main() -> int:
         launcher = (ROOT / "Запуск Solar Power Plant.cmd").read_text(encoding="utf-8-sig")
         if "Solar_Power_Plant.exe" not in launcher:
             fail("Файл запуска не указывает на Solar_Power_Plant.exe.")
+        if "Solar_Power_Plant_App\\publish\\win-x64" in launcher:
+            fail("Файл запуска использует старую вложенную структуру публикации.")
+
+        updater = (APP / "UpdaterService.cs").read_text(encoding="utf-8")
+        updater_contract = [
+            'solar-power-plant-v',
+            'Solar-Power-Plant-win-x64.zip',
+            'Solar_Power_Plant.exe',
+            'SHA256.HashData',
+            'ConfirmSuccessfulStartup',
+            'new UTF8Encoding(true)',
+            'Data',
+            'Backups',
+        ]
+        missing_contract = [item for item in updater_contract if item not in updater]
+        if missing_contract:
+            fail("В обновляторе отсутствуют обязательные механизмы: " + ", ".join(missing_contract))
+
+        update_window = (APP / "UpdateWindow.xaml").read_text(encoding="utf-8")
+        if 'Click="Check_Click"' not in update_window or 'Click="Rollback_Click"' not in update_window:
+            fail("Окно обновления не содержит кнопки проверки и ручного отката.")
+
+        main_window = (APP / "MainWindow.xaml").read_text(encoding="utf-8")
+        if 'Click="Update_Click"' not in main_window:
+            fail("В меню «Справка» отсутствует вход в окно обновления.")
 
         print("Проверка целостности проекта пройдена.")
         print(f"Обязательных файлов: {len(REQUIRED_FILES)}")
