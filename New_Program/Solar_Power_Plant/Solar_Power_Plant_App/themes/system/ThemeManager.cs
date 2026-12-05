@@ -53,6 +53,7 @@ internal static class ThemeManager
         // Standard WPF popups and native control templates consume these system brushes.
         SetSystemBrush(resources, SystemColors.WindowBrushKey, brushes, "SystemSurfaceBackground");
         SetSystemBrush(resources, SystemColors.WindowTextBrushKey, brushes, "SystemSurfaceText");
+        SetSystemBrush(resources, SystemColors.WindowFrameBrushKey, brushes, "SystemSurfaceBorder");
         SetSystemBrush(resources, SystemColors.ControlBrushKey, brushes, "SystemSurfaceBackground");
         SetSystemBrush(resources, SystemColors.ControlTextBrushKey, brushes, "SystemSurfaceText");
         SetSystemBrush(resources, SystemColors.MenuBrushKey, brushes, "SystemMenuBackground");
