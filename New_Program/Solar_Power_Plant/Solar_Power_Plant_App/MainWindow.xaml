@@ -22,6 +22,7 @@
             </MenuItem>
             <MenuItem Header="_Проект">
                 <MenuItem Header="Добавить объект..." Click="AddObject_Click"/>
+                <MenuItem Header="Подключения..." Click="Connections_Click"/>
                 <MenuItem Header="О папке проекта" Click="ProjectInfo_Click"/>
                 <Separator/>
                 <MenuItem Header="Корзина объектов..." Click="OpenTrash_Click"/>
