@@ -5,11 +5,30 @@ using System.Xml.Linq;
 
 namespace SolarPowerPlant;
 
+internal sealed record SceneLayer(string Id, string RelativePath, string SvgText, string DisplayName, bool Selectable);
+
 internal static class SceneComposer
 {
     private static readonly Regex TokenPattern = new(@"\{\{(workspace|style)\.([a-zA-Z0-9_.-]+)\}\}", RegexOptions.Compiled);
 
-    public static string Build(string projectRoot, string appBaseDirectory)
+    private static readonly IReadOnlyDictionary<string, string> DisplayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Background"] = "Фон",
+        ["House"] = "Дом — потребитель",
+        ["Power_Grid"] = "Электросеть",
+        ["Inverter"] = "Инвертор",
+        ["Solar_Panel_1"] = "Солнечные панели — массив 1",
+        ["Solar_Panel_2"] = "Солнечные панели — массив 2",
+        ["Battery"] = "Аккумулятор",
+        ["Energy_Flow_House"] = "Поток энергии к дому",
+        ["Energy_Flow_Grid"] = "Поток энергии от сети",
+        ["Energy_Flow_Solar_1"] = "Поток энергии от массива 1",
+        ["Energy_Flow_Solar_2"] = "Поток энергии от массива 2",
+        ["Energy_Flow_Battery_Red"] = "Красный поток аккумулятора",
+        ["Energy_Flow_Battery_Green"] = "Зелёный поток аккумулятора"
+    };
+
+    public static List<SceneLayer> BuildLayers(string projectRoot, string appBaseDirectory)
     {
         var manifestPath = Path.Combine(projectRoot, "energy_map_viewer.svg");
         var stylesPath = Path.Combine(projectRoot, "Styles", "styles.json");
@@ -22,57 +41,77 @@ internal static class SceneComposer
         if (!File.Exists(workspacePalettePath))
             throw new FileNotFoundException("Не найдена палитра рабочей сцены.", workspacePalettePath);
 
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        ReadJsonValues(workspacePalettePath, "workspace", values);
+        ReadJsonValues(stylesPath, "style", values);
+
+        var normalizedProjectRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectRoot));
         var manifest = XDocument.Load(manifestPath, LoadOptions.PreserveWhitespace);
         var root = manifest.Root ?? throw new InvalidDataException("Файл просмотра не содержит корневой SVG-элемент.");
+        var result = new List<SceneLayer>();
 
-        foreach (var layer in root.Descendants().Where(element => element.Attribute("data-object") is not null).ToList())
+        foreach (var layer in root.Descendants().Where(element => element.Attribute("data-object") is not null))
         {
             var relativePath = layer.Attribute("data-object")!.Value.Trim();
             if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
                 throw new InvalidDataException("Путь SVG-объекта должен быть относительным путём внутри папки проекта.");
 
-            var normalizedProjectRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectRoot));
             var objectPath = Path.GetFullPath(Path.Combine(normalizedProjectRoot, relativePath));
             var pathFromProjectRoot = Path.GetRelativePath(normalizedProjectRoot, objectPath);
-
-            // Проверяем относительный путь, а не StartsWith(root + separator):
-            // последний вариант ошибочно отклоняет корректные пути, если root уже оканчивается разделителем.
             if (pathFromProjectRoot == ".." ||
                 pathFromProjectRoot.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
                 Path.IsPathRooted(pathFromProjectRoot))
                 throw new InvalidDataException($"Путь SVG-объекта выходит за пределы папки проекта: {relativePath}");
-
-            relativePath = pathFromProjectRoot;
-
             if (!File.Exists(objectPath))
                 throw new FileNotFoundException("Не найден SVG-файл одного из объектов сцены.", objectPath);
 
-            var fragment = XDocument.Load(objectPath, LoadOptions.PreserveWhitespace);
-            var fragmentRoot = fragment.Root ?? throw new InvalidDataException($"Пустой SVG-объект: {relativePath}");
-
-            foreach (var node in fragmentRoot.Nodes())
-                layer.Add(CloneNode(node));
-
-            layer.Attribute("data-object")!.Remove();
+            var svgText = ResolveTokens(File.ReadAllText(objectPath), values, relativePath);
+            var fileKey = Path.GetFileNameWithoutExtension(objectPath);
+            var id = (string?)layer.Attribute("id") ?? fileKey;
+            var displayName = DisplayNames.TryGetValue(fileKey, out var knownName) ? knownName : fileKey;
+            result.Add(new SceneLayer(id, pathFromProjectRoot, svgText, displayName,
+                !string.Equals(fileKey, "Background", StringComparison.OrdinalIgnoreCase)));
         }
 
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        ReadJsonValues(workspacePalettePath, "workspace", values);
-        ReadJsonValues(stylesPath, "style", values);
+        if (result.Count == 0)
+            throw new InvalidDataException("В манифесте не найдено ни одного SVG-объекта.");
+        return result;
+    }
 
-        var svgText = manifest.ToString(SaveOptions.DisableFormatting);
+    public static string Build(string projectRoot, string appBaseDirectory)
+    {
+        var manifestPath = Path.Combine(projectRoot, "energy_map_viewer.svg");
+        var manifest = XDocument.Load(manifestPath, LoadOptions.PreserveWhitespace);
+        var root = manifest.Root ?? throw new InvalidDataException("Файл просмотра не содержит корневой SVG-элемент.");
+        var layers = BuildLayers(projectRoot, appBaseDirectory);
+        var byPath = layers.ToDictionary(item => item.RelativePath, item => item.SvgText, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var layer in root.Descendants().Where(element => element.Attribute("data-object") is not null).ToList())
+        {
+            var relativePath = layer.Attribute("data-object")!.Value.Trim().Replace('\\', '/');
+            var match = byPath.FirstOrDefault(pair => string.Equals(pair.Key.Replace('\\', '/'), relativePath, StringComparison.OrdinalIgnoreCase));
+            if (match.Key is null)
+                throw new InvalidDataException($"Не удалось сопоставить SVG-объект: {relativePath}");
+            var fragment = XDocument.Parse(match.Value, LoadOptions.PreserveWhitespace);
+            var fragmentRoot = fragment.Root ?? throw new InvalidDataException($"Пустой SVG-объект: {relativePath}");
+            foreach (var node in fragmentRoot.Nodes())
+                layer.Add(CloneNode(node));
+            layer.Attribute("data-object")!.Remove();
+        }
+        return manifest.ToString(SaveOptions.DisableFormatting);
+    }
+
+    private static string ResolveTokens(string svgText, IReadOnlyDictionary<string, string> values, string relativePath)
+    {
         svgText = TokenPattern.Replace(svgText, match =>
         {
             var key = $"{match.Groups[1].Value}.{match.Groups[2].Value}";
             if (!values.TryGetValue(key, out var value))
-                throw new InvalidDataException($"Не найдено значение для SVG-переменной: {key}");
-
+                throw new InvalidDataException($"Не найдено значение для SVG-переменной {key} в {relativePath}");
             return value;
         });
-
         if (svgText.Contains("{{", StringComparison.Ordinal))
-            throw new InvalidDataException("В собранной SVG-сцене остались неразрешённые переменные.");
-
+            throw new InvalidDataException($"В SVG-объекте {relativePath} остались неразрешённые переменные.");
         return svgText;
     }
 
