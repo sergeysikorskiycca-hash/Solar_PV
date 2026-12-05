@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1409" height="905" viewBox="0 0 1409 905">
 <defs><marker id="flow-from-grid-arrow" markerWidth="{{style.arrow.marker-size}}" markerHeight="{{style.arrow.marker-size}}" refX="{{style.arrow.reference-x}}" refY="{{style.arrow.reference-y}}" orient="auto"><path d="M0 0L6 3L0 6Z" fill="{{workspace.flows.grid}}"/></marker></defs>
-<path id="flow-from-grid" d="M1130 331H865" stroke="{{workspace.flows.grid}}" stroke-width="{{style.line.flow-grid}}" fill="none" marker-end="url(#flow-from-grid-arrow)"/>
+<path id="flow-from-grid" d="M1145 331H880" stroke="{{workspace.flows.grid}}" stroke-width="{{style.line.flow-grid}}" fill="none" marker-end="url(#flow-from-grid-arrow)"/>
 </svg>
