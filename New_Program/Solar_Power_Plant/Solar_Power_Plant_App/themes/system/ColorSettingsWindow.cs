@@ -192,7 +192,7 @@ internal sealed class ColorSettingsWindow : Window
         var group = key.Split('.')[0];
         return group switch
         {
-            "window" => "Главное окно",
+            "window" => "Окна и основной текст",
             "menu" => "Меню",
             "navigation" => "Общие поверхности",
             "surface" => "Общие поверхности",
