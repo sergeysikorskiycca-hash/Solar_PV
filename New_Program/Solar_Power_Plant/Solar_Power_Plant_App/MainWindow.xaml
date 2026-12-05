@@ -64,6 +64,9 @@
                 <Separator/>
                 <MenuItem Header="Корзина объектов..." Click="OpenTrash_Click"/>
             </MenuItem>
+            <MenuItem Header="_Настройки">
+                <MenuItem Header="Цвета интерфейса..." Click="OpenColorSettings_Click"/>
+            </MenuItem>
             <MenuItem Header="_Справка">
                 <MenuItem Header="Обновление программы..." Click="Update_Click"/>
                 <Separator/>

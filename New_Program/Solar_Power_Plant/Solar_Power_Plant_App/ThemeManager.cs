@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
@@ -7,34 +8,51 @@ namespace SolarPowerPlant;
 
 internal static class ThemeManager
 {
+    private static readonly HashSet<string> AppliedResourceKeys = new(StringComparer.Ordinal);
+
     public static void ApplySystemPalette(ResourceDictionary resources, string palettePath)
     {
-        var values = ReadPalette(palettePath);
+        var values = ReadSystemPalette(palettePath);
+        var brushes = new Dictionary<string, SolidColorBrush>(StringComparer.Ordinal);
 
-        resources["SystemWindowBackground"] = CreateBrush(values, "window.background");
-        resources["SystemWindowText"] = CreateBrush(values, "window.text");
-        resources["SystemBorderBrush"] = CreateBrush(values, "window.border");
-        resources["SystemMenuBackground"] = CreateBrush(values, "menu.background");
-        resources["SystemMenuText"] = CreateBrush(values, "menu.text");
-        resources["SystemMenuHover"] = CreateBrush(values, "menu.hover");
-        resources["SystemNavigationBackground"] = CreateBrush(values, "navigation.background");
-        resources["SystemNavigationText"] = CreateBrush(values, "navigation.text");
-        resources["SystemNavigationSelected"] = CreateBrush(values, "navigation.selected");
-        resources["SystemNavigationHover"] = CreateBrush(values, "navigation.hover");
-        resources["SystemWorkspaceBackground"] = CreateBrush(values, "workspace.background");
-        resources["SystemWorkspaceText"] = CreateBrush(values, "workspace.text");
-        resources["SystemStatusBackground"] = CreateBrush(values, "status.background");
-        resources["SystemStatusText"] = CreateBrush(values, "status.text");
+        foreach (var (key, value) in values.OrderBy(item => item.Key, StringComparer.Ordinal))
+        {
+            if (ColorConverter.ConvertFromString(value) is not Color color)
+                throw new InvalidDataException($"Некорректное значение системной палитры: {key}");
+
+            var resourceKey = ToResourceKey(key);
+            if (brushes.ContainsKey(resourceKey))
+                throw new InvalidDataException($"Несколько ключей системной палитры преобразуются в один ресурс WPF: {resourceKey}");
+
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            brushes.Add(resourceKey, brush);
+        }
+
+        foreach (var oldKey in AppliedResourceKeys)
+            resources.Remove(oldKey);
+
+        AppliedResourceKeys.Clear();
+        foreach (var (key, brush) in brushes)
+        {
+            resources[key] = brush;
+            AppliedResourceKeys.Add(key);
+        }
     }
 
-    private static Dictionary<string, string> ReadPalette(string path)
+    internal static IReadOnlyDictionary<string, string> ReadSystemPalette(string path)
     {
         if (!File.Exists(path))
             throw new FileNotFoundException("Не найдена обязательная системная палитра.", path);
 
         using var document = JsonDocument.Parse(File.ReadAllText(path));
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Корень системной палитры должен быть JSON-объектом.");
+
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         Flatten(document.RootElement, string.Empty, result);
+        if (result.Count == 0)
+            throw new InvalidDataException("Системная палитра не содержит цветовых параметров.");
 
         return result;
     }
@@ -52,25 +70,33 @@ internal static class ThemeManager
             return;
         }
 
-        if (element.ValueKind == JsonValueKind.String)
-        {
-            result[prefix] = element.GetString() ?? throw new InvalidDataException($"Пустое значение палитры: {prefix}");
-            return;
-        }
+        if (element.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException($"Цветовая переменная должна быть строкой: {prefix}");
 
-        throw new InvalidDataException($"Цветовая переменная должна быть строкой: {prefix}");
+        result[prefix] = element.GetString()
+            ?? throw new InvalidDataException($"Пустое значение палитры: {prefix}");
     }
 
-    private static SolidColorBrush CreateBrush(IReadOnlyDictionary<string, string> values, string key)
+    private static string ToResourceKey(string paletteKey)
     {
-        if (!values.TryGetValue(key, out var value))
-            throw new InvalidDataException($"В системной палитре отсутствует обязательный ключ: {key}");
+        var builder = new StringBuilder("System");
+        var capitalizeNext = true;
 
-        if (ColorConverter.ConvertFromString(value) is not Color color)
-            throw new InvalidDataException($"Некорректное значение системной палитры: {key}");
+        foreach (var character in paletteKey)
+        {
+            if (!char.IsLetterOrDigit(character))
+            {
+                capitalizeNext = true;
+                continue;
+            }
 
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
+            builder.Append(capitalizeNext ? char.ToUpperInvariant(character) : character);
+            capitalizeNext = false;
+        }
+
+        if (builder.Length == "System".Length)
+            throw new InvalidDataException($"Некорректное имя ключа системной палитры: {paletteKey}");
+
+        return builder.ToString();
     }
 }
