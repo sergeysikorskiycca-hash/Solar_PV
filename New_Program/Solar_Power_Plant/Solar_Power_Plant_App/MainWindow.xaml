@@ -18,6 +18,20 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{DynamicResource SystemMenuBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SystemMenuText}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemBorderBrush}"/>
+            <Setter Property="Padding" Value="7,5"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SystemMenuHover}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SystemNavigationSelected}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <Style TargetType="{x:Type TreeViewItem}">
             <Setter Property="Background" Value="{DynamicResource SystemNavigationBackground}"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemNavigationText}"/>
