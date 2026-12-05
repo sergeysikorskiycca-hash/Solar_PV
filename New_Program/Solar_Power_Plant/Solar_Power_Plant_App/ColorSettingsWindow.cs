@@ -147,7 +147,7 @@ internal sealed class ColorSettingsWindow : Window
                     Height = 1,
                     Margin = new Thickness(0, 3, 0, 3)
                 };
-                separator.SetResourceReference(BackgroundProperty, "SystemBorderBrush");
+                separator.SetResourceReference(Border.BackgroundProperty, "SystemBorderBrush");
 
                 groups.Children.Add(row);
                 groups.Children.Add(separator);
@@ -180,7 +180,7 @@ internal sealed class ColorSettingsWindow : Window
 
             var key = columns[1].Trim().Trim('`');
             var description = columns[3].Trim();
-            if (key.Contains('.', StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(description))
+            if (key.Contains('.') && !string.IsNullOrWhiteSpace(description))
                 result[key] = description;
         }
 
