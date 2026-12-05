@@ -195,6 +195,8 @@ internal sealed class ColorSettingsWindow : Window
             "window" => "Главное окно",
             "menu" => "Меню",
             "navigation" => "Общие поверхности",
+            "surface" => "Общие поверхности",
+            "selection" => "Подсветка и выделение",
             "workspace" => "Общие поверхности",
             "status" => "Строка состояния",
             _ => "Другие элементы интерфейса"
