@@ -37,9 +37,6 @@ Solar_Power_Plant/
 │   ├── App.xaml.cs
 │   ├── MainWindow.xaml
 │   ├── MainWindow.xaml.cs
-│   ├── MainWindow.ColorSettings.cs
-│   ├── ThemeManager.cs
-│   ├── ColorSettingsWindow.cs
 │   ├── SceneComposer.cs
 │   ├── ObjectTrashService.cs
 │   ├── UserObjectService.cs
