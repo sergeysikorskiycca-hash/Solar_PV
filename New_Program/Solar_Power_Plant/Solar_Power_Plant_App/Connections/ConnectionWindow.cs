@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using SolarPowerPlant;
 using SolarPowerPlant.Connections.Core;
 using SolarPowerPlant.Connections.Transports.USB;
 
@@ -214,14 +215,14 @@ public sealed class ConnectionWindow : Window
     {
         if (_manualMode.IsChecked == true && _portList.SelectedItem is not UsbSerialPortInfo)
         {
-            MessageBox.Show(this, "Выберите COM-порт из списка.", Title,
+            SystemDialog.Show(this, "Выберите COM-порт из списка.", Title,
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         if (_automaticMode.IsChecked == true && _portList.SelectedItem is not UsbSerialPortInfo)
         {
-            MessageBox.Show(this, "Автоматически определить подходящий порт пока не удалось. Выберите его вручную.",
+            SystemDialog.Show(this, "Автоматически определить подходящий порт пока не удалось. Выберите его вручную.",
                 Title, MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -248,7 +249,7 @@ public sealed class ConnectionWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, "Не удалось сохранить настройки подключения:" +
+            SystemDialog.Show(this, "Не удалось сохранить настройки подключения:" +
                 Environment.NewLine + exception.Message, Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
