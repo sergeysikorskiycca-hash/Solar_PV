@@ -35,7 +35,7 @@ internal sealed class ColorSettingsWindow : Window
 
         var header = new TextBlock
         {
-            Text = "Выберите, какие части окна нужно перекрасить. Нажмите на образец цвета справа — откроется стандартная палитра Windows.",
+            Text = "Здесь собраны 10 общих цветов всего интерфейса. Каждый параметр применяется ко всем однотипным элементам во всех окнах.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 14),
             FontSize = 14
@@ -193,9 +193,9 @@ internal sealed class ColorSettingsWindow : Window
         return group switch
         {
             "window" => "Главное окно",
-            "menu" => "Верхнее меню",
-            "navigation" => "Панель навигации",
-            "workspace" => "Рабочая область",
+            "menu" => "Меню",
+            "navigation" => "Общие поверхности",
+            "workspace" => "Общие поверхности",
             "status" => "Строка состояния",
             _ => "Другие элементы интерфейса"
         };
@@ -230,8 +230,8 @@ internal sealed class ColorSettingsWindow : Window
             Padding = new Thickness(10, 7, 10, 7),
             MinWidth = 112
         };
-        button.SetResourceReference(Control.BackgroundProperty, "SystemMenuBackground");
-        button.SetResourceReference(Control.ForegroundProperty, "SystemMenuText");
+        button.SetResourceReference(Control.BackgroundProperty, "SystemSurfaceBackground");
+        button.SetResourceReference(Control.ForegroundProperty, "SystemSurfaceText");
         button.SetResourceReference(Control.BorderBrushProperty, "SystemBorderBrush");
         return button;
     }
