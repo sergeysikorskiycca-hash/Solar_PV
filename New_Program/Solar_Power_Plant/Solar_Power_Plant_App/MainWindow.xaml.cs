@@ -82,7 +82,7 @@ public partial class MainWindow : Window
 
                 _sceneObjects.Add(new SceneObjectState(
                     layer.Id, layer.RelativePath, layer.DisplayName, displayName,
-                    layer.Selectable, svg, picture));
+                    layer.Selectable, layer.HitBounds, svg, picture));
             }
             catch
             {
@@ -177,7 +177,7 @@ public partial class MainWindow : Window
             canvas.DrawPicture(sceneObject.Picture);
 
         if (_selectedObject is not null)
-            DrawSelection(canvas, _selectedObject.Picture.CullRect);
+            DrawSelection(canvas, _selectedObject.HitBounds);
         canvas.Restore();
     }
 
@@ -247,16 +247,8 @@ public partial class MainWindow : Window
         var sceneY = (float)(position.Y / SceneCanvas.ActualHeight * SceneHeight);
 
         var hit = _sceneObjects
-            .Select((item, index) => new
-            {
-                Item = item,
-                Index = index,
-                Bounds = ExpandHitBounds(item.Picture.CullRect, item.RelativePath)
-            })
-            .Where(candidate => candidate.Item.Selectable && candidate.Bounds.Contains(sceneX, sceneY))
-            .OrderByDescending(candidate => IsEquipment(candidate.Item.RelativePath) ? 2 : 1)
-            .ThenByDescending(candidate => candidate.Index)
-            .Select(candidate => candidate.Item)
+            .Where(item => item.Selectable && item.HitBounds.Contains(sceneX, sceneY))
+            .OrderByDescending(item => _sceneObjects.IndexOf(item))
             .FirstOrDefault();
 
         if (hit is null)
@@ -265,15 +257,6 @@ public partial class MainWindow : Window
         SelectObject(hit);
         e.Handled = true;
     }
-
-    private static SKRect ExpandHitBounds(SKRect bounds, string relativePath)
-    {
-        var margin = relativePath.Contains("Energy_Flow_", StringComparison.OrdinalIgnoreCase) ? 12 : 3;
-        return new SKRect(bounds.Left - margin, bounds.Top - margin, bounds.Right + margin, bounds.Bottom + margin);
-    }
-
-    private static bool IsEquipment(string relativePath) =>
-        !relativePath.Contains("Energy_Flow_", StringComparison.OrdinalIgnoreCase);
 
     private void SelectObject(SceneObjectState? sceneObject)
     {
@@ -391,6 +374,7 @@ public partial class MainWindow : Window
         string defaultName,
         string displayName,
         bool selectable,
+        SKRect hitBounds,
         SKSvg svg,
         SKPicture picture)
     {
@@ -399,6 +383,7 @@ public partial class MainWindow : Window
         public string DefaultName { get; } = defaultName;
         public string DisplayName { get; set; } = displayName;
         public bool Selectable { get; } = selectable;
+        public SKRect HitBounds { get; } = hitBounds;
         public SKSvg Svg { get; } = svg;
         public SKPicture Picture { get; } = picture;
         public TreeViewItem? TreeItem { get; set; }
