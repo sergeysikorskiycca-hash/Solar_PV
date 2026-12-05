@@ -147,7 +147,7 @@ internal sealed class ColorSettingsWindow : Window
         }
         else
         {
-            input.ToolTip = "Введите корректный цвет, например #20252b.";
+            input.ToolTip = "Введите корректное значение цвета.";
         }
     }
 

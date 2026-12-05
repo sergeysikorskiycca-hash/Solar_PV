@@ -24,6 +24,8 @@ REQUIRED_FILES = [
     APP / "MainWindow.xaml",
     APP / "MainWindow.xaml.cs",
     APP / "ThemeManager.cs",
+    APP / "ColorSettingsWindow.cs",
+    APP / "MainWindow.ColorSettings.cs",
     APP / "SceneComposer.cs",
     APP / "ObjectTrashService.cs",
     APP / "UserObjectService.cs",
@@ -208,6 +210,7 @@ def main() -> int:
             'Click="DeleteSelectedObject_Click"',
             'Click="OpenTrash_Click"',
             'Click="AddObject_Click"',
+            'Click="OpenColorSettings_Click"',
             'Click="EditSelectedObject_Click"',
             'MouseMove="SceneCanvas_MouseMove"',
             'MouseLeftButtonUp="SceneCanvas_MouseLeftButtonUp"',
@@ -241,6 +244,18 @@ def main() -> int:
         ]:
             if required_behavior not in main_code:
                 fail(f"В главном окне отсутствует механизм работы с объектами: {required_behavior}")
+        color_settings = (APP / "ColorSettingsWindow.cs").read_text(encoding="utf-8")
+        if "ThemeManager.ReadSystemPalette" not in color_settings or "OrderBy(item => item.Key" not in color_settings:
+            fail("Редактор системных цветов не загружает динамический список ключей палитры.")
+        if "parent[segments[^1]] = JsonValue.Create(value)" not in color_settings:
+            fail("Редактор системных цветов не сохраняет значения в исходную структуру JSON.")
+        color_menu = (APP / "MainWindow.ColorSettings.cs").read_text(encoding="utf-8")
+        if "OpenColorSettings_Click" not in color_menu or "ColorSettingsWindow" not in color_menu:
+            fail("Пункт меню настроек цветов не связан с окном редактора.")
+        theme_manager = (APP / "ThemeManager.cs").read_text(encoding="utf-8")
+        if "ToResourceKey" not in theme_manager or "AppliedResourceKeys" not in theme_manager:
+            fail("ThemeManager не формирует ресурсы WPF из всех ключей системной палитры.")
+
         scene_composer = (APP / "SceneComposer.cs").read_text(encoding="utf-8")
         if "ParseHitBounds" not in scene_composer or "data-hit-box" not in scene_composer:
             fail("SceneComposer не обрабатывает области выбора объектов из манифеста.")
