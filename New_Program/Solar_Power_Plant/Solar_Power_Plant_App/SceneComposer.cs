@@ -27,11 +27,22 @@ internal static class SceneComposer
 
         foreach (var layer in root.Descendants().Where(element => element.Attribute("data-object") is not null).ToList())
         {
-            var relativePath = layer.Attribute("data-object")!.Value.Replace('/', Path.DirectorySeparatorChar);
-            var objectPath = Path.GetFullPath(Path.Combine(projectRoot, relativePath));
+            var relativePath = layer.Attribute("data-object")!.Value.Trim();
+            if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
+                throw new InvalidDataException("Путь SVG-объекта должен быть относительным путём внутри папки проекта.");
 
-            if (!objectPath.StartsWith(Path.GetFullPath(projectRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Путь SVG-объекта выходит за пределы папки проекта.");
+            var normalizedProjectRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectRoot));
+            var objectPath = Path.GetFullPath(Path.Combine(normalizedProjectRoot, relativePath));
+            var pathFromProjectRoot = Path.GetRelativePath(normalizedProjectRoot, objectPath);
+
+            // Проверяем относительный путь, а не StartsWith(root + separator):
+            // последний вариант ошибочно отклоняет корректные пути, если root уже оканчивается разделителем.
+            if (pathFromProjectRoot == ".." ||
+                pathFromProjectRoot.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                Path.IsPathRooted(pathFromProjectRoot))
+                throw new InvalidDataException($"Путь SVG-объекта выходит за пределы папки проекта: {relativePath}");
+
+            relativePath = pathFromProjectRoot;
 
             if (!File.Exists(objectPath))
                 throw new FileNotFoundException("Не найден SVG-файл одного из объектов сцены.", objectPath);
