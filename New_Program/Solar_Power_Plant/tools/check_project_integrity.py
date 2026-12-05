@@ -198,7 +198,7 @@ def main() -> int:
             "SceneComposer.BuildLayers",
             "DrawRaisedObject",
             "SKBlendMode.SrcIn",
-            "Translate(-6, -6)",
+            "Translate(-8, -8)",
             'GetProperty("shadow").GetProperty("color")',
             "SaveObjectNames",
             "object-names.json",
