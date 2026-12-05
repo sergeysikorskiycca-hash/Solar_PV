@@ -317,6 +317,9 @@ public partial class MainWindow : Window
         if (newName.Length > 80)
             newName = newName[..80];
 
+        var previousName = _selectedObject.DisplayName;
+        var hadPreviousSavedName = _objectNames.TryGetValue(_selectedObject.Id, out var previousSavedName);
+
         _selectedObject.DisplayName = newName;
         _objectNames[_selectedObject.Id] = newName;
         if (_selectedObject.TreeItem is not null)
@@ -331,6 +334,16 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
+            _selectedObject.DisplayName = previousName;
+            if (hadPreviousSavedName)
+                _objectNames[_selectedObject.Id] = previousSavedName!;
+            else
+                _objectNames.Remove(_selectedObject.Id);
+            if (_selectedObject.TreeItem is not null)
+                _selectedObject.TreeItem.Header = previousName;
+            SelectedObjectName.Text = previousName;
+            ObjectNameInput.Text = previousName;
+
             MessageBox.Show("Не удалось сохранить название объекта рядом с программой:" +
                             Environment.NewLine + exception.Message,
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
