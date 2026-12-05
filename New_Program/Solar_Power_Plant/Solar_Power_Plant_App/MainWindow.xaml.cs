@@ -185,8 +185,8 @@ public partial class MainWindow : Window
         using var shadowPaint = new SKPaint
         {
             IsAntialias = true,
-            ColorFilter = shadowFilter,
-            Alpha = 190
+            Color = new SKColor(255, 255, 255, 190),
+            ColorFilter = shadowFilter
         };
 
         // Силуэт остаётся в исходном положении, а сам объект приподнимается на 8 пикселей.
