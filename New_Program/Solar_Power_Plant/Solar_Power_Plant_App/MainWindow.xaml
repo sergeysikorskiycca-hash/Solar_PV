@@ -21,7 +21,7 @@
         <Style TargetType="{x:Type TreeViewItem}">
             <Setter Property="Background" Value="{DynamicResource SystemNavigationBackground}"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemNavigationText}"/>
-            <Setter Property="Padding" Value="3,2"/>
+            <Setter Property="Padding" Value="3,3"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="{DynamicResource SystemNavigationHover}"/>
@@ -81,7 +81,7 @@
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="225"/>
+                <ColumnDefinition Width="260"/>
                 <ColumnDefinition Width="5"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
@@ -93,28 +93,48 @@
                     Padding="7">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top"
-                               Text="Навигация проекта"
+                               Text="Объекты сцены"
                                FontWeight="SemiBold"
                                Margin="4,3,4,10"
                                Foreground="{DynamicResource SystemNavigationText}"/>
-                    <TreeView x:Name="ProjectTree"
+                    <Border x:Name="ObjectDetailsPanel"
+                            DockPanel.Dock="Bottom"
+                            Visibility="Collapsed"
+                            Margin="0,10,0,0"
+                            Padding="9"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource SystemBorderBrush}"
+                            Background="{DynamicResource SystemWindowBackground}">
+                        <StackPanel>
+                            <TextBlock Text="Выбранный объект"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,9"
+                                       Foreground="{DynamicResource SystemWindowText}"/>
+                            <TextBlock x:Name="SelectedObjectName"
+                                       Text="Объект"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,8"
+                                       Foreground="{DynamicResource SystemWindowText}"/>
+                            <TextBlock Text="Новое название"
+                                       Margin="0,0,0,4"
+                                       Foreground="{DynamicResource SystemWindowText}"/>
+                            <TextBox x:Name="ObjectNameInput"
+                                     Padding="5,4"
+                                     Background="{DynamicResource SystemNavigationBackground}"
+                                     Foreground="{DynamicResource SystemNavigationText}"
+                                     BorderBrush="{DynamicResource SystemBorderBrush}"
+                                     KeyDown="ObjectNameInput_KeyDown"/>
+                            <Button Content="Переименовать"
+                                    Margin="0,8,0,0"
+                                    Padding="7,5"
+                                    Click="RenameObject_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <TreeView x:Name="ObjectTree"
                               Background="{DynamicResource SystemNavigationBackground}"
                               Foreground="{DynamicResource SystemNavigationText}"
                               BorderThickness="0"
-                              SelectedItemChanged="ProjectTree_SelectedItemChanged">
-                        <TreeViewItem Header="Solar Power Plant" IsExpanded="True">
-                            <TreeViewItem Header="Энергетическая схема" IsSelected="True"/>
-                            <TreeViewItem Header="Дом — потребитель"/>
-                            <TreeViewItem Header="Солнечные панели">
-                                <TreeViewItem Header="Массив 1"/>
-                                <TreeViewItem Header="Массив 2"/>
-                            </TreeViewItem>
-                            <TreeViewItem Header="Инвертор"/>
-                            <TreeViewItem Header="Аккумулятор"/>
-                            <TreeViewItem Header="Электросеть"/>
-                            <TreeViewItem Header="Потоки энергии"/>
-                        </TreeViewItem>
-                    </TreeView>
+                              SelectedItemChanged="ObjectTree_SelectedItemChanged"/>
                 </DockPanel>
             </Border>
 
@@ -125,6 +145,7 @@
                     ClipToBounds="True">
                 <skia:SKElement x:Name="SceneCanvas"
                                 PaintSurface="SceneCanvas_PaintSurface"
+                                MouseLeftButtonDown="SceneCanvas_MouseLeftButtonDown"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"/>
             </Border>
