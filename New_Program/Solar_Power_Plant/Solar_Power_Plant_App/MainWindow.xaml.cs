@@ -504,13 +504,13 @@ public partial class MainWindow : Window
         if (_userObjects is null)
             return;
 
-        var definition = _userObjects.CreateDefault();
-        var window = new ObjectEditorWindow(definition, true) { Owner = this };
-        if (window.ShowDialog() != true || window.Result is null)
-            return;
-
         try
         {
+            var definition = _userObjects.CreateDefault();
+            var window = new ObjectEditorWindow(definition, true) { Owner = this };
+            if (window.ShowDialog() != true || window.Result is null)
+                return;
+
             _userObjects.Save(window.Result);
             ReloadScene();
             SelectObject(_sceneObjects.FirstOrDefault(item => item.Id == window.Result.Id));
@@ -518,7 +518,8 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Не удалось создать объект:" + Environment.NewLine + exception.Message,
+            MessageBox.Show("Не удалось открыть редактор или создать объект:" +
+                            Environment.NewLine + exception.Message,
                 "Solar Power Plant", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
