@@ -81,7 +81,7 @@ def main() -> int:
             if not object_path.is_file():
                 raise ValueError(f"Не найден SVG-объект: {relative}")
             svg_text = object_path.read_text(encoding="utf-8")
-            for namespace, key in re.findall(r"\\{\\{(workspace|style)\\.([a-zA-Z0-9_.-]+)\\}\\}", svg_text):
+            for namespace, key in re.findall(r"\{\{(workspace|style)\.([a-zA-Z0-9_.-]+)\}\}", svg_text):
                 registry = workspace if namespace == "workspace" else styles
                 if key not in registry:
                     raise ValueError(f"Неизвестная переменная {namespace}.{key} в {relative}")
