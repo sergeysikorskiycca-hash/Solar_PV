@@ -126,24 +126,22 @@ def main() -> int:
         if missing_objects:
             fail("В манифесте отсутствуют обязательные объекты: " + ", ".join(missing_objects))
 
-        expected_selectable = {
-            "House.svg", "Power_Grid.svg", "Inverter.svg",
-            "Solar_Panel_1.svg", "Solar_Panel_2.svg", "Battery.svg",
-        }
+        expected_selectable = EXPECTED_OBJECTS - {"Background.svg"}
         selectable = set()
         for layer in layers:
             object_name = Path(layer.attrib["data-object"].replace("\\\\", "/")).name
             hit_box = layer.attrib.get("data-hit-box")
             if hit_box:
-                parts = [part.strip() for part in hit_box.split(",")]
-                if len(parts) != 4:
-                    fail(f"Область выбора должна содержать x,y,width,height: {object_name}")
-                try:
-                    x, y, width, height = (float(part) for part in parts)
-                except ValueError:
-                    fail(f"Область выбора содержит нечисловые координаты: {object_name}")
-                if width <= 0 or height <= 0:
-                    fail(f"Область выбора имеет нулевой или отрицательный размер: {object_name}")
+                for box in hit_box.split(";"):
+                    parts = [part.strip() for part in box.split(",")]
+                    if len(parts) != 4:
+                        fail(f"Область выбора должна содержать x,y,width,height: {object_name}")
+                    try:
+                        x, y, width, height = (float(part) for part in parts)
+                    except ValueError:
+                        fail(f"Область выбора содержит нечисловые координаты: {object_name}")
+                    if width <= 0 or height <= 0:
+                        fail(f"Область выбора имеет нулевой или отрицательный размер: {object_name}")
                 selectable.add(object_name)
         if selectable != expected_selectable:
             fail("Набор областей выбора объектов не совпадает с ожидаемым: " +
