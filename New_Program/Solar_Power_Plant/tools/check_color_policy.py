@@ -13,6 +13,14 @@ APP = ROOT / "Solar_Power_Plant_App"
 SYSTEM_JSON = APP / "themes" / "system" / "colors.json"
 WORKSPACE_JSON = APP / "themes" / "workspace" / "colors.json"
 SYSTEM_README = APP / "themes" / "system" / "README.md"
+SYSTEM_STYLES = APP / "themes" / "system" / "SystemStyles.xaml"
+SYSTEM_KEYS = {
+    "window.background", "window.text",
+    "surface.background", "surface.text", "surface.border",
+    "menu.background", "menu.text",
+    "selection.background", "selection.text",
+    "status.background",
+}
 WORKSPACE_README = APP / "themes" / "workspace" / "README.md"
 STYLE_JSON = ROOT / "Styles" / "styles.json"
 MANIFEST = ROOT / "energy_map_viewer.svg"
@@ -61,7 +69,22 @@ def main() -> int:
         system = load_json(SYSTEM_JSON)
         workspace = load_json(WORKSPACE_JSON)
         styles = load_json(STYLE_JSON)
+        if set(system) != SYSTEM_KEYS:
+            raise ValueError("SYSTEM_THEME должен содержать ровно 10 общих параметров оформления.")
         check_documented_keys(system, SYSTEM_README)
+
+        if not SYSTEM_STYLES.is_file():
+            raise ValueError("В themes/system отсутствует SystemStyles.xaml")
+        styles_xaml = SYSTEM_STYLES.read_text(encoding="utf-8")
+        for control in ("Window", "Button", "TextBox", "ComboBox", "ComboBoxItem",
+                        "ListBox", "ListBoxItem", "TreeView", "TreeViewItem", "Menu",
+                        "MenuItem", "ContextMenu", "ToolTip", "StatusBar", "ScrollBar",
+                        "Separator"):
+            marker = 'TargetType="{x:Type ' + control + '}"'
+            if marker not in styles_xaml:
+                raise ValueError(f"В общей таблице стилей отсутствует {control}")
+        if "themes/system/SystemStyles.xaml" not in (APP / "App.xaml").read_text(encoding="utf-8"):
+            raise ValueError("Общие системные стили не подключены из App.xaml")
         check_documented_keys(workspace, WORKSPACE_README)
 
         style_text = STYLE_JSON.read_text(encoding="utf-8")
