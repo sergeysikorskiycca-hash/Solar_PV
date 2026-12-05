@@ -181,57 +181,60 @@ public partial class MainWindow : Window
         canvas.Restore();
     }
 
-    private void DrawSelection(SKCanvas canvas, SKRect objectBounds)
+    private void DrawSelection(SKCanvas canvas, IReadOnlyList<SKRect> objectBounds)
     {
-        var bounds = new SKRect(
-            objectBounds.Left - 10,
-            objectBounds.Top - 10,
-            objectBounds.Right + 10,
-            objectBounds.Bottom + 10);
-
-        using (var glowWide = new SKPaint
+        foreach (var objectBound in objectBounds)
         {
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = 20,
-            Color = WithAlpha(_selectionGlow, 38)
-        })
-            canvas.DrawRoundRect(bounds, 16, 16, glowWide);
+            var bounds = new SKRect(
+                objectBound.Left - 8,
+                objectBound.Top - 8,
+                objectBound.Right + 8,
+                objectBound.Bottom + 8);
 
-        using (var glowTight = new SKPaint
-        {
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = 9,
-            Color = WithAlpha(_selectionGlow, 105)
-        })
-            canvas.DrawRoundRect(bounds, 16, 16, glowTight);
+            using (var glowWide = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 18,
+                Color = WithAlpha(_selectionGlow, 38)
+            })
+                canvas.DrawRoundRect(bounds, 12, 12, glowWide);
 
-        using (var surface = new SKPaint
-        {
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill,
-            Color = WithAlpha(_selectionFill, 34)
-        })
-            canvas.DrawRoundRect(bounds, 16, 16, surface);
+            using (var glowTight = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 8,
+                Color = WithAlpha(_selectionGlow, 105)
+            })
+                canvas.DrawRoundRect(bounds, 12, 12, glowTight);
 
-        using (var outline = new SKPaint
-        {
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = 3,
-            Color = _selectionOutline
-        })
-            canvas.DrawRoundRect(bounds, 16, 16, outline);
+            using (var surface = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Fill,
+                Color = WithAlpha(_selectionFill, 34)
+            })
+                canvas.DrawRoundRect(bounds, 12, 12, surface);
 
-        var topEdge = new SKRect(bounds.Left + 8, bounds.Top + 3, bounds.Right - 8, bounds.Top + 6);
-        using var highlight = new SKPaint
-        {
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill,
-            Color = WithAlpha(_selectionOutline, 190)
-        };
-        canvas.DrawRoundRect(topEdge, 2, 2, highlight);
+            using (var outline = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 3,
+                Color = _selectionOutline
+            })
+                canvas.DrawRoundRect(bounds, 12, 12, outline);
+
+            var topEdge = new SKRect(bounds.Left + 8, bounds.Top + 3, bounds.Right - 8, bounds.Top + 6);
+            using var highlight = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Fill,
+                Color = WithAlpha(_selectionOutline, 190)
+            };
+            canvas.DrawRoundRect(topEdge, 2, 2, highlight);
+        }
     }
 
     private static SKColor WithAlpha(SKColor color, byte alpha) =>
@@ -247,8 +250,9 @@ public partial class MainWindow : Window
         var sceneY = (float)(position.Y / SceneCanvas.ActualHeight * SceneHeight);
 
         var hit = _sceneObjects
-            .Where(item => item.Selectable && item.HitBounds.Contains(sceneX, sceneY))
-            .OrderByDescending(item => _sceneObjects.IndexOf(item))
+            .Where(item => item.Selectable && item.HitBounds.Any(bounds => bounds.Contains(sceneX, sceneY)))
+            .OrderByDescending(item => item.RelativePath.Contains("Energy_Flow_", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+            .ThenByDescending(item => _sceneObjects.IndexOf(item))
             .FirstOrDefault();
 
         if (hit is null)
@@ -374,7 +378,7 @@ public partial class MainWindow : Window
         string defaultName,
         string displayName,
         bool selectable,
-        SKRect hitBounds,
+        IReadOnlyList<SKRect> hitBounds,
         SKSvg svg,
         SKPicture picture)
     {
@@ -383,7 +387,7 @@ public partial class MainWindow : Window
         public string DefaultName { get; } = defaultName;
         public string DisplayName { get; set; } = displayName;
         public bool Selectable { get; } = selectable;
-        public SKRect HitBounds { get; } = hitBounds;
+        public IReadOnlyList<SKRect> HitBounds { get; } = hitBounds;
         public SKSvg Svg { get; } = svg;
         public SKPicture Picture { get; } = picture;
         public TreeViewItem? TreeItem { get; set; }
