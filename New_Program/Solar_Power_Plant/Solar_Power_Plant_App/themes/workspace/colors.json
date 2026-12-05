@@ -92,5 +92,10 @@
     "solar_2": "#087bff",
     "battery_red": "#f02b20",
     "battery_green": "#13b944"
+  },
+  "selection": {
+    "glow": "#4DA8FF",
+    "outline": "#E7F5FF",
+    "fill": "#4DA8FF"
   }
 }
