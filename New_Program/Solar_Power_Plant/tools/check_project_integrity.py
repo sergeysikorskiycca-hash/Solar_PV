@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Read-only integrity gate for Solar Power Plant before compilation."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "Solar_Power_Plant_App"
+REQUIRED_FILES = [
+    ROOT / "README.md",
+    ROOT / "COLOR_ARCHITECTURE.md",
+    ROOT / "Запуск Solar Power Plant.cmd",
+    ROOT / "energy_map_viewer.svg",
+    ROOT / "energy_map_illustration.svg",
+    ROOT / "Styles" / "styles.json",
+    APP / "Solar_Power_Plant.csproj",
+    APP / "App.xaml",
+    APP / "MainWindow.xaml",
+    APP / "ThemeManager.cs",
+    APP / "SceneComposer.cs",
+    APP / "themes" / "system" / "colors.json",
+    APP / "themes" / "system" / "README.md",
+    APP / "themes" / "workspace" / "colors.json",
+    APP / "themes" / "workspace" / "README.md",
+]
+TOKEN = re.compile(r"\{\{(workspace|style)\.([a-zA-Z0-9_.-]+)\}\}")
+EXPECTED_OBJECTS = {
+    "Background.svg", "House.svg", "Solar_Panel_1.svg", "Solar_Panel_2.svg",
+    "Inverter.svg", "Battery.svg", "Power_Grid.svg",
+    "Energy_Flow_House.svg", "Energy_Flow_Grid.svg",
+    "Energy_Flow_Solar_1.svg", "Energy_Flow_Solar_2.svg",
+    "Energy_Flow_Battery_Red.svg", "Energy_Flow_Battery_Green.svg",
+}
+
+
+def fail(message: str) -> None:
+    raise ValueError(message)
+
+
+def flatten(value: object, prefix: str = "") -> dict[str, object]:
+    result: dict[str, object] = {}
+    if isinstance(value, dict):
+        for key, child in value.items():
+            name = f"{prefix}.{key}" if prefix else key
+            result.update(flatten(child, name))
+    else:
+        result[prefix] = value
+    return result
+
+
+def read_json(path: Path) -> dict[str, object]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception as error:
+        fail(f"JSON повреждён или не читается ({path.relative_to(ROOT)}): {error}")
+    if not isinstance(value, dict):
+        fail(f"Корень JSON должен быть объектом: {path.relative_to(ROOT)}")
+    return flatten(value)
+
+
+def main() -> int:
+    try:
+        for path in REQUIRED_FILES:
+            if not path.is_file():
+                fail(f"Отсутствует обязательный файл: {path.relative_to(ROOT)}")
+
+        app_project = ET.parse(APP / "Solar_Power_Plant.csproj").getroot()
+        target = app_project.findtext(".//TargetFramework")
+        if target != "net10.0-windows":
+            fail(f"Ожидался TargetFramework net10.0-windows, найдено: {target}")
+
+        system = read_json(APP / "themes" / "system" / "colors.json")
+        workspace = read_json(APP / "themes" / "workspace" / "colors.json")
+        styles = read_json(ROOT / "Styles" / "styles.json")
+        if not system or not workspace:
+            fail("Одна из обязательных цветовых палитр пуста.")
+        if not styles:
+            fail("Файл Styles/styles.json пуст.")
+
+        manifest_path = ROOT / "energy_map_viewer.svg"
+        manifest = ET.parse(manifest_path).getroot()
+        if not manifest.tag.endswith("svg"):
+            fail("Корневой элемент energy_map_viewer.svg не является SVG.")
+
+        layers = [node for node in manifest.iter() if "data-object" in node.attrib]
+        if not layers:
+            fail("В манифесте не найдено ни одного слоя data-object.")
+
+        referenced = set()
+        for layer in layers:
+            relative = layer.attrib["data-object"].replace("\\", "/")
+            candidate = (ROOT / relative).resolve()
+            if ROOT.resolve() not in candidate.parents:
+                fail(f"Путь объекта выходит за пределы проекта: {relative}")
+            if not candidate.is_file() or candidate.suffix.lower() != ".svg":
+                fail(f"SVG-объект отсутствует или имеет неверный тип: {relative}")
+            referenced.add(candidate.name)
+            try:
+                ET.parse(candidate)
+            except Exception as error:
+                fail(f"SVG повреждён ({relative}): {error}")
+            content = candidate.read_text(encoding="utf-8")
+            for namespace, key in TOKEN.findall(content):
+                registry = workspace if namespace == "workspace" else styles
+                if key not in registry:
+                    fail(f"Неизвестная переменная {namespace}.{key} в {relative}")
+
+        missing_objects = sorted(EXPECTED_OBJECTS - referenced)
+        if missing_objects:
+            fail("В манифесте отсутствуют обязательные объекты: " + ", ".join(missing_objects))
+
+        for path in [APP / "App.xaml", APP / "MainWindow.xaml"]:
+            try:
+                ET.parse(path)
+            except Exception as error:
+                fail(f"XAML/XML повреждён ({path.relative_to(ROOT)}): {error}")
+
+        launcher = (ROOT / "Запуск Solar Power Plant.cmd").read_text(encoding="utf-8-sig")
+        if "Solar_Power_Plant.exe" not in launcher:
+            fail("Файл запуска не указывает на Solar_Power_Plant.exe.")
+
+        print("Проверка целостности проекта пройдена.")
+        print(f"Обязательных файлов: {len(REQUIRED_FILES)}")
+        print(f"SVG-объектов проверено: {len(referenced)}")
+        print(f"Ссылок на переменные проверено: {sum(len(TOKEN.findall((ROOT / 'Objects' / name).read_text(encoding='utf-8'))) for name in referenced)}")
+        print("Проверены JSON, SVG, XAML, пути объектов и файл запуска.")
+        return 0
+    except Exception as error:
+        print(f"ОШИБКА ПРОВЕРКИ ПРОЕКТА: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
