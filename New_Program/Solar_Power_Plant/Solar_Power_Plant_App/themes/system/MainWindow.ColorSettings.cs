@@ -15,7 +15,7 @@ public partial class MainWindow
         }
         catch (Exception exception)
         {
-            MessageBox.Show(
+            SystemDialog.Show(this, 
                 "Не удалось открыть настройки цветов:" + Environment.NewLine + exception.Message,
                 "Solar Power Plant",
                 MessageBoxButton.OK,
