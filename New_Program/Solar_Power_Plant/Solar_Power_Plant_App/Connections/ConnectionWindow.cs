@@ -179,6 +179,7 @@ public sealed class ConnectionWindow : Window
             _deviceScanTimer.Stop();
             _readTimer.Stop();
             CloseConnection();
+            ConnectionStatus.SetDisconnected(_settings.SelectedPortName);
         };
     }
 
@@ -200,6 +201,7 @@ public sealed class ConnectionWindow : Window
             _status.Text = "Не удалось прочитать сохранённые настройки. Используются настройки по умолчанию.";
         }
 
+        ConnectionStatus.SetSelectedPort(_settings.SelectedPortName);
         _automaticMode.IsChecked = _settings.Mode == PortSelectionMode.Automatic;
         _manualMode.IsChecked = _settings.Mode == PortSelectionMode.Manual;
         if (_automaticMode.IsChecked != true && _manualMode.IsChecked != true)
@@ -316,6 +318,7 @@ public sealed class ConnectionWindow : Window
         }
 
         _settings.SelectedPortName = port.PortName;
+        ConnectionStatus.SetSelectedPort(port.PortName);
         _deviceDetails.Text = port.IsKnownUsbUart
             ? $"USB-UART: {port.Description}"
             : $"Устройство: {port.Description}";
@@ -334,6 +337,7 @@ public sealed class ConnectionWindow : Window
         }
 
         CloseConnection();
+        ConnectionStatus.SetDisconnected(selected.PortName);
         try
         {
             var connection = new UsbSerialConnection(selected.PortName);
@@ -343,6 +347,7 @@ public sealed class ConnectionWindow : Window
             _disconnectButton.IsEnabled = true;
             _connectButton.IsEnabled = false;
             _connectionLamp.Fill = Brushes.LimeGreen;
+            ConnectionStatus.SetConnected(selected.PortName);
             _connectionState.Text = $"Порт {selected.PortName} открыт — чтение доступно";
             _status.Text = "Порт успешно открыт на скорости 115200 бод. Ожидаются данные; ответ ESP8266 по протоколу пока не проверяется.";
             _readTimer.Start();
@@ -351,6 +356,7 @@ public sealed class ConnectionWindow : Window
         {
             CloseConnection();
             _connectionLamp.Fill = Brushes.Firebrick;
+            ConnectionStatus.SetFailed(selected.PortName);
             _connectionState.Text = "Не удалось открыть порт";
             _status.Text = $"Ошибка подключения к {selected.PortName}: {exception.Message}";
         }
@@ -396,6 +402,7 @@ public sealed class ConnectionWindow : Window
     private void Disconnect(string message)
     {
         CloseConnection();
+        ConnectionStatus.SetDisconnected((_portList.SelectedItem as UsbSerialPortInfo)?.PortName ?? _settings.SelectedPortName);
         _connectionLamp.Fill = Brushes.Gray;
         _connectionState.Text = "Порт не открыт";
         _status.Text = message;
@@ -423,6 +430,7 @@ public sealed class ConnectionWindow : Window
             ? PortSelectionMode.Automatic
             : PortSelectionMode.Manual;
         _settings.SelectedPortName = selected.PortName;
+        ConnectionStatus.SetSelectedPort(selected.PortName);
 
         try
         {
