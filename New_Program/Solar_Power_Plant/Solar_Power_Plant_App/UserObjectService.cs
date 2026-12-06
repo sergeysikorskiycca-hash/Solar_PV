@@ -20,6 +20,8 @@ internal sealed class UserObjectDefinition
     public string ColorTheme { get; set; } = "blue";
     public string Shape { get; set; } = "auto";
     public string BackgroundMode { get; set; } = "theme";
+    public float TextFontSize { get; set; } = 16;
+    public float ValueFontSize { get; set; } = 24;
     public int ZIndex { get; set; }
 }
 
@@ -131,6 +133,9 @@ internal sealed class UserObjectService
             throw new InvalidDataException("Неизвестный вариант фона пользовательского объекта.");
         if (string.IsNullOrWhiteSpace(item.Name) || item.Name.Trim().Length > 80)
             throw new InvalidDataException("Название объекта должно содержать от 1 до 80 символов.");
+        if (!float.IsFinite(item.TextFontSize) || !float.IsFinite(item.ValueFontSize) ||
+            item.TextFontSize < 8 || item.TextFontSize > 72 || item.ValueFontSize < 8 || item.ValueFontSize > 96)
+            throw new InvalidDataException("Размер шрифта должен быть от 8 до 72 пунктов для текста и от 8 до 96 пунктов для показаний.");
         if (item.Text.Length > 240 || item.Value.Length > 40 || item.Unit.Length > 16)
             throw new InvalidDataException("Текст, значение или единица измерения слишком длинные.");
         if (!float.IsFinite(item.X) || !float.IsFinite(item.Y) ||
@@ -144,6 +149,8 @@ internal sealed class UserObjectService
     {
         var width = item.Width.ToString("0.##", CultureInfo.InvariantCulture);
         var height = item.Height.ToString("0.##", CultureInfo.InvariantCulture);
+        var textFontSize = item.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
+        var valueFontSize = item.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         var title = SecurityElement.Escape(item.Name) ?? "";
         var text = SecurityElement.Escape(item.Text) ?? "";
         var value = SecurityElement.Escape(item.Value) ?? "";
@@ -156,7 +163,7 @@ internal sealed class UserObjectService
         var accent = $"{{{{workspace.user_objects.{theme}.accent}}}}";
         var meterCaption = string.IsNullOrWhiteSpace(text)
             ? ""
-            : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.title-size}}}}"" font-weight=""700"">{text}</text>";
+            : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""700"">{text}</text>";
         var border = "{{style.user-objects.border-width}}";
         var radius = "{{style.user-objects.corner-radius}}";
         var panelShape = item.Shape switch
@@ -175,10 +182,10 @@ internal sealed class UserObjectService
         var textShape = item.Shape == "auto" ? "" : panelShape;
         var body = item.Type switch
         {
-            "Text" => $@"{textShape}<text x=""6"" y=""{item.Height * 0.62f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.value-size}}}}"" font-weight=""600"">{text}</text>",
+            "Text" => $@"{textShape}<text x=""6"" y=""{item.Height * 0.62f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""600"">{text}</text>",
             "Button" => $@"{buttonShape}<text x=""50%"" y=""50%"" text-anchor=""middle"" dominant-baseline=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.title-size}}}}"" font-weight=""600"">{text}</text>",
             "Info" => $@"{panelShape}<text x=""12"" y=""25"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.title-size}}}}"" font-weight=""700"">{title}</text><text x=""12"" y=""{item.Height * 0.68f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.value-size}}}}"">{text}</text>",
-            "Voltmeter" or "Ammeter" or "Wattmeter" => $@"{panelShape}{meterCaption}<text x=""12"" y=""{item.Height * 0.70f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.value-size}}}}"" font-weight=""700"">{value}</text><text x=""{item.Width - 12:0.##}"" y=""{item.Height * 0.70f:0.##}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.title-size}}}}"">{unit}</text>",
+            "Voltmeter" or "Ammeter" or "Wattmeter" => $@"{panelShape}{meterCaption}<text x=""12"" y=""{item.Height * 0.70f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text><text x=""{item.Width - 12:0.##}"" y=""{item.Height * 0.70f:0.##}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"">{unit}</text>",
             "Indicator" => $@"<circle cx=""{item.Height * 0.42f:0.##}"" cy=""{item.Height * 0.5f:0.##}"" r=""{item.Height * 0.25f:0.##}"" fill=""{accent}"" stroke=""{outline}"" stroke-width=""{border}""/><text x=""{item.Height * 0.85f:0.##}"" y=""{item.Height * 0.58f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.title-size}}}}"">{text}</text>",
             _ => throw new InvalidDataException("Неподдерживаемый тип объекта.")
         };
