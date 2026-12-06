@@ -68,19 +68,23 @@ Solar_Power_Plant/
 │           ├── colors.json
 │           └── README.md
 ├── Firmware/
-│   └── ESP8266/                      # отдельная прошивка Wemos D1 mini
+│   ├── README.md
+│   ├── Sensor/                       # измерительный узел ESP8266
+│   ├── Gateway/                      # шлюз ESP-NOW
+│   └── PC_Communication/             # связь с Windows: USB/Wi-Fi и DS3231
+│       ├── PC_Communication.ino
 │       ├── Core/
 │       ├── Drivers/DS3231/
 │       ├── Sensors/
-│       ├── Communication/
-│       │   ├── Protocol/
-│       │   └── USB/
+│       ├── Communication/Protocol/
+│       ├── Communication/USB/
 │       ├── Network/
 │       │   ├── AccessPoint/
 │       │   ├── Router/
 │       │   ├── Discovery/
 │       │   └── TcpServer/
-│       └── Configuration/
+│       ├── Configuration/
+│       └── src/                      # исходный код прошивки
 ├── Documentation/
 │   ├── Communication_Protocol/
 │   ├── Network_Architecture/
@@ -143,7 +147,7 @@ Solar_Power_Plant/
 
 ## Подключение контроллеров
 
-Весь код внешних подключений изолирован в `Solar_Power_Plant_App/Connections/`. Windows-программа и прошивка физически разделены: прошивка находится в `Firmware/ESP8266/`, а сетевые, протокольные и аппаратные спецификации — в `Documentation/`.
+Весь код внешних подключений изолирован в `Solar_Power_Plant_App/Connections/`. Windows-программа и прошивка физически разделены: три независимые прошивки находятся в `Firmware/Sensor/`, `Firmware/Gateway/` и `Firmware/PC_Communication/`, а сетевые, протокольные и аппаратные спецификации — в `Documentation/`.
 
 Предусмотрены три способа связи: USB/COM для настройки и диагностики, Wi-Fi SoftAP для прямого подключения компьютера к ESP8266 и Wi-Fi STA для работы через домашний роутер. USB остаётся сервисным каналом независимо от сетевого режима. Оба Wi-Fi сценария используют UDP discovery на порту 8766 и TCP на порту 8765. IP-адрес может меняться; постоянная идентичность устройства определяется device_id.
 
