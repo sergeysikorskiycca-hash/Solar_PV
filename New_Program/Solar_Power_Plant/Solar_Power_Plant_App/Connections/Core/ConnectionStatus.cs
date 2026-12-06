@@ -91,6 +91,28 @@ public static class ConnectionStatus
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Returns the most recently received DS3231 reading, advanced only by a monotonic
+    /// elapsed-time counter. The PC clock is never used as the measurement source.
+    /// </summary>
+    public static bool TryGetDeviceTime(out DateTimeOffset localTime, out bool qualityValid)
+    {
+        localTime = default;
+        qualityValid = false;
+        if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
+            || _deviceTimeUtc is not DateTimeOffset utcTime
+            || _deviceTimeReceivedTimestamp is not long receivedAt)
+            return false;
+
+        var elapsed = Stopwatch.GetElapsedTime(receivedAt);
+        if (elapsed < TimeSpan.Zero || elapsed > TimeSpan.FromSeconds(10))
+            return false;
+
+        localTime = (utcTime + elapsed).ToLocalTime();
+        qualityValid = _deviceTimeQualityValid;
+        return true;
+    }
+
     public static void SetFailed(string endpoint)
     {
         _endpoint = endpoint;
