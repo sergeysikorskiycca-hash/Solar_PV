@@ -23,7 +23,8 @@ internal static class MeasurementSourceCatalog
         new(RtcDate, "Дата DS3231", false)
     ];
 
-    public static bool IsManual(string? sourceKey) => sourceKey == Manual;
+    public static bool IsManual(string? sourceKey) =>
+        Sources.FirstOrDefault(source => source.Key == sourceKey)?.IsManual ?? false;
 
     public static string ResolveDisplayValue(MeasurementDefinition measurement)
     {
