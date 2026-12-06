@@ -23,6 +23,7 @@ public static class ConnectionStatus
     private static string? _firmwareVersion;
     private static DateTimeOffset? _deviceTimeUtc;
     private static long? _deviceTimeReceivedTimestamp;
+    private static bool _deviceTimeQualityValid;
     private static ConnectionIndicatorState _state = ConnectionIndicatorState.Disconnected;
 
     public static event EventHandler? Changed;
@@ -34,6 +35,7 @@ public static class ConnectionStatus
     public static string? FirmwareVersion => _firmwareVersion;
     public static DateTimeOffset? DeviceTimeUtc => _deviceTimeUtc;
     public static long? DeviceTimeReceivedTimestamp => _deviceTimeReceivedTimestamp;
+    public static bool DeviceTimeQualityValid => _deviceTimeQualityValid;
     public static bool DeviceIdentified => !string.IsNullOrWhiteSpace(_deviceId);
     public static ConnectionIndicatorState State => _state;
 
@@ -60,6 +62,7 @@ public static class ConnectionStatus
         _firmwareVersion = null;
         _deviceTimeUtc = null;
         _deviceTimeReceivedTimestamp = null;
+        _deviceTimeQualityValid = false;
         _state = ConnectionIndicatorState.Connected;
         Changed?.Invoke(null, EventArgs.Empty);
     }
@@ -78,12 +81,13 @@ public static class ConnectionStatus
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    public static void SetDeviceTime(DateTimeOffset utcTime)
+    public static void SetDeviceTime(DateTimeOffset utcTime, bool qualityValid)
     {
         if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified)
             return;
         _deviceTimeUtc = utcTime.ToUniversalTime();
         _deviceTimeReceivedTimestamp = Stopwatch.GetTimestamp();
+        _deviceTimeQualityValid = qualityValid;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -94,6 +98,7 @@ public static class ConnectionStatus
         _deviceId = null;
         _deviceTimeUtc = null;
         _deviceTimeReceivedTimestamp = null;
+        _deviceTimeQualityValid = false;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -108,6 +113,7 @@ public static class ConnectionStatus
         _firmwareVersion = null;
         _deviceTimeUtc = null;
         _deviceTimeReceivedTimestamp = null;
+        _deviceTimeQualityValid = false;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 }
