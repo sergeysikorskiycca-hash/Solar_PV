@@ -1,3 +1,3 @@
-# Configuration
+# Local configuration
 
-Локальные параметры задаются в `config.h`, который не коммитится. Шаблон — `config.example.h`. Пароли не выводить в Serial и не передавать в объявлениях discovery.
+Copy `config.example.h` to `../config.h` in the firmware root, then set the AP password and, if using STA mode, router credentials. The firmware root `config.h` is excluded by the parent `.gitignore` and must never be committed.

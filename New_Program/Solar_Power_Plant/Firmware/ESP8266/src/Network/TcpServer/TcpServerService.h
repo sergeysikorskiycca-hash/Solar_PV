@@ -5,8 +5,8 @@
 class TcpServerService {
 public:
   typedef void (*LineHandler)(const String& line);
-  TcpServerService():_server(8765){}
-  void begin(uint16_t port);
+  explicit TcpServerService(uint16_t port):_server(port){}
+  void begin();
   void poll(LineHandler handler);
   void send(const String& frame);
   bool hasClient() const;

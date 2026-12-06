@@ -36,7 +36,7 @@ UsbSerialService usb;
 AccessPointService accessPoint;
 RouterService router;
 DiscoveryService discovery;
-TcpServerService tcp;
+TcpServerService tcp(SPP_TCP_PORT);
 String deviceId;
 uint32_t sequenceNumber=0,lastTimeFrame=0,lastStatusFrame=0;
 bool networkStarted=false;
@@ -114,7 +114,7 @@ void appSetup(){
   }
   if(networkStarted){
     discovery.begin(SPP_UDP_DISCOVERY_PORT);
-    tcp.begin(SPP_TCP_PORT);
+    tcp.begin();
   }
 }
 

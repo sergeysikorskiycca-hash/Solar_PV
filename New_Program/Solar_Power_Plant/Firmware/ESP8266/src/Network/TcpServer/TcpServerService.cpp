@@ -1,7 +1,7 @@
 #include "TcpServerService.h"
 #include "../../Core/DeviceIdentity.h"
-void TcpServerService::begin(uint16_t port){
-  (void)port;_server.begin();_server.setNoDelay(true);_line.reserve(SPP_MAX_FRAME_BYTES);
+void TcpServerService::begin(){
+  _server.begin();_server.setNoDelay(true);_line.reserve(SPP_MAX_FRAME_BYTES);
 }
 void TcpServerService::poll(LineHandler handler){
   if(!_client||!_client.connected()){
