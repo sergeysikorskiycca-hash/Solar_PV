@@ -46,6 +46,7 @@ REQUIRED_FILES = [
     APP / "Connections" / "Core" / "ConnectionSettings.cs",
     APP / "Connections" / "Core" / "ConnectionStatus.cs",
     APP / "Connections" / "Core" / "IConnectionTransport.cs",
+    APP / "Connections" / "Core" / "ConnectionManager.cs",
     APP / "Connections" / "Core" / "README.md",
     APP / "Connections" / "Transports" / "USB" / "UsbPortDiscovery.cs",
     APP / "Connections" / "Transports" / "USB" / "UsbSerialConnection.cs",
@@ -349,19 +350,25 @@ def main() -> int:
         if "System.IO.Ports" not in project_file or "System.Management" not in project_file:
             fail("В проекте отсутствуют зависимости для COM-портов и USB-идентификации.")
         serial_connection = (APP / "Connections" / "Transports" / "USB" / "UsbSerialConnection.cs").read_text(encoding="utf-8")
-        for required in ("UsbSerialConnection", "SerialPort", "DtrEnable = false", "RtsEnable = false", "ReadAvailable", "BytesToRead"):
+        for required in ("UsbSerialConnection", "SerialPort", "IConnectionTransport", "ConnectAsync", "SendAsync",
+                         "DataReceived", "DtrEnable = false", "RtsEnable = false", "ReadAvailableBytes", "BytesToRead"):
             if required not in serial_connection:
                 fail(f"USB-соединение не содержит обязательный механизм безопасного чтения: {required}")
-        for required in ("Подключиться", "Отключиться", "LimeGreen", "Firebrick", "ReadAvailable", "115200", "EnsureConnectionStillSelected"):
+        for required in ("Подключиться", "Отключиться", "LimeGreen", "Firebrick", "ConnectionManager",
+                         "115200", "EnsureConnectionStillSelected"):
             if required not in connection_code:
                 fail(f"В окне подключений отсутствует индикатор или управление COM-соединением: {required}")
-        for required in ("ReadAvailableBytes", "SendIdentificationRequest", "ProtocolFrameCodec.Encode"):
+        for required in ("ReadAvailableBytes", "ProtocolFrameCodec.Encode", "ConnectAsync", "SendAsync"):
             if required not in serial_connection:
-                fail(f"USB-канал не использует общий протокол: {required}")
+                fail(f"USB-канал не использует общий транспорт: {required}")
         if "_port.Write(bytes" not in serial_connection:
             fail("USB-канал должен отправлять только сформированный кадр общего протокола.")
-        if ".Write(" in connection_code or "SendIdentificationRequest" not in connection_code:
-            fail("Окно подключений должно отправлять только безопасный запрос идентификации через USB-адаптер.")
+        if ".Write(" in connection_code:
+            fail("Окно подключений не должно обращаться к низкоуровневой записи транспорта напрямую.")
+        connection_manager = (APP / "Connections" / "Core" / "ConnectionManager.cs").read_text(encoding="utf-8")
+        for required in ("IConnectionTransport", "ProtocolFrameReader", '"IDENTIFY"', "SendFrameAsync", "ProtocolFrameCodec.Encode"):
+            if required not in connection_manager:
+                fail(f"Единый менеджер подключений не содержит механизм: {required}")
         protocol_codec = (APP / "Connections" / "Protocol" / "ProtocolFrameCodec.cs").read_text(encoding="utf-8")
         protocol_reader = (APP / "Connections" / "Protocol" / "ProtocolFrameReader.cs").read_text(encoding="utf-8")
         for required in ("CRC-32", "0xEDB88320u", "MaximumFrameBytes", '"crc32"', '"timestamp"'):
@@ -380,8 +387,9 @@ def main() -> int:
             fail("Часы DS3231 должны отображаться слева от индикатора соединения.")
         if "DeviceTimeUtc" not in main_code or "ToLocalTime()" not in main_code or "_deviceClockTimer" not in main_code:
             fail("Главное окно не отображает актуальное RTC-время контроллера.")
-        for required in ("ProcessProtocolFrame", "ProtocolFrameReader", "DiscoverWifiDevicesAsync",
-                         "ConnectSelectedWifiDeviceAsync", "WifiTcpConnection", "PreferredTransport.WiFi"):
+        for required in ("ProcessProtocolFrame", "ConnectionManager", "DiscoverWifiDevicesAsync",
+                         "ConnectSelectedWifiDeviceAsync", "WifiTcpConnection", "PreferredTransport.WiFi",
+                         "ConnectSelectedPortAsync"):
             if required not in connection_code:
                 fail(f"Окно подключений не реализует общий протокол или Wi-Fi канал: {required}")
         if "DeviceId" not in connection_code or "LastKnownDeviceAddress" not in connection_code:
