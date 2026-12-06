@@ -162,15 +162,15 @@ internal sealed class UserObjectService
         var panelShape = item.Shape switch
         {
             "rectangle" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""0"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            "circle" => $@"<ellipse cx=""{item.Width / 2:0.##}"" cy=""{item.Height / 2:0.##}"" rx=""{item.Width / 2 - 1:0.##}"" ry=""{item.Height / 2 - 1:0.##}"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>"
+            "circle" => $@"<ellipse cx=""{item.Width / 2:0.##}"" cy=""{item.Height / 2:0.##}"" rx=""{item.Width / 2 - 1:0.##}"" ry=""{item.Height / 2 - 1:0.##}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
+            _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
         };
         var buttonShape = item.Shape switch
         {
-            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""0"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            "circle" => $@"<ellipse cx=""{item.Width / 2:0.##}"" cy=""{item.Height / 2:0.##}"" rx=""{item.Width / 2 - 1:0.##}"" ry=""{item.Height / 2 - 1:0.##}"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            "rounded" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{{{{style.user-objects.button-radius}}}}"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>"
+            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""0"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
+            "circle" => $@"<ellipse cx=""{item.Width / 2:0.##}"" cy=""{item.Height / 2:0.##}"" rx=""{item.Width / 2 - 1:0.##}"" ry=""{item.Height / 2 - 1:0.##}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
+            "rounded" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
+            _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{{{{style.user-objects.button-radius}}}}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
         };
         var textShape = item.Shape == "auto" ? "" : panelShape;
         var body = item.Type switch
