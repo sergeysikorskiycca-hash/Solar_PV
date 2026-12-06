@@ -68,8 +68,11 @@ public static class ProtocolFrameCodec
             throw new InvalidDataException("Payload должен быть JSON-объектом.");
 
         var markerIndex = FindCrcMarker(utf8Json);
-        if (markerIndex <= 0 || markerIndex + CrcMarker.Length >= utf8Json.Length - 1)
-            throw new InvalidDataException("Поле crc32 отсутствует или расположено не последним.");
+        var crcBytes = Encoding.ASCII.GetBytes(crc.ToString(CultureInfo.InvariantCulture));
+        if (markerIndex <= 0
+            || markerIndex + CrcMarker.Length + crcBytes.Length != utf8Json.Length - 1
+            || !utf8Json.Slice(markerIndex + CrcMarker.Length, crcBytes.Length).SequenceEqual(crcBytes))
+            throw new InvalidDataException("Поле crc32 отсутствует, повреждено или расположено не последним.");
         var canonical = new byte[markerIndex + 1];
         utf8Json[..markerIndex].CopyTo(canonical);
         canonical[^1] = (byte)'}';
