@@ -1,4 +1,4 @@
-// Copy to Firmware/ESP8266/config.h and edit locally.
+// Образец конфигурации. Готовый config.h уже находится в корне PC_Communication.
 // Never commit config.h or real Wi-Fi credentials.
 #pragma once
 #define SPP_WIFI_MODE "AP" // "AP" or "STA"
