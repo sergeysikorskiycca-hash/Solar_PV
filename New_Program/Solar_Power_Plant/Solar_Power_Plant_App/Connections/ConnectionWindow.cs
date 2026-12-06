@@ -36,7 +36,6 @@ public sealed class ConnectionWindow : Window
     private IReadOnlyList<WifiDeviceAdvertisement> _wifiDevices = [];
     private string? _activeEndpoint;
     private string? _expectedDeviceId;
-    private long _outgoingSequence;
     private ConnectionManager? _connectionManager;
     private bool _allowClose;
 
