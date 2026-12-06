@@ -29,6 +29,7 @@ public sealed class ConnectionWindow : Window
     private ConnectionSettings _settings = new();
     private UsbSerialConnection? _connection;
     private long _receivedBytes;
+    private bool _allowClose;
 
     public ConnectionWindow()
     {
@@ -130,8 +131,8 @@ public sealed class ConnectionWindow : Window
 
         var saveButton = new Button
         {
-            Content = "Сохранить выбор",
-            MinWidth = 120,
+            Content = "ОК",
+            MinWidth = 90,
             Padding = new Thickness(10, 5, 10, 5),
             IsDefault = true
         };
@@ -174,15 +175,26 @@ public sealed class ConnectionWindow : Window
 
         _readTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _readTimer.Tick += (_, _) => ReadAvailableData();
+        Closing += (_, e) =>
+        {
+            if (!_allowClose)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+        };
         Closed += (_, _) =>
         {
             _deviceScanTimer.Stop();
             _readTimer.Stop();
-            var wasConnected = _connection is not null;
             CloseConnection();
-            if (wasConnected)
-                ConnectionStatus.SetDisconnected(_settings.SelectedPortName);
         };
+    }
+
+    public void Shutdown()
+    {
+        _allowClose = true;
+        Close();
     }
 
     private void LoadSettings()
@@ -458,6 +470,7 @@ public sealed class ConnectionWindow : Window
                 PortSelectionMode.Automatic => "автоматический режим",
                 _ => "ручной режим"
             }}, {selected.PortName}.";
+            Hide();
         }
         catch (Exception exception)
         {
