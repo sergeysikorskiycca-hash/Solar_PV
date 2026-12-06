@@ -1,5 +1,6 @@
 using System.IO;
 using System.Globalization;
+using SolarPowerPlant.Connections.Devices.ESP8266;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
