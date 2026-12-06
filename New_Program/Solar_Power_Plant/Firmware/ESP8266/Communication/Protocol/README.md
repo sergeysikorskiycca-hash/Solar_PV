@@ -1,3 +1,3 @@
-# Firmware/ESP8266/Communication/Protocol
+# Protocol v1
 
-Реализация общего Protocol v1 по `Documentation/Communication_Protocol/Protocol_v1.md`: UTF-8 JSON Lines, кадр до 2048 байт, sequence, UTC timestamp и CRC-32/IEEE. Этот код должен быть побайтно совместим с Windows-кодеком.
+Реализация: `src/Communication/Protocol/ProtocolV1.h/.cpp`. UTF-8 compact JSON Lines, фиксированный порядок envelope, timestamp UTC с Z, CRC-32/IEEE по исходным байтам без crc32. Проверяются размер, CRC, версия, обязательные поля и payload. Контракт: `Documentation/Communication_Protocol/Protocol_v1.md`.

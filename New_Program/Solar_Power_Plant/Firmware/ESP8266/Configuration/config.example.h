@@ -1,6 +1,7 @@
-// Copy to config.h and edit locally. Never commit config.h with real credentials.
+// Copy to Firmware/ESP8266/config.h and edit locally.
+// Never commit config.h or real Wi-Fi credentials.
 #pragma once
-#define SPP_WIFI_MODE "AP"          // "AP" or "STA"
-#define SPP_AP_PASSWORD "ReplaceWithUniquePassword"
+#define SPP_WIFI_MODE "AP" // "AP" or "STA"
+#define SPP_AP_PASSWORD "ReplaceWithYourOwnPassword"
 #define SPP_WIFI_SSID ""
 #define SPP_WIFI_PASSWORD ""

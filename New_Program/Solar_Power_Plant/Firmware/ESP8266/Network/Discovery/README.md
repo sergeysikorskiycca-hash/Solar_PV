@@ -1,3 +1,3 @@
-# Firmware/ESP8266/Network/Discovery
+# UDP discovery
 
-UDP discovery на порту 8766. При получении `SPP_DISCOVER/1\n` отправляет компактное объявление сервиса с постоянным device_id, моделью, версией прошивки, режимом Wi-Fi и TCP-портом.
+Реализация: `src/Network/Discovery/DiscoveryService.h/.cpp`. UDP 8766 принимает `SPP_DISCOVER/1\n` и возвращает JSON: service, device_id, model, tcp_port, firmware, protocol, wifi_mode.

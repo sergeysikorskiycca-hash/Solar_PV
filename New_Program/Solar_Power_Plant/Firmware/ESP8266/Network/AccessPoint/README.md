@@ -1,3 +1,3 @@
-# Firmware/ESP8266/Network/AccessPoint
+# SoftAP
 
-Режим Wi-Fi SoftAP: защищённая WPA2 точка доступа с индивидуальным паролем, ограниченный доступ клиентов и доступность UDP discovery/TCP сервера. Не использовать открытую сеть.
+Реализация: `src/Network/AccessPoint/AccessPointService.h/.cpp`. WPA2 точка `SolarPowerPlant-<chip-id>`, пароль не короче 8 символов из локального config.h. При ошибке USB остаётся доступен.
