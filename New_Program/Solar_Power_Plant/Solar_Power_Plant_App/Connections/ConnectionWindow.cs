@@ -564,10 +564,11 @@ public sealed class ConnectionWindow : Window
             return false;
         qualityValid = qualityText == "valid";
 
-        JsonElement time;
-        if (!payload.TryGetProperty("rtc_reading_utc", out time)
-            && !(qualityValid && payload.TryGetProperty("rtc_utc", out time)))
-            return false;
+        if (!payload.TryGetProperty("rtc_reading_utc", out var time))
+        {
+            if (!qualityValid || !payload.TryGetProperty("rtc_utc", out time))
+                return false;
+        }
         if (time.ValueKind != JsonValueKind.String)
             return false;
 
