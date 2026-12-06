@@ -23,4 +23,4 @@ void TcpServerService::poll(LineHandler handler){
   }
 }
 void TcpServerService::send(const String& frame){if(_client&&_client.connected()&&frame.length())_client.print(frame);}
-bool TcpServerService::hasClient()const{return _client&&_client.connected();}
+bool TcpServerService::hasClient(){return _client&&_client.connected();}
