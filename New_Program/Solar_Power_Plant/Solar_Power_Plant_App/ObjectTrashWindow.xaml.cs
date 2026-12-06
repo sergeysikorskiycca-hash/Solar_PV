@@ -20,6 +20,7 @@ public partial class ObjectTrashWindow : Window
         CountText.Text = items.Count == 0
             ? "Корзина пуста"
             : $"В корзине объектов: {items.Count}";
+        EmptyTrashButton.IsEnabled = items.Count > 0;
     }
 
     private void Restore_Click(object sender, RoutedEventArgs e)
