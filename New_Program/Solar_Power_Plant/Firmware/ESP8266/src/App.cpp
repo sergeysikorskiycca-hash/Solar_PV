@@ -10,7 +10,7 @@
 #endif
 
 #ifndef SPP_AP_PASSWORD
-#define SPP_AP_PASSWORD "CHANGE_THIS_PASSWORD"
+#error "Create config.h from Configuration/config.example.h and set SPP_AP_PASSWORD"
 #endif
 #ifndef SPP_WIFI_SSID
 #define SPP_WIFI_SSID ""
@@ -28,7 +28,8 @@ static const char* FW_VERSION="0.1.0";
 static WiFiUDP udp;
 static WiFiServer tcp(TCP_PORT);
 static WiFiClient client;
-static uint32_t seqNo=0, lastTime=0, lastStatus=0, lastReconnect=0;
+static uint64_t seqNo=0;
+static uint32_t lastTime=0, lastStatus=0, lastReconnect=0;
 static bool rtcPresent=false;
 static String deviceId;
 
@@ -42,7 +43,7 @@ static bool readRtc(String &iso){
   if(mo<1||mo>12||d<1||d>31||h>23||m>59||s>59)return false;
   Wire.beginTransmission(0x68); Wire.write((uint8_t)0x0f); if(Wire.endTransmission(false)!=0)return false;
   if(Wire.requestFrom(0x68,(uint8_t)1)!=1)return false; uint8_t status=Wire.read(); if(status&0x80)return false;
-  char out[25]; snprintf(out,sizeof(out),"%04u-%02u-%02uT%02u:%02u:%02uZ",y,mo,d,h,m,s); iso=out; return true;
+  char out[40]; snprintf(out,sizeof(out),"%04u-%02u-%02uT%02u:%02u:%02u.0000000Z",y,mo,d,h,m,s); iso=out; return true;
 }
 static uint32_t crc32(const uint8_t* p,size_t n){
   uint32_t c=0xFFFFFFFF; while(n--){c^=*p++; for(uint8_t i=0;i<8;i++)c=(c&1)?(c>>1)^0xEDB88320UL:c>>1;} return c^0xFFFFFFFFUL;
@@ -107,7 +108,7 @@ static void statusLoop(){
   if(millis()-lastStatus<5000)return;lastStatus=millis();
   StaticJsonDocument<512> p; p["uptime_seconds"]=millis()/1000; p["wifi_mode"]=(WiFi.getMode()==WIFI_AP)?"AP":"STA";
   p["wifi_state"]=(WiFi.getMode()==WIFI_AP || WiFi.status()==WL_CONNECTED)?"connected":"disconnected";
-  p["rtc_state"]=rtcPresent?"available":"unavailable"; p["ip"]=WiFi.localIP().toString();
+  p["rtc_state"]=rtcPresent?"available":"unavailable"; p["ip"]=(WiFi.getMode()==WIFI_AP)?WiFi.softAPIP().toString():WiFi.localIP().toString();
   sendFrame("DEVICE_STATUS",p,true);
 }
 void appSetup(){
