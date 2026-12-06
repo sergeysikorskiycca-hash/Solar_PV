@@ -68,7 +68,19 @@ Solar_Power_Plant/
 │           ├── colors.json
 │           └── README.md
 ├── Firmware/
-│   └── ESP8266/                      # отдельная прошивка Wemos D1 mini
+│   └── ESP8266/
+│       ├── Core/
+│       ├── Drivers/DS3231/
+│       ├── Sensors/
+│       ├── Communication/
+│       │   ├── Protocol/
+│       │   └── USB/
+│       ├── Network/
+│       │   ├── AccessPoint/
+│       │   ├── Router/
+│       │   ├── Discovery/
+│       │   └── TcpServer/
+│       └── Configuration/            # отдельная прошивка Wemos D1 mini
 ├── Documentation/
 │   ├── Communication_Protocol/
 │   ├── Network_Architecture/
