@@ -661,8 +661,8 @@ public partial class MainWindow : Window
             Text = selected.UserDefinition.Text,
             Value = selected.UserDefinition.Value,
             Unit = selected.UserDefinition.Unit,
-            Measurements = selected.UserDefinition.Measurements?
-                .Select(item => new MeasurementDefinition { Value = item.Value, Unit = item.Unit })
+            Measurements = selected.UserDefinition.Measurements?.Select(
+                item => new MeasurementDefinition { Value = item.Value, Unit = item.Unit })
                 .ToList() ?? new List<MeasurementDefinition>(),
             // Используем фактическую геометрию элемента сцены: после перемещения
             // или изменения размера она является актуальным источником координат.
