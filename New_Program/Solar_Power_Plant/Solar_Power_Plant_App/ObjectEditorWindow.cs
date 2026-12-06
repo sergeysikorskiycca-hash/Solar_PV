@@ -135,8 +135,14 @@ internal sealed class ObjectEditorWindow : Window
                 Value = _value.Text,
                 Unit = _unit.Text,
                 ColorTheme = (string)theme.Tag,
-                Shape = _shape.SelectedItem is ComboBoxItem shape ? (string)shape.Tag : "auto",
-                BackgroundMode = _background.SelectedItem is ComboBoxItem background ? (string)background.Tag : "theme",
+                Shape = _shape.SelectedItem is ComboBoxItem shape && shape.Tag is string shapeTag
+                    ? shapeTag
+                    : _original.Shape,
+                // Если ComboBox временно теряет выбранный элемент, не сбрасываем
+                // сохранённый режим фона на значение по умолчанию.
+                BackgroundMode = _background.SelectedItem is ComboBoxItem background && background.Tag is string backgroundMode
+                    ? backgroundMode
+                    : _original.BackgroundMode,
                 X = _original.X,
                 Y = _original.Y,
                 Width = _original.Width,
