@@ -34,6 +34,29 @@ internal sealed class ObjectTrashService
         _state = LoadState();
     }
 
+    public void ResetToOriginalScene()
+    {
+        // Удаляем все дополнительные пользовательские объекты и очищаем
+        // отметки удаления штатных элементов исходного рисунка.
+        var objectsDirectory = Path.Combine(_projectRoot, "Objects");
+        if (Directory.Exists(objectsDirectory))
+        {
+            foreach (var file in Directory.EnumerateFiles(objectsDirectory, "User_*.svg"))
+                File.Delete(file);
+        }
+
+        var metadataDirectory = Path.Combine(Path.GetDirectoryName(_statePath)!, "UserObjects");
+        if (Directory.Exists(metadataDirectory))
+        {
+            foreach (var file in Directory.EnumerateFiles(metadataDirectory, "User_*.json"))
+                File.Delete(file);
+        }
+
+        _state.Trash.Clear();
+        _state.PermanentlyDeleted.Clear();
+        SaveState();
+    }
+
     public IReadOnlyList<TrashEntry> GetTrashedItems() =>
         _state.Trash.OrderByDescending(item => item.DeletedAtUtc).ToArray();
 
