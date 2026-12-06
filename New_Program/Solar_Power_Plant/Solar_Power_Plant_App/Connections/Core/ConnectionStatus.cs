@@ -64,7 +64,11 @@ public static class ConnectionStatus
 
     public static void SetDeviceIdentity(string deviceId, string model, string firmwareVersion)
     {
-        if (_state != ConnectionIndicatorState.Connected)
+        if (_state != ConnectionIndicatorState.Connected
+            || string.IsNullOrWhiteSpace(deviceId)
+            || string.Equals(deviceId, "broadcast", StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(model)
+            || string.IsNullOrWhiteSpace(firmwareVersion))
             return;
         _deviceId = deviceId;
         _deviceModel = model;
