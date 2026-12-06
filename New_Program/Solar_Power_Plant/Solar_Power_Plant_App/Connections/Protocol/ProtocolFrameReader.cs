@@ -19,7 +19,7 @@ public sealed class ProtocolFrameReader
                 continue;
             }
 
-            if (_buffer.Count >= ProtocolFrame.MaximumFrameBytes)
+            if (_buffer.Count >= ProtocolFrame.MaximumFrameBytes - 1)
             {
                 _buffer.Clear();
                 FrameRejected?.Invoke("Кадр отброшен: превышена максимальная длина.");
