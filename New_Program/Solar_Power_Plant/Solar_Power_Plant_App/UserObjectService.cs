@@ -167,29 +167,35 @@ internal sealed class UserObjectService
             _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
         };
 
-        // Компоновка индикатора: лампа слева, подпись и единое показание справа.
-        // Размеры шрифтов автоматически ограничиваются габаритами объекта.
-        var lampRadius = Math.Min(item.Height * 0.18f, item.Width * 0.075f);
-        var lampX = Math.Max(lampRadius + 6f, item.Width * 0.12f);
+        // Подпись выводится одной строкой. Показание и единица измерения
+        // размещаются рядом как единая группа с общим центром.
+        var lampRadius = Math.Min(item.Height * 0.16f, item.Width * 0.065f);
+        var lampX = Math.Max(lampRadius + 6f, item.Width * 0.11f);
         var lampY = item.Height * 0.5f;
-        var contentLeft = Math.Max(item.Width * 0.27f, lampX + lampRadius + 10f);
-        var contentWidth = Math.Max(12f, item.Width - contentLeft - 10f);
-        var labelFont = Math.Min(item.TextFontSize, Math.Max(8f, item.Height * 0.22f));
+        var contentLeft = lampX + lampRadius + 12f;
+        var contentWidth = Math.Max(20f, item.Width - contentLeft - 12f);
+        var labelFont = Math.Min(item.TextFontSize, Math.Max(8f, item.Height * 0.24f));
         if (text.Length > 0)
             labelFont = Math.Min(labelFont, Math.Max(8f, contentWidth / (text.Length * 0.62f)));
-        var valueFont = Math.Min(item.ValueFontSize, Math.Max(8f, item.Height * 0.36f));
+        var valueFont = Math.Min(item.ValueFontSize, Math.Max(8f, item.Height * 0.34f));
         var unitFont = Math.Min(item.TextFontSize, Math.Max(8f, item.Height * 0.22f));
-        var labelY = item.Height * 0.32f;
+        var labelY = item.Height * 0.40f;
         var valueY = item.Height * 0.78f;
         var contentCenter = contentLeft + contentWidth / 2f;
+        var valueWidth = value.Length * valueFont * 0.62f;
+        var unitWidth = unit.Length * unitFont * 0.58f;
+        var valueUnitGap = unit.Length > 0 && value.Length > 0 ? 5f : 0f;
+        var valueStart = contentCenter - (valueWidth + valueUnitGap + unitWidth) / 2f;
+        var unitStart = valueStart + valueWidth + valueUnitGap;
         var labelFontText = labelFont.ToString("0.##", CultureInfo.InvariantCulture);
         var valueFontText = valueFont.ToString("0.##", CultureInfo.InvariantCulture);
         var unitFontText = unitFont.ToString("0.##", CultureInfo.InvariantCulture);
 
         var body = $@"{panelShape}
             <circle cx=""{lampX:0.##}"" cy=""{lampY:0.##}"" r=""{lampRadius:0.##}"" fill=""{accent}"" stroke=""{outline}"" stroke-width=""{border}""/>
-            <text x=""{contentCenter:0.##}"" y=""{labelY:0.##}"" text-anchor=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{labelFontText}"" font-weight=""600"">{text}</text>
-            <text x=""{contentCenter:0.##}"" y=""{valueY:0.##}"" text-anchor=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontText}"" font-weight=""700"">{value}<tspan dx=""5"" font-size=""{unitFontText}"" fill=""{accent}"">{unit}</tspan></text>";
+            <text x=""{contentCenter:0.##}"" y=""{labelY:0.##}"" text-anchor=""middle"" textLength=""{Math.Min(contentWidth, Math.Max(1f, text.Length * labelFont * 0.62f)):0.##}"" lengthAdjust=""spacingAndGlyphs"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{labelFontText}"" font-weight=""600"">{text}</text>
+            <text x=""{valueStart:0.##}"" y=""{valueY:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontText}"" font-weight=""700"">{value}</text>
+            <text x=""{unitStart:0.##}"" y=""{valueY:0.##}"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{unitFontText}"">{unit}</text>";
         return $@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""{width}"" height=""{height}"" viewBox=""0 0 {width} {height}"">{body}</svg>";
     }
 }
