@@ -186,7 +186,7 @@ internal sealed class UserObjectService
         var valueFontText = valueFont.ToString("0.##", CultureInfo.InvariantCulture);
         var unitFontText = unitFont.ToString("0.##", CultureInfo.InvariantCulture);
 
-        var body = $@"{(item.Shape == "auto" ? "" : panelShape)}
+        var body = $@"{panelShape}
             <circle cx=""{lampX:0.##}"" cy=""{lampY:0.##}"" r=""{lampRadius:0.##}"" fill=""{accent}"" stroke=""{outline}"" stroke-width=""{border}""/>
             <text x=""{contentCenter:0.##}"" y=""{labelY:0.##}"" text-anchor=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{labelFontText}"" font-weight=""600"">{text}</text>
             <text x=""{contentCenter:0.##}"" y=""{valueY:0.##}"" text-anchor=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontText}"" font-weight=""700"">{value}<tspan dx=""5"" font-size=""{unitFontText}"" fill=""{accent}"">{unit}</tspan></text>";
