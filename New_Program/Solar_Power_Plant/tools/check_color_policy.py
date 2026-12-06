@@ -69,6 +69,8 @@ def main() -> int:
         system = load_json(SYSTEM_JSON)
         workspace = load_json(WORKSPACE_JSON)
         styles = load_json(STYLE_JSON)
+        # customColors is a legacy color-picker palette, not a configurable theme setting.
+        system.pop("customColors", None)
         if set(system) != SYSTEM_KEYS:
             raise ValueError("SYSTEM_THEME должен содержать ровно 10 общих параметров оформления.")
         check_documented_keys(system, SYSTEM_README)
