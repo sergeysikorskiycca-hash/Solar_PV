@@ -378,12 +378,12 @@ public sealed class ConnectionWindow : Window
             }
             else if (!_connection.IsOpen)
             {
-                Disconnect("COM-порт неожиданно закрылся.");
+                Disconnect("COM-порт неожиданно закрылся.", failed: true);
             }
         }
         catch (Exception exception)
         {
-            Disconnect($"Ошибка чтения COM-порта: {exception.Message}");
+            Disconnect($"Ошибка чтения COM-порта: {exception.Message}", failed: true);
         }
     }
 
@@ -399,12 +399,22 @@ public sealed class ConnectionWindow : Window
             Disconnect("Выбранный порт изменился или исчез. Соединение закрыто.");
     }
 
-    private void Disconnect(string message)
+    private void Disconnect(string message, bool failed = false)
     {
         CloseConnection();
-        ConnectionStatus.SetDisconnected((_portList.SelectedItem as UsbSerialPortInfo)?.PortName ?? _settings.SelectedPortName);
-        _connectionLamp.Fill = Brushes.Gray;
-        _connectionState.Text = "Порт не открыт";
+        var portName = (_portList.SelectedItem as UsbSerialPortInfo)?.PortName ?? _settings.SelectedPortName;
+        if (failed && !string.IsNullOrWhiteSpace(portName))
+        {
+            ConnectionStatus.SetFailed(portName);
+            _connectionLamp.Fill = Brushes.Firebrick;
+            _connectionState.Text = "Ошибка соединения или чтения";
+        }
+        else
+        {
+            ConnectionStatus.SetDisconnected(portName);
+            _connectionLamp.Fill = Brushes.Gray;
+            _connectionState.Text = "Порт не открыт";
+        }
         _status.Text = message;
     }
 
