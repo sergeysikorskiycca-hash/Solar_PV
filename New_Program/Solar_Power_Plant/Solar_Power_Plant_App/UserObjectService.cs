@@ -19,6 +19,7 @@ internal sealed class UserObjectDefinition
     public float Height { get; set; } = 90;
     public string ColorTheme { get; set; } = "blue";
     public string Shape { get; set; } = "auto";
+    public string BackgroundMode { get; set; } = "theme";
     public int ZIndex { get; set; }
 }
 
@@ -31,6 +32,8 @@ internal sealed class UserObjectService
         { "blue", "green", "orange", "red", "light" };
     private static readonly HashSet<string> AllowedShapes = new(StringComparer.Ordinal)
         { "auto", "rectangle", "rounded", "circle" };
+    private static readonly HashSet<string> AllowedBackgroundModes = new(StringComparer.Ordinal)
+        { "theme", "transparent" };
 
     private readonly string _objectsRoot;
     private readonly string _metadataRoot;
@@ -124,6 +127,8 @@ internal sealed class UserObjectService
             throw new InvalidDataException("Неизвестная цветовая схема пользовательского объекта.");
         if (!AllowedShapes.Contains(item.Shape))
             throw new InvalidDataException("Неизвестная форма пользовательского объекта.");
+        if (!AllowedBackgroundModes.Contains(item.BackgroundMode))
+            throw new InvalidDataException("Неизвестный вариант фона пользовательского объекта.");
         if (string.IsNullOrWhiteSpace(item.Name) || item.Name.Trim().Length > 80)
             throw new InvalidDataException("Название объекта должно содержать от 1 до 80 символов.");
         if (item.Text.Length > 240 || item.Value.Length > 40 || item.Unit.Length > 16)
@@ -145,6 +150,7 @@ internal sealed class UserObjectService
         var unit = SecurityElement.Escape(item.Unit) ?? "";
         var theme = item.ColorTheme;
         var background = $"{{{{workspace.user_objects.{theme}.background}}}}";
+        var panelFill = item.BackgroundMode == "transparent" ? "none" : background;
         var outline = $"{{{{workspace.user_objects.{theme}.outline}}}}";
         var foreground = $"{{{{workspace.user_objects.{theme}.text}}}}";
         var accent = $"{{{{workspace.user_objects.{theme}.accent}}}}";
@@ -155,7 +161,7 @@ internal sealed class UserObjectService
         var radius = "{{style.user-objects.corner-radius}}";
         var panelShape = item.Shape switch
         {
-            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""0"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>",
+            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""0"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
             "circle" => $@"<ellipse cx=""{item.Width / 2:0.##}"" cy=""{item.Height / 2:0.##}"" rx=""{item.Width / 2 - 1:0.##}"" ry=""{item.Height / 2 - 1:0.##}"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>",
             _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{background}"" stroke=""{outline}"" stroke-width=""{border}""/>"
         };
