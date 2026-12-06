@@ -8,7 +8,7 @@
 - Фиксированный порядок верхнеуровневых свойств: `v,type,id,seq,device,timestamp,payload,crc32`.
 - `timestamp` всегда UTC в формате ISO-8601 round-trip с `Z`.
 - Неизвестные свойства допустимы только внутри payload и не должны менять смысл известных полей.
-- `seq` — беззнаковый возрастающий счётчик отправителя, в JSON передаётся целым числом.
+- `seq` — неотрицательный возрастающий счётчик отправителя в диапазоне Int64, в JSON передаётся целым числом.
 
 ## CRC
 CRC-32/IEEE: reflected polynomial 0xEDB88320; init 0xFFFFFFFF; xorout 0xFFFFFFFF. CRC считается от компактного UTF-8 JSON с теми же полями и порядком, но без свойства `crc32`; закрывающая скобка присутствует. Полученное число добавляется последним полем `crc32`. Числа и строки должны сериализоваться одинаково; пробелы запрещены.
@@ -31,7 +31,7 @@ CRC-32/IEEE: reflected polynomial 0xEDB88320; init 0xFFFFFFFF; xorout 0xFFFFFFFF
 ## Payload contracts
 - IDENTIFY: `client`, `supported_protocols`.
 - IDENTIFICATION_RESPONSE: `model`, `firmware_version`, `protocol_version`, `capabilities`.
-- TIME: `rtc_utc`, `source` (DS3231), `quality`.
+- TIME: `rtc_utc`, `source` (DS3231), `quality`. Контроллер передаёт актуальное RTC-время не реже одного раза в секунду; Windows считает его устаревшим, если обновления нет более 10 секунд.
 - TELEMETRY: `measurements[]`, каждый элемент: `sensor_id`, `kind`, `value`, `unit`, `timestamp_utc`, `quality`, `status`.
 - DEVICE_STATUS: `uptime_seconds`, `wifi_mode`, `wifi_state`, `rtc_state`, `sensor_states`.
 - AUTH_CHALLENGE / AUTH_RESPONSE: случайный nonce и HMAC-SHA256 proof, детали сопряжения должны быть завершены до включения удалённых команд.
