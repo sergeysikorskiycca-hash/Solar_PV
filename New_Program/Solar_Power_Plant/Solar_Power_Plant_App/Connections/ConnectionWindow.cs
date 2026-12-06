@@ -39,6 +39,7 @@ public sealed class ConnectionWindow : Window
     private string? _expectedDeviceId;
     private ConnectionManager? _connectionManager;
     private bool _allowClose;
+    private TaskCompletionSource<bool>? _identificationCompletion;
 
     public ConnectionWindow()
     {
@@ -64,8 +65,8 @@ public sealed class ConnectionWindow : Window
             Content = "Выбирать COM-порт вручную",
             Margin = new Thickness(0, 0, 0, 10)
         };
-        _automaticMode.Checked += (_, _) => UpdateModeControls();
-        _manualMode.Checked += (_, _) => UpdateModeControls();
+        _automaticMode.Checked += (_, _) => { UpdateModeControls(); PersistPreferences(); };
+        _manualMode.Checked += (_, _) => { UpdateModeControls(); PersistPreferences(); };
 
         _portList = new ComboBox
         {
@@ -239,6 +240,107 @@ public sealed class ConnectionWindow : Window
         Close();
     }
 
+    public async Task ToggleConnectionAsync()
+    {
+        if (_connectionManager is not null || _connection is not null)
+        {
+            await DisconnectAsync("Соединение отключено кнопкой в главном окне.");
+            return;
+        }
+
+        if (!IsVisible)
+            Show();
+        Activate();
+
+        if (_automaticMode.IsChecked == true)
+            await AutoFindAndConnectAsync();
+        else
+            await ConnectSelectedPortAsync();
+    }
+
+    public async Task AutoFindAndConnectAsync()
+    {
+        _automaticMode.IsChecked = true;
+        var available = UsbPortDiscovery.GetAvailablePorts();
+        _ports = available;
+        _portList.ItemsSource = _ports;
+
+        if (_ports.Count == 0)
+        {
+            _status.Text = "Автоматический поиск: COM-порты не обнаружены. Подключите контроллер кабелем USB.";
+            _deviceDetails.Text = "Поиск завершён: устройств нет.";
+            return;
+        }
+
+        var candidates = _ports
+            .OrderByDescending(port => port.IsKnownUsbUart)
+            .ToArray();
+
+        _connectButton.IsEnabled = false;
+        _disconnectButton.IsEnabled = false;
+        _status.Text = $"Автоматический поиск: проверяю {candidates.Length} COM-порт(ов)...";
+
+        foreach (var candidate in candidates)
+        {
+            _portList.SelectedItem = candidate;
+            _settings.SelectedPortName = candidate.PortName;
+            _deviceDetails.Text = $"Проверяю {candidate.PortName}: ожидаю ответ контроллера...";
+            _status.Text = $"Проверка {candidate.PortName} из {candidates.Length}.";
+            _identificationCompletion = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+            await ConnectSelectedPortAsync();
+            if (_connectionManager is null)
+                continue;
+
+            var identified = false;
+            try
+            {
+                identified = await _identificationCompletion.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (TimeoutException) { }
+
+            _identificationCompletion = null;
+            if (identified && ConnectionStatus.DeviceIdentified)
+            {
+                _status.Text = $"Контроллер найден и подключён: {candidate.PortName}.";
+                PersistPreferences();
+                return;
+            }
+
+            await DisconnectAsync($"На {candidate.PortName} контроллер не ответил на запрос идентификации. Продолжаю поиск.");
+        }
+
+        _connectButton.IsEnabled = true;
+        _disconnectButton.IsEnabled = false;
+        _connectionLamp.Fill = Brushes.Gray;
+        _connectionState.Text = "Контроллер не найден";
+        _status.Text = "Автоматический поиск завершён. Совместимый контроллер не ответил ни на одном COM-порту. Проверьте кабель, питание и прошивку.";
+        _deviceDetails.Text = "Ни один COM-порт не подтвердил идентификатор Solar Power Plant.";
+    }
+
+    private void PersistPreferences()
+    {
+        _settings.Mode = _automaticMode.IsChecked == true
+            ? PortSelectionMode.Automatic
+            : PortSelectionMode.Manual;
+        if (_portList.SelectedItem is UsbSerialPortInfo selected)
+            _settings.SelectedPortName = selected.PortName;
+
+        try
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_settingsPath)!);
+            var json = JsonSerializer.Serialize(_settings, new JsonSerializerOptions { WriteIndented = true });
+            var temporaryPath = _settingsPath + ".tmp";
+            File.WriteAllText(temporaryPath, json);
+            File.Move(temporaryPath, _settingsPath, true);
+        }
+        catch (Exception exception)
+        {
+            _status.Text = $"Не удалось сохранить режим подключения: {exception.Message}";
+        }
+    }
+
     private void LoadSettings()
     {
         try
@@ -376,6 +478,7 @@ public sealed class ConnectionWindow : Window
 
         _settings.SelectedPortName = port.PortName;
         ConnectionStatus.SetSelectedPort(port.PortName);
+        PersistPreferences();
         _deviceDetails.Text = port.IsKnownUsbUart
             ? $"USB-UART: {port.Description}"
             : $"Устройство: {port.Description}";
@@ -415,7 +518,7 @@ public sealed class ConnectionWindow : Window
             _connectButton.IsEnabled = false;
             _connectionLamp.Fill = Brushes.LimeGreen;
             _connectionState.Text = $"COM {selected.PortName} открыт — проверяется контроллер";
-            _status.Text = "COM-порт открыт на скорости 115200 бод. Отправлен безопасный запрос идентификации; ожидается ответ ESP8266.";
+            _status.Text = "COM-порт открыт на скорости 115200 бод. Отправлен запрос идентификации; ожидается ответ ESP8266.";
         }
         catch (Exception exception)
         {
@@ -529,6 +632,7 @@ public sealed class ConnectionWindow : Window
             var model = modelValue.GetString()!;
             var firmware = firmwareValue.GetString()!;
             ConnectionStatus.SetDeviceIdentity(frame.DeviceId, model, firmware);
+            _identificationCompletion?.TrySetResult(ConnectionStatus.DeviceIdentified);
             _connectionState.Text = $"Контроллер подтверждён: {model}, прошивка {firmware}";
             _status.Text = $"Идентификация подтверждена. Устройство: {frame.DeviceId}; протокол v{frame.Version}.";
         }
