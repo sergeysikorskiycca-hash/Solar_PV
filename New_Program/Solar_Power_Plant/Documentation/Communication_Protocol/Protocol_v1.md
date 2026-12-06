@@ -31,7 +31,7 @@ CRC-32/IEEE: reflected polynomial 0xEDB88320; init 0xFFFFFFFF; xorout 0xFFFFFFFF
 ## Payload contracts
 - IDENTIFY: payload может быть пустым (так отправляет текущий Windows-клиент); при расширении допускаются `client` и `supported_protocols`.
 - IDENTIFICATION_RESPONSE: `model`, `firmware_version`, `protocol_version`, `capabilities`.
-- TIME: `rtc_utc`, `source` (DS3231), `quality`. Контроллер передаёт актуальное RTC-время не реже одного раза в секунду; Windows считает его устаревшим, если обновления нет более 10 секунд.
+- TIME: `source` (DS3231), `quality` (`valid` или `invalid`); при достоверном времени передаётся `rtc_utc`. Если календарное показание читается, но OSF установлен, передаётся дополнительное `rtc_reading_utc` только для отображения с обязательной пометкой `quality=invalid`. Windows не должна считать такое показание достоверным. Контроллер передаёт показание не реже одного раза в секунду; Windows считает его устаревшим, если обновления нет более 10 секунд.
 - TELEMETRY: `measurements[]`, каждый элемент: `sensor_id`, `kind`, `value`, `unit`, `timestamp_utc`, `quality`, `status`.
 - DEVICE_STATUS: `uptime_seconds`, `wifi_mode`, `wifi_state`, `rtc_state`, `sensor_states`.
 - AUTH_CHALLENGE / AUTH_RESPONSE: случайный nonce и HMAC-SHA256 proof, детали сопряжения должны быть завершены до включения удалённых команд.
@@ -44,7 +44,7 @@ CRC-32/IEEE: reflected polynomial 0xEDB88320; init 0xFFFFFFFF; xorout 0xFFFFFFFF
 - До сопряжения разрешены только read-only сообщения: `TIME`, `DEVICE_STATUS`, `DIAGNOSTICS`, `TELEMETRY` и идентификация. Любые `COMMAND` и `CONFIGURATION`, меняющие состояние или настройки устройства, запрещены до успешной аутентификации. Это временная политика базового этапа; HMAC-сопряжение будет добавлено до реализации удалённого управления.
 - Дубликаты ID/sequence не должны повторно выполнять команды.
 - Устаревшие timestamp/sequence маркируются диагностикой.
-- При отсутствии RTC время не заменять системным временем ПК; использовать sentinel только в поле timestamp кадра, а `TIME.payload.quality` выставлять в `invalid` и не выдавать `rtc_utc` как достоверное время.
+- При отсутствии читаемого RTC время не заменять системным временем ПК; использовать sentinel только в поле timestamp кадра, а `TIME.payload.quality` выставлять в `invalid`. Если показание календаря доступно, но OSF установлен, его можно передать только в `rtc_reading_utc` для отображения; `rtc_utc` не передавать, а Windows обязана явно помечать показание как недостоверное.
 - Любая команда изменения конфигурации требует явного подтверждения и RESPONSE.
 - Команды обновления прошивки — отдельный будущий этап, не часть базового протокола.
 
