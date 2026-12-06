@@ -39,7 +39,8 @@ public sealed class WifiDiscoveryClient
                 break;
             }
             catch (Exception exception) when (exception is JsonException
-                or InvalidOperationException or KeyNotFoundException or FormatException)
+                or InvalidOperationException or KeyNotFoundException or FormatException
+                or ArgumentException or OverflowException)
             {
                 // Ignore unrelated or malformed broadcast packets.
             }
@@ -61,12 +62,14 @@ public sealed class WifiDiscoveryClient
 
         var id = root.GetProperty("device_id").GetString();
         var model = root.GetProperty("model").GetString();
-        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(model))
+        var tcpPort = root.GetProperty("tcp_port").GetInt32();
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(model)
+            || tcpPort is < 1 or > 65535)
             return null;
 
         return new WifiDeviceAdvertisement(
             id, model, address,
-            root.GetProperty("tcp_port").GetInt32(),
+            tcpPort,
             root.GetProperty("firmware").GetString() ?? "unknown",
             root.GetProperty("protocol").GetInt32(),
             root.TryGetProperty("wifi_mode", out var mode) ? mode.GetString() ?? "unknown" : "unknown");
