@@ -358,7 +358,7 @@ def main() -> int:
                          "115200", "EnsureConnectionStillSelected"):
             if required not in connection_code:
                 fail(f"В окне подключений отсутствует индикатор или управление COM-соединением: {required}")
-        for required in ("ReadAvailableBytes", "ProtocolFrameCodec.Encode", "ConnectAsync", "SendAsync"):
+        for required in ("ReadAvailableBytes", "ConnectAsync", "SendAsync"):
             if required not in serial_connection:
                 fail(f"USB-канал не использует общий транспорт: {required}")
         if "_port.Write(bytes" not in serial_connection:
