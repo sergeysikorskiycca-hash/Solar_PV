@@ -12,6 +12,7 @@ internal sealed class ObjectEditorWindow : Window
     private readonly ComboBox _type = new();
     private readonly ComboBox _theme = new();
     private readonly ComboBox _shape = new();
+    private readonly ComboBox _background = new();
     private readonly TextBox _name = new();
     private readonly TextBox _text = new();
     private readonly TextBox _value = new();
@@ -63,6 +64,8 @@ internal sealed class ObjectEditorWindow : Window
         _shape.Items.Add(new ComboBoxItem { Content = "Прямоугольная", Tag = "rectangle" });
         _shape.Items.Add(new ComboBoxItem { Content = "Скруглённая", Tag = "rounded" });
         _shape.Items.Add(new ComboBoxItem { Content = "Круглая / овальная", Tag = "circle" });
+        _background.Items.Add(new ComboBoxItem { Content = "По цветовой схеме", Tag = "theme" });
+        _background.Items.Add(new ComboBoxItem { Content = "Прозрачный", Tag = "transparent" });
 
         AddField(fields, "Тип объекта", _type);
         AddField(fields, "Название объекта (в списке)", _name);
@@ -71,6 +74,7 @@ internal sealed class ObjectEditorWindow : Window
         AddField(fields, "Единица измерения", _unit);
         AddField(fields, "Цветовая схема", _theme);
         AddField(fields, "Форма", _shape);
+        AddField(fields, "Фон объекта", _background);
         AddField(fields, "Положение X", _x);
         AddField(fields, "Положение Y", _y);
         AddField(fields, "Ширина", _width);
@@ -116,6 +120,7 @@ internal sealed class ObjectEditorWindow : Window
         SelectTag(_type, _original.Type);
         SelectTag(_theme, _original.ColorTheme);
         SelectTag(_shape, _original.Shape);
+        SelectTag(_background, _original.BackgroundMode);
     }
 
     private static void SelectTag(ComboBox combo, string tag)
@@ -141,6 +146,7 @@ internal sealed class ObjectEditorWindow : Window
                 Unit = _unit.Text,
                 ColorTheme = (string)theme.Tag,
                 Shape = _shape.SelectedItem is ComboBoxItem shape ? (string)shape.Tag : "auto",
+                BackgroundMode = _background.SelectedItem is ComboBoxItem background ? (string)background.Tag : "theme",
                 X = Parse(_x.Text, "X"),
                 Y = Parse(_y.Text, "Y"),
                 Width = Parse(_width.Text, "Ширина"),
