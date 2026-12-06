@@ -12,8 +12,9 @@ uint8_t monthDays(uint16_t y,uint8_t m){
   return m==2?(leap(y)?29:28):d[m-1];
 }
 }
-void Ds3231Rtc::begin(){Wire.begin(4,5);Wire.setClock(50000);String ignored;_available=readUtc(ignored);}
-bool Ds3231Rtc::readUtc(String& isoUtc){
+void Ds3231Rtc::begin(){Wire.begin(4,5);Wire.setClock(50000);String ignored;bool qualityValid=false;_available=readUtc(ignored,qualityValid);}
+bool Ds3231Rtc::readUtc(String& isoUtc,bool& qualityValid){
+  qualityValid=false;
   Wire.beginTransmission(RTC_ADDRESS);Wire.write((uint8_t)0);
   if(Wire.endTransmission(false)!=0 || Wire.requestFrom(RTC_ADDRESS,(uint8_t)7)!=7){_available=false;return false;}
   const uint8_t rs=Wire.read(),rm=Wire.read(),rh=Wire.read();Wire.read();
@@ -34,10 +35,12 @@ bool Ds3231Rtc::readUtc(String& isoUtc){
   const uint8_t sec=fromBcd(rs&0x7f),min=fromBcd(rm&0x7f),day=fromBcd(rd&0x3f),month=fromBcd(rmo&0x1f);
   const uint16_t year=static_cast<uint16_t>(2000+fromBcd(ry))+((rmo&0x80)?100:0);
   if(month<1||month>12||day<1||day>monthDays(year,month)){_available=false;return false;}
-  Wire.beginTransmission(RTC_ADDRESS);Wire.write((uint8_t)0x0f);
-  if(Wire.endTransmission(false)!=0||Wire.requestFrom(RTC_ADDRESS,(uint8_t)1)!=1){_available=false;return false;}
-  if(Wire.read()&0x80){_available=false;return false;} // OSF: oscillator stopped
   char out[32];snprintf(out,sizeof(out),"%04u-%02u-%02uT%02u:%02u:%02u.0000000Z",year,month,day,hour,min,sec);
-  isoUtc=out;_available=true;return true;
+  isoUtc=out;
+  // A set OSF flag makes the reading unverified, but does not hide the readable clock value.
+  Wire.beginTransmission(RTC_ADDRESS);Wire.write((uint8_t)0x0f);
+  if(Wire.endTransmission(false)==0&&Wire.requestFrom(RTC_ADDRESS,(uint8_t)1)==1)
+    qualityValid=(Wire.read()&0x80)==0;
+  _available=true;return true;
 }
 bool Ds3231Rtc::isAvailable()const{return _available;}
