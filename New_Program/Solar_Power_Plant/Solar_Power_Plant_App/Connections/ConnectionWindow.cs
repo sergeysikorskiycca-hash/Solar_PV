@@ -178,8 +178,10 @@ public sealed class ConnectionWindow : Window
         {
             _deviceScanTimer.Stop();
             _readTimer.Stop();
+            var wasConnected = _connection is not null;
             CloseConnection();
-            ConnectionStatus.SetDisconnected(_settings.SelectedPortName);
+            if (wasConnected)
+                ConnectionStatus.SetDisconnected(_settings.SelectedPortName);
         };
     }
 
