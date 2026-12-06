@@ -9,9 +9,25 @@
         Background="{DynamicResource SystemWindowBackground}"
         Foreground="{DynamicResource SystemWindowText}">
     <DockPanel LastChildFill="True">
-        <Menu DockPanel.Dock="Top"
-              Background="{DynamicResource SystemMenuBackground}"
-              Foreground="{DynamicResource SystemMenuText}">
+        <DockPanel DockPanel.Dock="Top" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        Margin="10,0,12,0">
+                <Ellipse x:Name="ConnectionStatusLamp"
+                         Width="11" Height="11"
+                         Fill="Gray"
+                         Stroke="DimGray"
+                         StrokeThickness="1"
+                         VerticalAlignment="Center"
+                         Margin="0,0,6,0"/>
+                <TextBlock x:Name="ConnectionPortText"
+                           Text="COM —"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SystemMenuText}"/>
+            </StackPanel>
+            <Menu Background="{DynamicResource SystemMenuBackground}"
+                  Foreground="{DynamicResource SystemMenuText}">
             <MenuItem Header="_Файл">
                 <MenuItem Header="Обновить схему" Click="RefreshScene_Click"/>
                 <Separator/>
@@ -35,7 +51,8 @@
                 <Separator/>
                 <MenuItem Header="О программе" Click="About_Click"/>
             </MenuItem>
-        </Menu>
+            </Menu>
+        </DockPanel>
 
         <Border DockPanel.Dock="Top"
                 Background="{DynamicResource SystemWindowBackground}"
