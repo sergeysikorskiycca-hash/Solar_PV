@@ -130,6 +130,8 @@ def main() -> int:
         system = read_json(APP / "themes" / "system" / "colors.json")
         workspace = read_json(APP / "themes" / "workspace" / "colors.json")
         styles = read_json(ROOT / "Styles" / "styles.json")
+        # customColors is a legacy color-picker palette, not a configurable theme setting.
+        system.pop("customColors", None)
         expected_system = {
             "window.background", "window.text",
             "surface.background", "surface.text", "surface.border",
