@@ -60,6 +60,8 @@ internal static class ThemeManager
         SetSystemBrush(resources, SystemColors.MenuTextBrushKey, brushes, "SystemMenuText");
         SetSystemBrush(resources, SystemColors.HighlightBrushKey, brushes, "SystemSelectionBackground");
         SetSystemBrush(resources, SystemColors.HighlightTextBrushKey, brushes, "SystemSelectionText");
+        SetSystemBrush(resources, SystemColors.InactiveSelectionHighlightBrushKey, brushes, "SystemSelectionBackground");
+        SetSystemBrush(resources, SystemColors.InactiveSelectionHighlightTextBrushKey, brushes, "SystemSelectionText");
         SetSystemBrush(resources, SystemColors.ScrollBarBrushKey, brushes, "SystemSurfaceBackground");
         SetSystemBrush(resources, SystemColors.GrayTextBrushKey, brushes, "SystemSurfaceText");
     }
