@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace SolarPowerPlant.Connections.Core;
 
 public enum ConnectionIndicatorState
@@ -20,7 +22,7 @@ public static class ConnectionStatus
     private static string? _deviceModel;
     private static string? _firmwareVersion;
     private static DateTimeOffset? _deviceTimeUtc;
-    private static DateTimeOffset? _deviceTimeReceivedUtc;
+    private static long? _deviceTimeReceivedTimestamp;
     private static ConnectionIndicatorState _state = ConnectionIndicatorState.Disconnected;
 
     public static event EventHandler? Changed;
@@ -31,7 +33,7 @@ public static class ConnectionStatus
     public static string? DeviceModel => _deviceModel;
     public static string? FirmwareVersion => _firmwareVersion;
     public static DateTimeOffset? DeviceTimeUtc => _deviceTimeUtc;
-    public static DateTimeOffset? DeviceTimeReceivedUtc => _deviceTimeReceivedUtc;
+    public static long? DeviceTimeReceivedTimestamp => _deviceTimeReceivedTimestamp;
     public static bool DeviceIdentified => !string.IsNullOrWhiteSpace(_deviceId);
     public static ConnectionIndicatorState State => _state;
 
@@ -57,7 +59,7 @@ public static class ConnectionStatus
         _deviceModel = null;
         _firmwareVersion = null;
         _deviceTimeUtc = null;
-        _deviceTimeReceivedUtc = null;
+        _deviceTimeReceivedTimestamp = null;
         _state = ConnectionIndicatorState.Connected;
         Changed?.Invoke(null, EventArgs.Empty);
     }
@@ -81,7 +83,7 @@ public static class ConnectionStatus
         if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified)
             return;
         _deviceTimeUtc = utcTime.ToUniversalTime();
-        _deviceTimeReceivedUtc = DateTimeOffset.UtcNow;
+        _deviceTimeReceivedTimestamp = Stopwatch.GetTimestamp();
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
