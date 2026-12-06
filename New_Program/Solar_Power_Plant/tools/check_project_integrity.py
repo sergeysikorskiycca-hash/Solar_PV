@@ -46,6 +46,7 @@ REQUIRED_FILES = [
     APP / "Connections" / "Core" / "ConnectionSettings.cs",
     APP / "Connections" / "Core" / "README.md",
     APP / "Connections" / "Transports" / "USB" / "UsbPortDiscovery.cs",
+    APP / "Connections" / "Transports" / "USB" / "UsbSerialConnection.cs",
     APP / "Connections" / "Transports" / "USB" / "UsbSerialPortInfo.cs",
     APP / "Connections" / "Transports" / "USB" / "README.md",
     APP / "Connections" / "Transports" / "WiFi" / "README.md",
@@ -332,8 +333,15 @@ def main() -> int:
             fail("Автоматическое распознавание не учитывает распространённые USB-UART адаптеры.")
         if "System.IO.Ports" not in project_file or "System.Management" not in project_file:
             fail("В проекте отсутствуют зависимости для COM-портов и USB-идентификации.")
-        if "SerialPort.Open" in connection_code or "Write(" in connection_code:
-            fail("На этапе обнаружения порт не должен открываться или получать команды до реализации протокола.")
+        serial_connection = (APP / "Connections" / "Transports" / "USB" / "UsbSerialConnection.cs").read_text(encoding="utf-8")
+        for required in ("UsbSerialConnection", "SerialPort", "DtrEnable = false", "RtsEnable = false", "ReadAvailable", "BytesToRead"):
+            if required not in serial_connection:
+                fail(f"USB-соединение не содержит обязательный механизм безопасного чтения: {required}")
+        for required in ("Подключиться", "Отключиться", "LimeGreen", "Firebrick", "ReadAvailable", "115200", "EnsureConnectionStillSelected"):
+            if required not in connection_code:
+                fail(f"В окне подключений отсутствует индикатор или управление COM-соединением: {required}")
+        if "Write(" in serial_connection or ".Write(" in connection_code:
+            fail("Этап проверки COM-соединения не должен отправлять команды устройству.")
 
         app_code = (APP / "App.xaml.cs").read_text(encoding="utf-8")
         if "ConfigureStartupConfirmation(e.Args)" not in app_code:
