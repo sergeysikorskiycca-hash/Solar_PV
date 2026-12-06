@@ -123,6 +123,10 @@ internal static class ThemeManager
         {
             foreach (var property in element.EnumerateObject())
             {
+                // User-defined Windows color-dialog swatches are metadata, not system style roles.
+                if (string.IsNullOrEmpty(prefix) && property.Name == "customColors")
+                    continue;
+
                 var key = string.IsNullOrEmpty(prefix) ? property.Name : $"{prefix}.{property.Name}";
                 Flatten(property.Value, key, result);
             }
