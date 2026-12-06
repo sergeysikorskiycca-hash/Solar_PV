@@ -65,8 +65,8 @@ internal sealed class ObjectEditorWindow : Window
         _shape.Items.Add(new ComboBoxItem { Content = "Круглая / овальная", Tag = "circle" });
 
         AddField(fields, "Тип объекта", _type);
-        AddField(fields, "Название в списке", _name);
-        AddField(fields, "Текст / подпись", _text);
+        AddField(fields, "Название объекта (в списке)", _name);
+        AddField(fields, "Надпись на объекте (отдельно от названия)", _text);
         AddField(fields, "Измеряемое значение", _value);
         AddField(fields, "Единица измерения", _unit);
         AddField(fields, "Цветовая схема", _theme);
