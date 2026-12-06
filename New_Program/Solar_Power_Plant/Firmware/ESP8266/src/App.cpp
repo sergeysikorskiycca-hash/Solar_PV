@@ -13,8 +13,8 @@
 
 #if __has_include("../config.h")
 #include "../config.h"
-#elif __has_include("config.h")
-#include "config.h"
+#else
+#error "Copy Configuration/config.example.h to Firmware/ESP8266/config.h before compiling"
 #endif
 #ifndef SPP_AP_PASSWORD
 #error "Create Firmware/ESP8266/config.h from Configuration/config.example.h and set a unique AP password"
