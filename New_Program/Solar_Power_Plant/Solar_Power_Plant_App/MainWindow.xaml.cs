@@ -43,7 +43,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         ConnectionStatus.Changed += ConnectionStatus_Changed;
-        _deviceClockTimer.Tick += (_, _) => UpdateConnectionIndicator();
+        _deviceClockTimer.Tick += (_, _) =>
+        {
+            UpdateConnectionIndicator();
+            RefreshLiveMeasurementObjects();
+        };
         _deviceClockTimer.Start();
         Closing += (_, _) => _connectionWindow?.Shutdown();
         Closed += (_, _) =>
@@ -69,7 +73,7 @@ public partial class MainWindow : Window
             LoadObjectNames();
             RemoveUserObjectNames();
 
-            var layers = SceneComposer.BuildLayers(_projectRoot, appBase);
+            var layers = SceneComposer.BuildLayers(_projectRoot, appBase, MeasurementSourceCatalog.ResolveDisplayValue);
             LoadSelectionShadowColor(Path.Combine(appBase, "themes", "workspace", "colors.json"));
             LoadSceneLayers(layers);
             BuildObjectTree();
@@ -188,7 +192,8 @@ public partial class MainWindow : Window
                 _sceneObjects.Add(new SceneObjectState(
                     layer.Id, layer.RelativePath, displayName,
                     layer.Selectable, layer.HitBounds, svg, picture,
-                    layer.IsUserCreated, layer.X, layer.Y, layer.Width, layer.Height, layer.UserDefinition));
+                    layer.IsUserCreated, layer.X, layer.Y, layer.Width, layer.Height, layer.UserDefinition,
+                    layer.SvgText));
             }
             catch
             {
@@ -196,6 +201,45 @@ public partial class MainWindow : Window
                 throw;
             }
         }
+    }
+
+    private void RefreshLiveMeasurementObjects()
+    {
+        if (string.IsNullOrWhiteSpace(_projectRoot))
+            return;
+
+        var changed = false;
+        foreach (var sceneObject in _sceneObjects.Where(item => item.IsUserCreated && item.UserDefinition is not null))
+        {
+            try
+            {
+                var definition = sceneObject.UserDefinition!;
+                var svgText = SceneComposer.BuildUserObjectSvg(
+                    definition, _projectRoot, AppContext.BaseDirectory,
+                    MeasurementSourceCatalog.ResolveDisplayValue);
+                if (string.Equals(sceneObject.RenderedSvgText, svgText, StringComparison.Ordinal))
+                    continue;
+
+                var nextSvg = new SKSvg();
+                using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(svgText));
+                var nextPicture = nextSvg.Load(stream);
+                if (nextPicture is null || nextPicture.CullRect.Width <= 0 || nextPicture.CullRect.Height <= 0)
+                {
+                    nextSvg.Dispose();
+                    continue;
+                }
+
+                sceneObject.ReplacePicture(nextSvg, nextPicture, svgText);
+                changed = true;
+            }
+            catch
+            {
+                // A temporary rendering failure must not interrupt the scene or connection.
+            }
+        }
+
+        if (changed)
+            SceneCanvas.InvalidateVisual();
     }
 
     private void BuildObjectTree()
@@ -662,7 +706,7 @@ public partial class MainWindow : Window
             Value = selected.UserDefinition.Value,
             Unit = selected.UserDefinition.Unit,
             Measurements = selected.UserDefinition.Measurements?.Select(
-                item => new MeasurementDefinition { Value = item.Value, Unit = item.Unit })
+                item => new MeasurementDefinition { Value = item.Value, Unit = item.Unit, SourceKey = item.SourceKey })
                 .ToList() ?? new List<MeasurementDefinition>(),
             // Используем фактическую геометрию элемента сцены: после перемещения
             // или изменения размера она является актуальным источником координат.
@@ -708,7 +752,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var layers = SceneComposer.BuildLayers(_projectRoot, AppContext.BaseDirectory);
+            var layers = SceneComposer.BuildLayers(_projectRoot, AppContext.BaseDirectory, MeasurementSourceCatalog.ResolveDisplayValue);
             LoadSceneLayers(layers);
             BuildObjectTree();
             SceneCanvas.InvalidateVisual();
@@ -815,15 +859,17 @@ public partial class MainWindow : Window
         float y,
         float width,
         float height,
-        UserObjectDefinition? userDefinition)
+        UserObjectDefinition? userDefinition,
+        string renderedSvgText)
     {
         public string Id { get; } = id;
         public string RelativePath { get; } = relativePath;
         public string DisplayName { get; set; } = displayName;
         public bool Selectable { get; } = selectable;
         public IReadOnlyList<SKRect> HitBounds { get; private set; } = hitBounds;
-        public SKSvg Svg { get; } = svg;
-        public SKPicture Picture { get; } = picture;
+        public SKSvg Svg { get; private set; } = svg;
+        public SKPicture Picture { get; private set; } = picture;
+        public string RenderedSvgText { get; private set; } = renderedSvgText;
         public bool IsUserCreated { get; } = isUserCreated;
         public float X { get; set; } = x;
         public float Y { get; set; } = y;
@@ -831,6 +877,15 @@ public partial class MainWindow : Window
         public float Height { get; set; } = height;
         public UserObjectDefinition? UserDefinition { get; set; } = userDefinition;
         public TreeViewItem? TreeItem { get; set; }
+
+        public void ReplacePicture(SKSvg svg, SKPicture picture, string svgText)
+        {
+            var previous = Svg;
+            Svg = svg;
+            Picture = picture;
+            RenderedSvgText = svgText;
+            previous.Dispose();
+        }
 
         public void UpdateHitBounds()
         {
