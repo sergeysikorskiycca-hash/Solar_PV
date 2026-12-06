@@ -5,14 +5,23 @@ using System.Text.Json;
 
 namespace SolarPowerPlant;
 
+internal sealed class MeasurementDefinition
+{
+    public string Value { get; set; } = "0";
+    public string Unit { get; set; } = "";
+}
+
 internal sealed class UserObjectDefinition
 {
     public string Id { get; set; } = "";
     public string Type { get; set; } = "Voltmeter";
     public string Name { get; set; } = "Новый объект";
     public string Text { get; set; } = "Текст";
+    // Value и Unit оставлены для совместимости со старыми файлами объектов.
+    // Они всегда синхронизируются с первой строкой Measurements.
     public string Value { get; set; } = "0";
     public string Unit { get; set; } = "";
+    public List<MeasurementDefinition> Measurements { get; set; } = new();
     public float X { get; set; } = 100;
     public float Y { get; set; } = 100;
     public float Width { get; set; } = 220;
@@ -60,17 +69,19 @@ internal sealed class UserObjectService
             if (!string.Equals(Path.GetFileNameWithoutExtension(metadataPath), definition.Id, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Имя файла настроек не совпадает с ID объекта: {Path.GetFileName(metadataPath)}");
 
-            // Обратная совместимость: предыдущая версия приложения сохраняла
-            // универсальные индикаторы с типом Indicator. При переходе на
-            // единственный тип «Вольтметр» преобразуем их настройки на месте,
-            // сохраняя ID, положение, размеры, подписи и пользовательские значения.
+            // Обратная совместимость со старым типом Indicator.
             var migrateLegacyIndicator = string.Equals(definition.Type, "Indicator", StringComparison.Ordinal);
             if (migrateLegacyIndicator)
                 definition.Type = "Voltmeter";
 
+            // Старые JSON содержат только Value и Unit. Переносим их в первую
+            // строку, не меняя существующее показание и единицу измерения.
+            var migrateMeasurements = definition.Measurements is null || definition.Measurements.Count == 0;
+            EnsureMeasurements(definition);
             Validate(definition);
+
             var svgPath = GetSvgPath(definition.Id);
-            if (migrateLegacyIndicator)
+            if (migrateLegacyIndicator || migrateMeasurements)
             {
                 Save(definition);
             }
@@ -86,15 +97,24 @@ internal sealed class UserObjectService
     public UserObjectDefinition CreateDefault()
     {
         var id = "User_" + Guid.NewGuid().ToString("N");
-        return new UserObjectDefinition { Id = id, Type = "Voltmeter", Name = "Новый вольтметр", Text = "Напряжение", Value = "0", Unit = "В", X = 100, Y = 100 };
+        return new UserObjectDefinition
+        {
+            Id = id,
+            Type = "Voltmeter",
+            Name = "Новый вольтметр",
+            Text = "Напряжение",
+            Value = "0",
+            Unit = "В",
+            Measurements = new List<MeasurementDefinition> { new() { Value = "0", Unit = "В" } },
+            X = 100,
+            Y = 100
+        };
     }
 
     public void Save(UserObjectDefinition definition)
     {
         definition.Name = definition.Name?.Trim() ?? "";
-        definition.Text ??= "";
-        definition.Value ??= "";
-        definition.Unit ??= "";
+        EnsureMeasurements(definition);
         Validate(definition);
         var svgPath = GetSvgPath(definition.Id);
         var metadataPath = GetMetadataPath(definition.Id);
@@ -124,6 +144,30 @@ internal sealed class UserObjectService
     }
 
     public bool HasMetadata(string id) => File.Exists(GetMetadataPath(id));
+
+    internal static float GetRequiredHeight(int measurementCount, float valueFontSize, float unitFontSize, float lineSpacingPercent)
+    {
+        var lineHeight = Math.Max(18f, Math.Max(valueFontSize, unitFontSize) * 1.25f * lineSpacingPercent / 100f);
+        return 44f + measurementCount * lineHeight;
+    }
+
+    internal static void EnsureMeasurements(UserObjectDefinition item)
+    {
+        item.Text ??= "";
+        item.Value ??= "";
+        item.Unit ??= "";
+        item.Measurements ??= new List<MeasurementDefinition>();
+        if (item.Measurements.Count == 0)
+            item.Measurements.Add(new MeasurementDefinition { Value = item.Value, Unit = item.Unit });
+
+        if (item.Measurements.Count > 0 && item.Measurements[0] is not null)
+        {
+            item.Measurements[0].Value ??= "";
+            item.Measurements[0].Unit ??= "";
+            item.Value = item.Measurements[0].Value;
+            item.Unit = item.Measurements[0].Unit;
+        }
+    }
 
     private string GetMetadataPath(string id)
     {
@@ -155,8 +199,19 @@ internal sealed class UserObjectService
             throw new InvalidDataException("Размер шрифта должен быть от 8 до 72 пунктов для надписи и единицы измерения, и от 8 до 96 пунктов для показаний.");
         if (!float.IsFinite(item.LineSpacingPercent) || item.LineSpacingPercent < 50 || item.LineSpacingPercent > 150)
             throw new InvalidDataException("Межстрочное расстояние должно быть от 50 до 150 процентов.");
-        if (item.Text.Length > 240 || item.Value.Length > 40 || item.Unit.Length > 16)
-            throw new InvalidDataException("Текст, значение или единица измерения слишком длинные.");
+        if (item.Text.Length > 240)
+            throw new InvalidDataException("Надпись на объекте слишком длинная.");
+        if (item.Measurements is null || item.Measurements.Count is < 1 or > 5)
+            throw new InvalidDataException("Количество измеряемых значений должно быть от 1 до 5.");
+        foreach (var measurement in item.Measurements)
+        {
+            if (measurement is null)
+                throw new InvalidDataException("Строка измерения не может быть пустой.");
+            measurement.Value ??= "";
+            measurement.Unit ??= "";
+            if (measurement.Value.Length > 40 || measurement.Unit.Length > 16)
+                throw new InvalidDataException("Значение не должно превышать 40 символов, единица измерения — 16 символов.");
+        }
         if (!float.IsFinite(item.X) || !float.IsFinite(item.Y) ||
             !float.IsFinite(item.Width) || !float.IsFinite(item.Height) ||
             item.Width < 40 || item.Height < 32 || item.Width > 900 || item.Height > 500 ||
@@ -174,8 +229,6 @@ internal sealed class UserObjectService
         var panelWidth = FormatSvgNumber(item.Width - 2);
         var panelHeight = FormatSvgNumber(item.Height - 2);
         var text = SecurityElement.Escape(item.Text ?? "") ?? "";
-        var value = SecurityElement.Escape(item.Value ?? "") ?? "";
-        var unit = SecurityElement.Escape(item.Unit ?? "") ?? "";
         var theme = item.ColorTheme;
         var background = $"{{{{workspace.user_objects.{theme}.background}}}}";
         var outline = $"{{{{workspace.user_objects.{theme}.outline}}}}";
@@ -196,15 +249,29 @@ internal sealed class UserObjectService
         var textFontSize = FormatSvgNumber(item.TextFontSize);
         var valueFontSize = FormatSvgNumber(item.ValueFontSize);
         var unitFontSize = FormatSvgNumber(item.UnitFontSize);
-        var readingY = FormatSvgNumber(24 + (item.Height * 0.70f - 24) * item.LineSpacingPercent / 100f);
-        var unitX = FormatSvgNumber(item.Width - 12);
-        var meterCaption = string.IsNullOrWhiteSpace(text)
+        var caption = string.IsNullOrWhiteSpace(text)
             ? ""
             : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""700"">{text}</text>";
 
-        var body = $@"{panelShape}{meterCaption}
-            <text x=""12"" y=""{readingY}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>
-            <text x=""{unitX}"" y=""{readingY}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{unitFontSize}"">{unit}</text>";
+        var lineHeight = Math.Max(18f, Math.Max(item.ValueFontSize, item.UnitFontSize) * 1.25f * item.LineSpacingPercent / 100f);
+        var availableHeight = item.Height - 44f;
+        var totalRowsHeight = lineHeight * item.Measurements.Count;
+        var firstRowTop = 34f + Math.Max(0f, (availableHeight - totalRowsHeight) / 2f);
+        var body = new System.Text.StringBuilder();
+        body.Append(panelShape);
+        body.Append(caption);
+
+        for (var index = 0; index < item.Measurements.Count; index++)
+        {
+            var measurement = item.Measurements[index];
+            var value = SecurityElement.Escape(measurement.Value ?? "") ?? "";
+            var unit = SecurityElement.Escape(measurement.Unit ?? "") ?? "";
+            var readingY = FormatSvgNumber(firstRowTop + lineHeight * (index + 0.72f));
+            var unitX = FormatSvgNumber(item.Width - 12);
+            body.Append($@"<text x=""12"" y=""{readingY}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>");
+            body.Append($@"<text x=""{unitX}"" y=""{readingY}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{unitFontSize}"">{unit}</text>");
+        }
+
         return $@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""{width}"" height=""{height}"" viewBox=""0 0 {width} {height}"">{body}</svg>";
     }
 }
