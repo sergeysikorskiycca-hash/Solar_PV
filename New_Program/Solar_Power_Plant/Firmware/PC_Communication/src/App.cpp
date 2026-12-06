@@ -44,8 +44,8 @@ bool networkStarted=false;
 String wifiMode(){return String(SPP_WIFI_MODE);}
 String currentIp(){return wifiMode()=="AP"?accessPoint.ipAddress():router.ipAddress();}
 String timestampUtc(bool& valid){
-  String value;valid=rtc.readUtc(value);
-  if(!valid)value=SPP_RTC_INVALID_TIMESTAMP;
+  String value;valid=false;
+  if(!rtc.readUtc(value,valid)||!valid)return SPP_RTC_INVALID_TIMESTAMP;
   return value;
 }
 String createFrame(const char* type,JsonVariantConst payload,const String& timestamp){
@@ -74,10 +74,15 @@ void handleIncoming(const String& line,InputTransport source){
   // No state-changing request is accepted until HMAC pairing is implemented.
 }
 void sendTime(){
-  bool valid=false;const String stamp=timestampUtc(valid);
-  StaticJsonDocument<192> payload;
-  payload["source"]="DS3231";payload["quality"]=valid?"valid":"invalid";
-  if(valid)payload["rtc_utc"]=stamp;
+  String reading;bool qualityValid=false;
+  const bool readable=rtc.readUtc(reading,qualityValid);
+  const String stamp=readable&&qualityValid?reading:SPP_RTC_INVALID_TIMESTAMP;
+  StaticJsonDocument<256> payload;
+  payload["source"]="DS3231";payload["quality"]=readable&&qualityValid?"valid":"invalid";
+  if(readable){
+    payload["rtc_reading_utc"]=reading;
+    if(qualityValid)payload["rtc_utc"]=reading;
+  }
   transmit(createFrame("TIME",payload.as<JsonVariantConst>(),stamp),InputTransport::Usb,true);
 }
 void sendStatus(){
@@ -87,7 +92,7 @@ void sendStatus(){
   payload["wifi_mode"]=wifiMode();
   const bool connected=wifiMode()=="AP"||router.isConnected();
   payload["wifi_state"]=connected?"connected":"disconnected";
-  payload["rtc_state"]=valid?"available":"unavailable";
+  payload["rtc_state"]=rtc.isAvailable()?(valid?"valid":"unverified"):"unavailable";
   payload.createNestedArray("sensor_states");
   payload["ip"]=currentIp();
   transmit(createFrame("DEVICE_STATUS",payload.as<JsonVariantConst>(),stamp),InputTransport::Usb,true);
