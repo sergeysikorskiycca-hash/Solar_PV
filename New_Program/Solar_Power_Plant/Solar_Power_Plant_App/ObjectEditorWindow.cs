@@ -24,7 +24,7 @@ internal sealed class ObjectEditorWindow : Window
     public ObjectEditorWindow(UserObjectDefinition definition, bool isNew)
     {
         _original = definition;
-        Title = isNew ? "Добавить универсальный индикатор" : "Редактировать универсальный индикатор";
+        Title = isNew ? "Добавить вольтметр" : "Редактировать вольтметр";
         Width = 430;
         Height = 560;
         MinWidth = 390;
@@ -123,7 +123,7 @@ internal sealed class ObjectEditorWindow : Window
             Result = new UserObjectDefinition
             {
                 Id = _original.Id,
-                Type = "Indicator",
+                Type = "Voltmeter",
                 Name = _name.Text.Trim(),
                 Text = _text.Text,
                 Value = _value.Text,
