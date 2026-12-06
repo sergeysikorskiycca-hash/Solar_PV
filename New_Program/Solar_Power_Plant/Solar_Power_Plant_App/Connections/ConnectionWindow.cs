@@ -534,10 +534,12 @@ public sealed class ConnectionWindow : Window
         }
         else if (frame.Type == "TIME"
             && ConnectionStatus.DeviceIdentified
-            && TryReadRtcTime(frame.Payload, out var rtcTime))
+            && TryReadRtcTime(frame.Payload, out var rtcTime, out var rtcTimeValid))
         {
-            ConnectionStatus.SetDeviceTime(rtcTime);
-            _status.Text = "Получено время непосредственно от RTC DS3231.";
+            ConnectionStatus.SetDeviceTime(rtcTime, rtcTimeValid);
+            _status.Text = rtcTimeValid
+                ? "Получено достоверное время непосредственно от RTC DS3231."
+                : "Получено показание RTC DS3231; установлен OSF, достоверность времени не подтверждена.";
         }
         else if (frame.Type == "DEVICE_STATUS")
         {
@@ -545,17 +547,28 @@ public sealed class ConnectionWindow : Window
         }
     }
 
-    private static bool TryReadRtcTime(JsonElement payload, out DateTimeOffset rtcTime)
+    private static bool TryReadRtcTime(
+        JsonElement payload, out DateTimeOffset rtcTime, out bool qualityValid)
     {
         rtcTime = default;
+        qualityValid = false;
         if (!payload.TryGetProperty("source", out var source)
             || source.ValueKind != JsonValueKind.String
             || source.GetString() != "DS3231"
             || !payload.TryGetProperty("quality", out var quality)
-            || quality.ValueKind != JsonValueKind.String
-            || quality.GetString() != "valid"
-            || !payload.TryGetProperty("rtc_utc", out var time)
-            || time.ValueKind != JsonValueKind.String)
+            || quality.ValueKind != JsonValueKind.String)
+            return false;
+
+        var qualityText = quality.GetString();
+        if (qualityText is not ("valid" or "invalid"))
+            return false;
+        qualityValid = qualityText == "valid";
+
+        JsonElement time;
+        if (!payload.TryGetProperty("rtc_reading_utc", out time)
+            && !(qualityValid && payload.TryGetProperty("rtc_utc", out time)))
+            return false;
+        if (time.ValueKind != JsonValueKind.String)
             return false;
 
         var text = time.GetString();
