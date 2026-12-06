@@ -111,7 +111,7 @@ public static class ProtocolFrameCodec
             writer.WriteString("id", frame.MessageId);
             writer.WriteNumber("seq", frame.Sequence);
             writer.WriteString("device", frame.DeviceId);
-            writer.WriteString("timestamp", frame.TimestampUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+            writer.WriteString("timestamp", frame.TimestampUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture));
             writer.WritePropertyName("payload");
             frame.Payload.WriteTo(writer);
             if (includeCrc)

@@ -29,7 +29,7 @@ CRC-32/IEEE: reflected polynomial 0xEDB88320; init 0xFFFFFFFF; xorout 0xFFFFFFFF
 - CONFIGURATION
 
 ## Payload contracts
-- IDENTIFY: `client`, `supported_protocols`.
+- IDENTIFY: payload может быть пустым (так отправляет текущий Windows-клиент); при расширении допускаются `client` и `supported_protocols`.
 - IDENTIFICATION_RESPONSE: `model`, `firmware_version`, `protocol_version`, `capabilities`.
 - TIME: `rtc_utc`, `source` (DS3231), `quality`. Контроллер передаёт актуальное RTC-время не реже одного раза в секунду; Windows считает его устаревшим, если обновления нет более 10 секунд.
 - TELEMETRY: `measurements[]`, каждый элемент: `sensor_id`, `kind`, `value`, `unit`, `timestamp_utc`, `quality`, `status`.
