@@ -8,7 +8,7 @@ namespace SolarPowerPlant;
 internal sealed class UserObjectDefinition
 {
     public string Id { get; set; } = "";
-    public string Type { get; set; } = "Indicator";
+    public string Type { get; set; } = "Voltmeter";
     public string Name { get; set; } = "Новый объект";
     public string Text { get; set; } = "Текст";
     public string Value { get; set; } = "0";
@@ -68,7 +68,7 @@ internal sealed class UserObjectService
     public UserObjectDefinition CreateDefault()
     {
         var id = "User_" + Guid.NewGuid().ToString("N");
-        return new UserObjectDefinition { Id = id, Type = "Indicator", Name = "Новый индикатор", Text = "Параметр", X = 100, Y = 100 };
+        return new UserObjectDefinition { Id = id, Type = "Voltmeter", Name = "Новый вольтметр", Text = "Напряжение", Value = "0", Unit = "В", X = 100, Y = 100 };
     }
 
     public void Save(UserObjectDefinition definition)
@@ -122,8 +122,8 @@ internal sealed class UserObjectService
     private static void Validate(UserObjectDefinition item)
     {
         ValidateId(item.Id);
-        if (!string.Equals(item.Type, "Indicator", StringComparison.Ordinal))
-            throw new InvalidDataException("Поддерживается только универсальный индикатор.");
+        if (!string.Equals(item.Type, "Voltmeter", StringComparison.Ordinal))
+            throw new InvalidDataException("Поддерживается только вольтметр.");
         if (!AllowedThemes.Contains(item.ColorTheme))
             throw new InvalidDataException("Неизвестная цветовая схема пользовательского объекта.");
         if (!AllowedShapes.Contains(item.Shape))
@@ -148,9 +148,9 @@ internal sealed class UserObjectService
     {
         var width = item.Width.ToString("0.##", CultureInfo.InvariantCulture);
         var height = item.Height.ToString("0.##", CultureInfo.InvariantCulture);
-        var text = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Text ?? "", @"\s+", " ").Trim()) ?? "";
-        var value = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Value ?? "", @"\s+", " ").Trim()) ?? "";
-        var unit = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Unit ?? "", @"\s+", " ").Trim()) ?? "";
+        var text = SecurityElement.Escape(item.Text ?? "") ?? "";
+        var value = SecurityElement.Escape(item.Value ?? "") ?? "";
+        var unit = SecurityElement.Escape(item.Unit ?? "") ?? "";
         var theme = item.ColorTheme;
         var background = $"{{{{workspace.user_objects.{theme}.background}}}}";
         var panelFill = item.BackgroundMode == "transparent" ? "none" : background;
@@ -167,54 +167,14 @@ internal sealed class UserObjectService
             _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
         };
 
-        // Компоновка по образцу эталонного SVG:
-        // название — одна строка по центру; значение и единица — отдельные
-        // текстовые элементы на общей второй строке.
-        var lampRadius = Math.Min(item.Height * 0.13f, item.Width * 0.055f);
-        var lampX = Math.Max(lampRadius + 5f, item.Width * 0.09f);
-        var lampY = item.Height * 0.5f;
+        var textFontSize = item.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
+        var valueFontSize = item.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
+        var meterCaption = string.IsNullOrWhiteSpace(text)
+            ? ""
+            : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""700"">{text}</text>";
 
-        // Текст центрируется относительно всей панели, а не области справа от лампы.
-        var horizontalPadding = Math.Max(8f, item.Width * 0.06f);
-        var availableTextWidth = Math.Max(12f, item.Width - horizontalPadding * 2f);
-        var labelFont = Math.Min(item.TextFontSize, Math.Max(8f, item.Height * 0.24f));
-        if (text.Length > 0)
-            labelFont = Math.Min(labelFont, Math.Max(8f, availableTextWidth / (text.Length * 0.62f)));
-
-        var valueFont = Math.Min(item.ValueFontSize, Math.Max(8f, item.Height * 0.34f));
-        var unitFont = Math.Min(item.TextFontSize, Math.Max(8f, item.Height * 0.22f));
-        var valueWidth = value.Length * valueFont * 0.62f;
-        var unitWidth = unit.Length * unitFont * 0.58f;
-        var valueUnitGap = unit.Length > 0 && value.Length > 0 ? Math.Max(4f, item.Width * 0.02f) : 0f;
-
-        // Уменьшаем шрифты пропорционально, если вторая строка не помещается.
-        var secondLineWidth = valueWidth + valueUnitGap + unitWidth;
-        var secondLineScale = secondLineWidth > availableTextWidth
-            ? availableTextWidth / secondLineWidth
-            : 1f;
-        valueFont *= secondLineScale;
-        unitFont *= secondLineScale;
-        valueWidth *= secondLineScale;
-        unitWidth *= secondLineScale;
-        valueUnitGap *= secondLineScale;
-
-        var centerX = item.Width / 2f;
-        var labelY = item.Height * 0.37f;
-        var valueY = item.Height * 0.72f;
-        // Значение выравнивается по правому краю, единица — по левому.
-        // Их общая группа при этом остаётся строго по центру панели.
-        var valueX = centerX + (valueWidth - unitWidth - valueUnitGap) / 2f;
-        var unitX = valueX + valueUnitGap;
-
-        var labelFontText = labelFont.ToString("0.##", CultureInfo.InvariantCulture);
-        var valueFontText = valueFont.ToString("0.##", CultureInfo.InvariantCulture);
-        var unitFontText = unitFont.ToString("0.##", CultureInfo.InvariantCulture);
-
-        var body = $@"{panelShape}
-            <circle cx=""{lampX:0.##}"" cy=""{lampY:0.##}"" r=""{lampRadius:0.##}"" fill=""{accent}"" stroke=""{outline}"" stroke-width=""{border}""/>
-            <text x=""{centerX:0.##}"" y=""{labelY:0.##}"" text-anchor=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{labelFontText}"" font-weight=""600"">{text}</text>
-            <text x=""{valueX:0.##}"" y=""{valueY:0.##}"" text-anchor=""end"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontText}"" font-weight=""700"">{value}</text>
-            <text x=""{unitX:0.##}"" y=""{valueY:0.##}"" text-anchor=""start"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{unitFontText}"">{unit}</text>";
+        var body = $@"{panelShape}{meterCaption}
+            <text x=""12"" y=""{item.Height * 0.70f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>
+            <text x=""{item.Width - 12:0.##}"" y=""{item.Height * 0.70f:0.##}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"">{unit}</text>";
         return $@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""{width}"" height=""{height}"" viewBox=""0 0 {width} {height}"">{body}</svg>";
-    }
-}
+    }}
