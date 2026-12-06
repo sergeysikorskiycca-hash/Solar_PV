@@ -44,12 +44,24 @@ REQUIRED_FILES = [
     APP / "Connections" / "README.md",
     APP / "Connections" / "ConnectionWindow.cs",
     APP / "Connections" / "Core" / "ConnectionSettings.cs",
+    APP / "Connections" / "Core" / "ConnectionStatus.cs",
+    APP / "Connections" / "Core" / "IConnectionTransport.cs",
     APP / "Connections" / "Core" / "README.md",
     APP / "Connections" / "Transports" / "USB" / "UsbPortDiscovery.cs",
     APP / "Connections" / "Transports" / "USB" / "UsbSerialConnection.cs",
     APP / "Connections" / "Transports" / "USB" / "UsbSerialPortInfo.cs",
     APP / "Connections" / "Transports" / "USB" / "README.md",
     APP / "Connections" / "Transports" / "WiFi" / "README.md",
+    APP / "Connections" / "Transports" / "WiFi" / "WifiDeviceAdvertisement.cs",
+    APP / "Connections" / "Transports" / "WiFi" / "WifiDiscoveryClient.cs",
+    APP / "Connections" / "Transports" / "WiFi" / "WifiTcpConnection.cs",
+    APP / "Connections" / "Protocol" / "ProtocolFrame.cs",
+    APP / "Connections" / "Protocol" / "ProtocolFrameCodec.cs",
+    APP / "Connections" / "Protocol" / "ProtocolFrameReader.cs",
+    ROOT / "Firmware" / "ESP8266" / "README.md",
+    ROOT / "Documentation" / "Communication_Protocol" / "Protocol_v1.md",
+    ROOT / "Documentation" / "Network_Architecture" / "README.md",
+    ROOT / "Documentation" / "Hardware" / "DS3231_Wemos_D1_mini.md",
     APP / "Connections" / "Devices" / "ESP8266" / "README.md",
     APP / "Connections" / "Devices" / "ESP32" / "README.md",
     APP / "Connections" / "Protocol" / "README.md",
@@ -343,8 +355,36 @@ def main() -> int:
         for required in ("Подключиться", "Отключиться", "LimeGreen", "Firebrick", "ReadAvailable", "115200", "EnsureConnectionStillSelected"):
             if required not in connection_code:
                 fail(f"В окне подключений отсутствует индикатор или управление COM-соединением: {required}")
-        if "Write(" in serial_connection or ".Write(" in connection_code:
-            fail("Этап проверки COM-соединения не должен отправлять команды устройству.")
+        for required in ("ReadAvailableBytes", "SendIdentificationRequest", "ProtocolFrameCodec.Encode"):
+            if required not in serial_connection:
+                fail(f"USB-канал не использует общий протокол: {required}")
+        if "_port.Write(bytes" not in serial_connection:
+            fail("USB-канал должен отправлять только сформированный кадр общего протокола.")
+        if ".Write(" in connection_code or "SendIdentificationRequest" not in connection_code:
+            fail("Окно подключений должно отправлять только безопасный запрос идентификации через USB-адаптер.")
+        protocol_codec = (APP / "Connections" / "Protocol" / "ProtocolFrameCodec.cs").read_text(encoding="utf-8")
+        protocol_reader = (APP / "Connections" / "Protocol" / "ProtocolFrameReader.cs").read_text(encoding="utf-8")
+        for required in ("CRC-32", "0xEDB88320u", "MaximumFrameBytes", '"crc32"', '"timestamp"'):
+            if required not in protocol_codec:
+                fail(f"В кодеке протокола отсутствует механизм: {required}")
+        if "ProtocolFrameCodec.Decode" not in protocol_reader or "MaximumFrameBytes" not in protocol_reader:
+            fail("Потоковый парсер не проверяет кадры и максимальную длину.")
+        wifi_discovery = (APP / "Connections" / "Transports" / "WiFi" / "WifiDiscoveryClient.cs").read_text(encoding="utf-8")
+        wifi_tcp = (APP / "Connections" / "Transports" / "WiFi" / "WifiTcpConnection.cs").read_text(encoding="utf-8")
+        if "DiscoveryPort = 8766" not in wifi_discovery or "SPP_DISCOVER/1" not in wifi_discovery:
+            fail("UDP discovery не использует согласованный порт и сигнатуру.")
+        if "port = 8765" not in wifi_tcp or "IConnectionTransport" not in wifi_tcp:
+            fail("Wi-Fi TCP транспорт не использует общий контракт и согласованный порт.")
+        main_clock = (APP / "MainWindow.xaml").read_text(encoding="utf-8")
+        if 'x:Name="DeviceClockText"' not in main_clock or main_clock.index('x:Name="DeviceClockText"') > main_clock.index('x:Name="ConnectionStatusLamp"'):
+            fail("Часы DS3231 должны отображаться слева от индикатора соединения.")
+        if "DeviceTimeUtc" not in main_code or "ToLocalTime()" not in main_code or "_deviceClockTimer" not in main_code:
+            fail("Главное окно не отображает актуальное RTC-время контроллера.")
+        if "ProcessProtocolFrame" not in connection_code or "ProtocolFrameReader" not in connection_code:
+            fail("USB-окно не передаёт входные байты потоковому парсеру протокола.")
+        if "Firmware" not in (ROOT / "README.md").read_text(encoding="utf-8") or "Documentation" not in (ROOT / "README.md").read_text(encoding="utf-8"):
+            fail("README проекта не описывает раздельные Firmware и Documentation.")
+
 
         app_code = (APP / "App.xaml.cs").read_text(encoding="utf-8")
         if "ConfigureStartupConfirmation(e.Args)" not in app_code:
