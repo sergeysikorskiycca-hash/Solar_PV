@@ -64,8 +64,10 @@ public partial class MainWindow : Window
             var appBase = AppContext.BaseDirectory;
             _userObjects = new UserObjectService(_projectRoot, UpdaterService.DataDirectory);
             _objectTrash = new ObjectTrashService(_projectRoot, UpdaterService.DataDirectory);
+            _objectTrash.ResetToOriginalScene();
             _namesFilePath = Path.Combine(UpdaterService.DataDirectory, "object-names.json");
             LoadObjectNames();
+            RemoveUserObjectNames();
 
             var layers = SceneComposer.BuildLayers(_projectRoot, appBase);
             LoadSelectionShadowColor(Path.Combine(appBase, "themes", "workspace", "colors.json"));
@@ -231,6 +233,19 @@ public partial class MainWindow : Window
             if (!string.IsNullOrWhiteSpace(value))
                 _objectNames[property.Name] = value.Length > 80 ? value[..80] : value;
         }
+    }
+
+    private void RemoveUserObjectNames()
+    {
+        var removed = _objectNames.Keys
+            .Where(key => key.StartsWith("User_", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (removed.Length == 0)
+            return;
+
+        foreach (var key in removed)
+            _objectNames.Remove(key);
+        SaveObjectNames();
     }
 
     private void SaveObjectNames()
@@ -641,6 +656,9 @@ public partial class MainWindow : Window
             Height = selected.UserDefinition.Height,
             ColorTheme = selected.UserDefinition.ColorTheme,
             Shape = selected.UserDefinition.Shape,
+            BackgroundMode = selected.UserDefinition.BackgroundMode,
+            TextFontSize = selected.UserDefinition.TextFontSize,
+            ValueFontSize = selected.UserDefinition.ValueFontSize,
             ZIndex = selected.UserDefinition.ZIndex
         };
         var window = new ObjectEditorWindow(copy, false) { Owner = this };
