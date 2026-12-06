@@ -8,7 +8,7 @@ namespace SolarPowerPlant;
 internal sealed class UserObjectDefinition
 {
     public string Id { get; set; } = "";
-    public string Type { get; set; } = "Text";
+    public string Type { get; set; } = "Indicator";
     public string Name { get; set; } = "Новый объект";
     public string Text { get; set; } = "Текст";
     public string Value { get; set; } = "0";
@@ -28,8 +28,7 @@ internal sealed class UserObjectDefinition
 internal sealed class UserObjectService
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private static readonly HashSet<string> AllowedTypes = new(StringComparer.Ordinal)
-        { "Text", "Button", "Info", "Voltmeter", "Ammeter", "Wattmeter", "Indicator" };
+
     private static readonly HashSet<string> AllowedThemes = new(StringComparer.Ordinal)
         { "blue", "green", "orange", "red", "light" };
     private static readonly HashSet<string> AllowedShapes = new(StringComparer.Ordinal)
@@ -69,7 +68,7 @@ internal sealed class UserObjectService
     public UserObjectDefinition CreateDefault()
     {
         var id = "User_" + Guid.NewGuid().ToString("N");
-        return new UserObjectDefinition { Id = id, Name = "Новый объект", Text = "Текст", X = 100, Y = 100 };
+        return new UserObjectDefinition { Id = id, Type = "Indicator", Name = "Новый индикатор", Text = "Параметр", X = 100, Y = 100 };
     }
 
     public void Save(UserObjectDefinition definition)
@@ -123,8 +122,8 @@ internal sealed class UserObjectService
     private static void Validate(UserObjectDefinition item)
     {
         ValidateId(item.Id);
-        if (!AllowedTypes.Contains(item.Type))
-            throw new InvalidDataException("Неизвестный тип пользовательского объекта.");
+        if (!string.Equals(item.Type, "Indicator", StringComparison.Ordinal))
+            throw new InvalidDataException("Поддерживается только универсальный индикатор.");
         if (!AllowedThemes.Contains(item.ColorTheme))
             throw new InvalidDataException("Неизвестная цветовая схема пользовательского объекта.");
         if (!AllowedShapes.Contains(item.Shape))
@@ -151,7 +150,6 @@ internal sealed class UserObjectService
         var height = item.Height.ToString("0.##", CultureInfo.InvariantCulture);
         var textFontSize = item.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         var valueFontSize = item.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        var title = SecurityElement.Escape(item.Name) ?? "";
         var text = SecurityElement.Escape(item.Text) ?? "";
         var value = SecurityElement.Escape(item.Value) ?? "";
         var unit = SecurityElement.Escape(item.Unit) ?? "";
@@ -161,34 +159,28 @@ internal sealed class UserObjectService
         var outline = $"{{{{workspace.user_objects.{theme}.outline}}}}";
         var foreground = $"{{{{workspace.user_objects.{theme}.text}}}}";
         var accent = $"{{{{workspace.user_objects.{theme}.accent}}}}";
-        var meterCaption = string.IsNullOrWhiteSpace(text)
-            ? ""
-            : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""700"">{text}</text>";
         var border = "{{style.user-objects.border-width}}";
         var radius = "{{style.user-objects.corner-radius}}";
+
         var panelShape = item.Shape switch
         {
             "rectangle" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""0"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
             "circle" => $@"<ellipse cx=""{item.Width / 2:0.##}"" cy=""{item.Height / 2:0.##}"" rx=""{item.Width / 2 - 1:0.##}"" ry=""{item.Height / 2 - 1:0.##}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
             _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
         };
-        var buttonShape = item.Shape switch
-        {
-            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""0"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            "circle" => $@"<ellipse cx=""{item.Width / 2:0.##}"" cy=""{item.Height / 2:0.##}"" rx=""{item.Width / 2 - 1:0.##}"" ry=""{item.Height / 2 - 1:0.##}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            "rounded" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{{{{style.user-objects.button-radius}}}}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
-        };
-        var textShape = item.Shape == "auto" ? "" : panelShape;
-        var body = item.Type switch
-        {
-            "Text" => $@"{textShape}<text x=""6"" y=""{item.Height * 0.62f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""600"">{text}</text>",
-            "Button" => $@"{buttonShape}<text x=""50%"" y=""50%"" text-anchor=""middle"" dominant-baseline=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""600"">{text}</text>",
-            "Info" => $@"{panelShape}<text x=""12"" y=""25"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""700"">{title}</text><text x=""12"" y=""{item.Height * 0.68f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{textFontSize}"">{text}</text>",
-            "Voltmeter" or "Ammeter" or "Wattmeter" => $@"{panelShape}{meterCaption}<text x=""12"" y=""{item.Height * 0.70f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text><text x=""{item.Width - 12:0.##}"" y=""{item.Height * 0.70f:0.##}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"">{unit}</text>",
-            "Indicator" => $@"<circle cx=""{item.Height * 0.42f:0.##}"" cy=""{item.Height * 0.5f:0.##}"" r=""{item.Height * 0.25f:0.##}"" fill=""{accent}"" stroke=""{outline}"" stroke-width=""{border}""/><text x=""{item.Height * 0.85f:0.##}"" y=""{item.Height * 0.58f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{textFontSize}"">{text}</text>",
-            _ => throw new InvalidDataException("Неподдерживаемый тип объекта.")
-        };
+
+        var lampRadius = Math.Min(item.Height * 0.22f, item.Width * 0.10f);
+        var lampX = Math.Max(lampRadius + 8, item.Height * 0.32f);
+        var lampY = item.Height / 2f;
+        var textX = Math.Max(item.Height * 0.72f, lampX + lampRadius + 12);
+        var labelY = Math.Max(textFontSize + 5, item.Height * 0.32f);
+        var valueY = Math.Min(item.Height - 8, item.Height * 0.72f);
+
+        var body = $@"{(item.Shape == "auto" ? "" : panelShape)}
+            <circle cx=""{lampX:0.##}"" cy=""{lampY:0.##}"" r=""{lampRadius:0.##}"" fill=""{accent}"" stroke=""{outline}"" stroke-width=""{border}""/>
+            <text x=""{textX:0.##}"" y=""{labelY:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""600"">{text}</text>
+            <text x=""{textX:0.##}"" y=""{valueY:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>
+            <text x=""{item.Width - 10:0.##}"" y=""{valueY:0.##}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"">{unit}</text>";
         return $@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""{width}"" height=""{height}"" viewBox=""0 0 {width} {height}"">{body}</svg>";
     }
 }
