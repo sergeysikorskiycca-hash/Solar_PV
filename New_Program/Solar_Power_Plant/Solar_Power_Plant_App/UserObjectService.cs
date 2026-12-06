@@ -4,6 +4,7 @@ using System.IO;
 using System.Security;
 using System.Text.Json;
 using SolarPowerPlant.Connections.Core;
+using SolarPowerPlant.Connections.Devices.ESP8266;
 
 namespace SolarPowerPlant;
 
@@ -12,40 +13,6 @@ internal sealed class MeasurementDefinition
     public string Value { get; set; } = "0";
     public string Unit { get; set; } = "";
     public string SourceKey { get; set; } = "manual";
-}
-
-internal sealed record MeasurementSourceOption(string Key, string DisplayName, bool IsManual);
-
-internal static class MeasurementSourceCatalog
-{
-    public const string Manual = "manual";
-    public const string RtcTime = "rtc.time";
-    public const string RtcDate = "rtc.date";
-
-    public static IReadOnlyList<MeasurementSourceOption> Sources { get; } =
-    [
-        new(Manual, "Ручное значение", true),
-        new(RtcTime, "Время DS3231", false),
-        new(RtcDate, "Дата DS3231", false)
-    ];
-
-    public static bool IsManual(string? sourceKey) => sourceKey == Manual;
-
-    public static string ResolveDisplayValue(MeasurementDefinition measurement)
-    {
-        if (measurement.SourceKey == RtcTime || measurement.SourceKey == RtcDate)
-        {
-            if (!ConnectionStatus.TryGetDeviceTime(out var rtcTime, out var qualityValid))
-                return "—";
-
-            var value = measurement.SourceKey == RtcTime
-                ? rtcTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
-                : rtcTime.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
-            return value + (qualityValid ? string.Empty : "*");
-        }
-
-        return measurement.Value ?? string.Empty;
-    }
 }
 
 internal sealed class UserObjectDefinition
