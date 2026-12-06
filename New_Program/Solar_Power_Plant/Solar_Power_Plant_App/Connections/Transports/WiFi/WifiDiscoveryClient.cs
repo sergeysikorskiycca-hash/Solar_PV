@@ -51,6 +51,9 @@ public sealed class WifiDiscoveryClient
 
     private static WifiDeviceAdvertisement? Parse(byte[] bytes, IPAddress address)
     {
+        if (bytes.Length is 0 or > 512)
+            return null;
+
         using var document = JsonDocument.Parse(bytes);
         var root = document.RootElement;
         if (root.GetProperty("service").GetString() != "solar-power-plant")
