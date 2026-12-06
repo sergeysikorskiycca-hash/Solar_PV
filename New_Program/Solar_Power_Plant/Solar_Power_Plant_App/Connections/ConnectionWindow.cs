@@ -9,6 +9,7 @@ using SolarPowerPlant;
 using SolarPowerPlant.Connections.Core;
 using SolarPowerPlant.Connections.Protocol;
 using SolarPowerPlant.Connections.Transports.USB;
+using SolarPowerPlant.Connections.Transports.WiFi;
 
 namespace SolarPowerPlant.Connections;
 
@@ -23,12 +24,21 @@ public sealed class ConnectionWindow : Window
     private readonly Ellipse _connectionLamp;
     private readonly Button _connectButton;
     private readonly Button _disconnectButton;
+    private readonly ComboBox _wifiDeviceList;
+    private readonly Button _wifiDiscoverButton;
+    private readonly Button _wifiConnectButton;
     private readonly string _settingsPath;
     private readonly DispatcherTimer _deviceScanTimer;
     private readonly DispatcherTimer _readTimer;
     private IReadOnlyList<UsbSerialPortInfo> _ports = [];
     private ConnectionSettings _settings = new();
     private UsbSerialConnection? _connection;
+    private WifiTcpConnection? _wifiConnection;
+    private readonly WifiDiscoveryClient _wifiDiscovery = new();
+    private IReadOnlyList<WifiDeviceAdvertisement> _wifiDevices = [];
+    private string? _activeEndpoint;
+    private string? _expectedDeviceId;
+    private long _outgoingSequence;
     private readonly ProtocolFrameReader _protocolReader = new();
     private long _receivedBytes;
     private bool _allowClose;
@@ -37,9 +47,9 @@ public sealed class ConnectionWindow : Window
     {
         Title = "Подключение контроллера";
         Width = 600;
-        Height = 390;
-        MinWidth = 540;
-        MinHeight = 350;
+        Height = 560;
+        MinWidth = 600;
+        MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = (Brush)Application.Current.FindResource("SystemWindowBackground");
         Foreground = (Brush)Application.Current.FindResource("SystemWindowText");
@@ -67,6 +77,31 @@ public sealed class ConnectionWindow : Window
             Margin = new Thickness(0, 0, 0, 8)
         };
         _portList.SelectionChanged += (_, _) => ShowSelectedPort();
+
+        _wifiDeviceList = new ComboBox
+        {
+            MinHeight = 30,
+            DisplayMemberPath = nameof(WifiDeviceAdvertisement.DisplayName),
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        _wifiDiscoverButton = new Button
+        {
+            Content = "Найти контроллеры Wi-Fi",
+            MinWidth = 170,
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        _wifiDiscoverButton.Click += async (_, _) => await DiscoverWifiDevicesAsync();
+        _wifiConnectButton = new Button
+        {
+            Content = "Подключить Wi-Fi",
+            MinWidth = 140,
+            Padding = new Thickness(10, 5, 10, 5),
+            IsEnabled = false
+        };
+        _wifiDeviceList.SelectionChanged += (_, _) =>
+            _wifiConnectButton.IsEnabled = _wifiDeviceList.SelectedItem is WifiDeviceAdvertisement;
+        _wifiConnectButton.Click += async (_, _) => await ConnectSelectedWifiDeviceAsync();
 
         _deviceDetails = new TextBlock
         {
@@ -164,6 +199,17 @@ public sealed class ConnectionWindow : Window
         content.Children.Add(_portList);
         content.Children.Add(_deviceDetails);
         content.Children.Add(connectionIndicator);
+        content.Children.Add(new TextBlock
+        {
+            Text = "Wi-Fi — точка доступа ESP8266 или домашний роутер",
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 12, 0, 5)
+        });
+        content.Children.Add(_wifiDeviceList);
+        var wifiButtons = new StackPanel { Orientation = Orientation.Horizontal };
+        wifiButtons.Children.Add(_wifiDiscoverButton);
+        wifiButtons.Children.Add(_wifiConnectButton);
+        content.Children.Add(wifiButtons);
         content.Children.Add(_status);
         content.Children.Add(buttons);
 
@@ -362,6 +408,8 @@ public sealed class ConnectionWindow : Window
             var connection = new UsbSerialConnection(selected.PortName);
             connection.Open();
             _connection = connection;
+            _activeEndpoint = selected.PortName;
+            _expectedDeviceId = null;
             _receivedBytes = 0;
             _protocolReader.Reset();
             _disconnectButton.IsEnabled = true;
@@ -412,8 +460,91 @@ public sealed class ConnectionWindow : Window
         }
     }
 
+    private async Task DiscoverWifiDevicesAsync()
+    {
+        _wifiDiscoverButton.IsEnabled = false;
+        _status.Text = "Поиск контроллеров в текущей Wi-Fi сети...";
+        try
+        {
+            _wifiDevices = await _wifiDiscovery.DiscoverAsync(TimeSpan.FromSeconds(3));
+            _wifiDeviceList.ItemsSource = _wifiDevices;
+            var preferred = _wifiDevices.FirstOrDefault(device =>
+                string.Equals(device.DeviceId, _settings.PreferredDeviceId, StringComparison.Ordinal));
+            _wifiDeviceList.SelectedItem = preferred ?? (_wifiDevices.Count == 1 ? _wifiDevices[0] : null);
+            _status.Text = _wifiDevices.Count == 0
+                ? "Контроллеры не найдены. Проверьте, что ПК подключён к точке доступа ESP8266 или той же сети, что и роутер."
+                : $"Найдено контроллеров: {_wifiDevices.Count}. Выберите нужное устройство и подключитесь.";
+        }
+        catch (Exception exception)
+        {
+            _status.Text = $"Ошибка поиска Wi-Fi контроллеров: {exception.Message}";
+        }
+        finally
+        {
+            _wifiDiscoverButton.IsEnabled = true;
+        }
+    }
+
+    private async Task ConnectSelectedWifiDeviceAsync()
+    {
+        if (_wifiDeviceList.SelectedItem is not WifiDeviceAdvertisement selected)
+            return;
+
+        CloseConnection();
+        ConnectionStatus.SetDisconnected(selected.Address.ToString());
+        var connection = new WifiTcpConnection(selected.Address, selected.TcpPort);
+        try
+        {
+            await connection.ConnectAsync();
+            _wifiConnection = connection;
+            _activeEndpoint = selected.Address.ToString();
+            _expectedDeviceId = selected.DeviceId;
+            _receivedBytes = 0;
+            _protocolReader.Reset();
+            connection.DataReceived += bytes => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _receivedBytes += bytes.Length;
+                _protocolReader.Append(bytes);
+                if (!ConnectionStatus.DeviceIdentified)
+                    _status.Text = $"Wi-Fi канал открыт — получено байт: {_receivedBytes}; ожидается идентификация.";
+            }));
+            connection.ConnectionFaulted += exception => Dispatcher.BeginInvoke(new Action(() =>
+                Disconnect($"Потеряно Wi-Fi соединение: {exception.Message}", failed: true)));
+
+            ConnectionStatus.SetTransportConnected("Wi-Fi", selected.Address.ToString());
+            _disconnectButton.IsEnabled = true;
+            _connectButton.IsEnabled = false;
+            _connectionLamp.Fill = Brushes.LimeGreen;
+
+            using var payload = JsonDocument.Parse("{}");
+            var request = ProtocolFrame.Create("IDENTIFY", "broadcast",
+                Interlocked.Increment(ref _outgoingSequence), payload.RootElement);
+            await connection.SendAsync(ProtocolFrameCodec.Encode(request));
+            _connectionState.Text = $"Wi-Fi канал открыт: {selected.Address}; проверяется контроллер";
+            _status.Text = "Отправлен безопасный запрос идентификации по Wi-Fi. Ожидается ответ контроллера.";
+        }
+        catch (Exception exception)
+        {
+            await connection.DisposeAsync();
+            _wifiConnection = null;
+            _activeEndpoint = null;
+            _expectedDeviceId = null;
+            _connectionLamp.Fill = Brushes.Firebrick;
+            ConnectionStatus.SetFailed(selected.Address.ToString());
+            _connectionState.Text = "Не удалось подключиться по Wi-Fi";
+            _status.Text = $"Ошибка Wi-Fi подключения: {exception.Message}";
+        }
+    }
+
     private void ProcessProtocolFrame(ProtocolFrame frame)
     {
+        if (_expectedDeviceId is not null
+            && !string.Equals(frame.DeviceId, _expectedDeviceId, StringComparison.Ordinal))
+        {
+            _status.Text = "Получен кадр от другого контроллера; данные проигнорированы.";
+            return;
+        }
+
         if (frame.Type == "IDENTIFICATION_RESPONSE")
         {
             var model = frame.Payload.TryGetProperty("model", out var modelValue)
@@ -454,7 +585,9 @@ public sealed class ConnectionWindow : Window
     private void Disconnect(string message, bool failed = false)
     {
         CloseConnection();
-        var portName = (_portList.SelectedItem as UsbSerialPortInfo)?.PortName ?? _settings.SelectedPortName;
+        var portName = _activeEndpoint
+            ?? (_portList.SelectedItem as UsbSerialPortInfo)?.PortName
+            ?? _settings.SelectedPortName;
         if (failed && !string.IsNullOrWhiteSpace(portName))
         {
             ConnectionStatus.SetFailed(portName);
@@ -475,6 +608,14 @@ public sealed class ConnectionWindow : Window
         _readTimer?.Stop();
         _connection?.Dispose();
         _connection = null;
+        if (_wifiConnection is not null)
+        {
+            var wifi = _wifiConnection;
+            _wifiConnection = null;
+            wifi.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        _activeEndpoint = null;
+        _expectedDeviceId = null;
         _protocolReader.Reset();
         _disconnectButton.IsEnabled = false;
         _connectButton.IsEnabled = true;
@@ -482,18 +623,30 @@ public sealed class ConnectionWindow : Window
 
     private void SaveSelection()
     {
-        if (_portList.SelectedItem is not UsbSerialPortInfo selected)
+        var wifiDevice = _wifiDeviceList.SelectedItem as WifiDeviceAdvertisement;
+        var usbPort = _portList.SelectedItem as UsbSerialPortInfo;
+        if (wifiDevice is not null)
         {
-            SystemDialog.Show(this, "Выберите COM-порт из списка.", Title,
+            _settings.Transport = PreferredTransport.WiFi;
+            _settings.PreferredDeviceId = wifiDevice.DeviceId;
+            _settings.LastKnownDeviceAddress = wifiDevice.Address.ToString();
+            _settings.WifiTcpPort = wifiDevice.TcpPort;
+        }
+        else if (usbPort is not null)
+        {
+            _settings.Transport = PreferredTransport.UsbService;
+            _settings.Mode = _automaticMode.IsChecked == true
+                ? PortSelectionMode.Automatic
+                : PortSelectionMode.Manual;
+            _settings.SelectedPortName = usbPort.PortName;
+            ConnectionStatus.SetSelectedPort(usbPort.PortName);
+        }
+        else
+        {
+            SystemDialog.Show(this, "Сначала выберите COM-порт или найденный Wi-Fi контроллер.", Title,
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-
-        _settings.Mode = _automaticMode.IsChecked == true
-            ? PortSelectionMode.Automatic
-            : PortSelectionMode.Manual;
-        _settings.SelectedPortName = selected.PortName;
-        ConnectionStatus.SetSelectedPort(selected.PortName);
 
         try
         {
@@ -503,11 +656,13 @@ public sealed class ConnectionWindow : Window
             File.WriteAllText(temporaryPath, json);
             File.Move(temporaryPath, _settingsPath, true);
 
-            _status.Text = $"Сохранено: {_settings.Mode switch
-            {
-                PortSelectionMode.Automatic => "автоматический режим",
-                _ => "ручной режим"
-            }}, {selected.PortName}.";
+            _status.Text = wifiDevice is not null
+                ? $"Сохранено Wi-Fi устройство: {wifiDevice.DeviceId} ({wifiDevice.Address})."
+                : $"Сохранено: {_settings.Mode switch
+                {
+                    PortSelectionMode.Automatic => "автоматический режим",
+                    _ => "ручной режим"
+                }}, {usbPort!.PortName}.";
             Hide();
         }
         catch (Exception exception)
