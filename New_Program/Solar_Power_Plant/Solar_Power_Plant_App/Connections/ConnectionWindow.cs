@@ -584,10 +584,10 @@ public sealed class ConnectionWindow : Window
 
     private void Disconnect(string message, bool failed = false)
     {
-        CloseConnection();
         var portName = _activeEndpoint
             ?? (_portList.SelectedItem as UsbSerialPortInfo)?.PortName
             ?? _settings.SelectedPortName;
+        CloseConnection();
         if (failed && !string.IsNullOrWhiteSpace(portName))
         {
             ConnectionStatus.SetFailed(portName);
