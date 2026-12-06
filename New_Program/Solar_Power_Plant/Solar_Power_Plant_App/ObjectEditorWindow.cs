@@ -21,6 +21,8 @@ internal sealed class ObjectEditorWindow : Window
     private readonly TextBox _y = new();
     private readonly TextBox _width = new();
     private readonly TextBox _height = new();
+    private readonly TextBox _textFontSize = new();
+    private readonly TextBox _valueFontSize = new();
 
     public UserObjectDefinition? Result { get; private set; }
 
@@ -79,6 +81,8 @@ internal sealed class ObjectEditorWindow : Window
         AddField(fields, "Положение Y", _y);
         AddField(fields, "Ширина", _width);
         AddField(fields, "Высота", _height);
+        AddField(fields, "Размер шрифта текста", _textFontSize);
+        AddField(fields, "Размер шрифта показаний", _valueFontSize);
 
         foreach (var control in fields.Children.OfType<Control>())
         {
@@ -117,6 +121,8 @@ internal sealed class ObjectEditorWindow : Window
         _y.Text = _original.Y.ToString("0.##", CultureInfo.InvariantCulture);
         _width.Text = _original.Width.ToString("0.##", CultureInfo.InvariantCulture);
         _height.Text = _original.Height.ToString("0.##", CultureInfo.InvariantCulture);
+        _textFontSize.Text = _original.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
+        _valueFontSize.Text = _original.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         SelectTag(_type, _original.Type);
         SelectTag(_theme, _original.ColorTheme);
         SelectTag(_shape, _original.Shape);
@@ -151,6 +157,8 @@ internal sealed class ObjectEditorWindow : Window
                 Y = Parse(_y.Text, "Y"),
                 Width = Parse(_width.Text, "Ширина"),
                 Height = Parse(_height.Text, "Высота"),
+                TextFontSize = Parse(_textFontSize.Text, "Размер шрифта текста"),
+                ValueFontSize = Parse(_valueFontSize.Text, "Размер шрифта показаний"),
                 ZIndex = _original.ZIndex
             };
             DialogResult = true;
