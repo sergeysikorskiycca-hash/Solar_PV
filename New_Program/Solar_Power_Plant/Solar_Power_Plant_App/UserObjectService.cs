@@ -173,7 +173,7 @@ internal sealed class UserObjectService
         var lampX = Math.Max(lampRadius + 8, item.Height * 0.32f);
         var lampY = item.Height / 2f;
         var textX = Math.Max(item.Height * 0.72f, lampX + lampRadius + 12);
-        var labelY = Math.Max(textFontSize + 5, item.Height * 0.32f);
+        var labelY = MathF.Max(item.TextFontSize + 5f, item.Height * 0.32f);
         var valueY = Math.Min(item.Height - 8, item.Height * 0.72f);
 
         var body = $@"{(item.Shape == "auto" ? "" : panelShape)}
