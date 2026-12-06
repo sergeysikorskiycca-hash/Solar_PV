@@ -8,4 +8,8 @@ public sealed record WifiDeviceAdvertisement(
     IPAddress Address,
     int TcpPort,
     string FirmwareVersion,
-    int ProtocolVersion);
+    int ProtocolVersion,
+    string WifiMode)
+{
+    public string DisplayName => $"{Model} — {Address} ({WifiMode}), ID: {DeviceId}";
+}
