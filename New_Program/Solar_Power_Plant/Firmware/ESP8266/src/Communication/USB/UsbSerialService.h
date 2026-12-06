@@ -8,4 +8,5 @@ public:
   void send(const String& frame);
 private:
   String _line;
+  bool _discarding=false;
 };

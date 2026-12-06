@@ -14,4 +14,5 @@ private:
   WiFiServer _server;
   WiFiClient _client;
   String _line;
+  bool _discarding=false;
 };
