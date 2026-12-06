@@ -314,12 +314,27 @@ public partial class MainWindow : Window
             return;
         }
 
+        DrawUserPicture(canvas, sceneObject);
+    }
+
+    private static void DrawUserPicture(SKCanvas canvas, SceneObjectState sceneObject, SKPaint? paint = null)
+    {
+        // CullRect не обязан начинаться в точке (0, 0): после смены формы
+        // его начало может сместиться. Учитываем смещение при переносе SVG
+        // в прямоугольник объекта, иначе часть рисунка может уйти за его границы.
+        var bounds = sceneObject.Picture.CullRect;
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+            return;
+
+        var scaleX = sceneObject.Width / bounds.Width;
+        var scaleY = sceneObject.Height / bounds.Height;
+
         canvas.Save();
-        canvas.Translate(sceneObject.X, sceneObject.Y);
-        canvas.Scale(
-            sceneObject.Width / sceneObject.Picture.CullRect.Width,
-            sceneObject.Height / sceneObject.Picture.CullRect.Height);
-        canvas.DrawPicture(sceneObject.Picture);
+        canvas.Translate(
+            sceneObject.X - bounds.Left * scaleX,
+            sceneObject.Y - bounds.Top * scaleY);
+        canvas.Scale(scaleX, scaleY);
+        canvas.DrawPicture(sceneObject.Picture, paint);
         canvas.Restore();
     }
 
@@ -335,13 +350,7 @@ public partial class MainWindow : Window
         // Силуэт остаётся в исходном положении, а сам объект приподнимается на 8 пикселей.
         if (sceneObject.IsUserCreated)
         {
-            canvas.Save();
-            canvas.Translate(sceneObject.X, sceneObject.Y);
-            canvas.Scale(
-                sceneObject.Width / sceneObject.Picture.CullRect.Width,
-                sceneObject.Height / sceneObject.Picture.CullRect.Height);
-            canvas.DrawPicture(sceneObject.Picture, shadowPaint);
-            canvas.Restore();
+            DrawUserPicture(canvas, sceneObject, shadowPaint);
             canvas.Save();
             canvas.Translate(-8, -8);
             DrawSceneObject(canvas, sceneObject);
