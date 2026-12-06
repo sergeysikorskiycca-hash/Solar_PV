@@ -28,7 +28,7 @@ internal sealed class ObjectEditorWindow : Window
     public ObjectEditorWindow(UserObjectDefinition definition, bool isNew)
     {
         _original = definition;
-        Title = isNew ? "Добавить объект" : "Редактировать объект";
+        Title = isNew ? "Добавить универсальный индикатор" : "Редактировать универсальный индикатор";
         Width = 430;
         Height = 650;
         MinWidth = 390;
