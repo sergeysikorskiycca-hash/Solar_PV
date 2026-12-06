@@ -364,6 +364,15 @@ internal static class UpdaterService
         }
     }
 
+    public static void ClearLog()
+    {
+        lock (LogLock)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
+            File.WriteAllText(LogPath, string.Empty, new UTF8Encoding(false));
+        }
+    }
+
     public static void Log(string message)
     {
         try
