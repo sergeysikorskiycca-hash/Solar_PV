@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using SolarPowerPlant.Connections;
 using SolarPowerPlant.Connections.Core;
 
@@ -34,16 +35,20 @@ public partial class MainWindow : Window
     private SKColor _resizeHandleColor;
     private SceneObjectState? _selectedObject;
     private ConnectionWindow? _connectionWindow;
+    private readonly DispatcherTimer _deviceClockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public MainWindow()
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         ConnectionStatus.Changed += ConnectionStatus_Changed;
+        _deviceClockTimer.Tick += (_, _) => UpdateConnectionIndicator();
+        _deviceClockTimer.Start();
         Closing += (_, _) => _connectionWindow?.Shutdown();
         Closed += (_, _) =>
         {
             ConnectionStatus.Changed -= ConnectionStatus_Changed;
+            _deviceClockTimer.Stop();
             DisposeScene();
         };
         UpdateConnectionIndicator();
@@ -123,13 +128,35 @@ public partial class MainWindow : Window
             ConnectionIndicatorState.Failed => System.Windows.Media.Brushes.Firebrick,
             _ => System.Windows.Media.Brushes.Gray
         };
-        ConnectionPortText.Text = ConnectionStatus.SelectedPortName ?? "COM —";
+
+        ConnectionPortText.Text = ConnectionStatus.State == ConnectionIndicatorState.Connected
+            ? $"{ConnectionStatus.TransportName} {ConnectionStatus.Endpoint}"
+            : ConnectionStatus.SelectedPortName is null ? "Нет соединения" : $"USB {ConnectionStatus.SelectedPortName}";
+
+        if (ConnectionStatus.DeviceTimeUtc is DateTimeOffset rtcTime
+            && ConnectionStatus.DeviceTimeReceivedUtc is DateTimeOffset receivedAt
+            && (DateTimeOffset.UtcNow - receivedAt).TotalSeconds <= 10)
+        {
+            var currentRtcTime = rtcTime + (DateTimeOffset.UtcNow - receivedAt);
+            DeviceClockText.Text = currentRtcTime.ToLocalTime().ToString("HH:mm:ss");
+        }
+        else
+        {
+            DeviceClockText.Text = "--:--:--";
+        }
+
         ConnectionStatusLamp.ToolTip = ConnectionStatus.State switch
         {
-            ConnectionIndicatorState.Connected => "COM-порт открыт, чтение доступно",
-            ConnectionIndicatorState.Failed => "Не удалось открыть или читать COM-порт",
-            _ => "COM-порт не подключён"
+            ConnectionIndicatorState.Connected when ConnectionStatus.DeviceIdentified
+                => $"Транспорт подключён. Контроллер: {ConnectionStatus.DeviceModel}; прошивка {ConnectionStatus.FirmwareVersion}.",
+            ConnectionIndicatorState.Connected
+                => "Транспорт открыт, но идентификация совместимого контроллера ещё не подтверждена.",
+            ConnectionIndicatorState.Failed => "Ошибка транспортного соединения.",
+            _ => "Контроллер не подключён."
         };
+        DeviceClockText.ToolTip = DeviceClockText.Text == "--:--:--"
+            ? "Время DS3231 ещё не получено или данные устарели."
+            : "Текущее время RTC DS3231, преобразованное в местное время компьютера.";
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
