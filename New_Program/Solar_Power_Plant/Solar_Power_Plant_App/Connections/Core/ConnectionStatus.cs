@@ -7,14 +7,32 @@ public enum ConnectionIndicatorState
     Failed
 }
 
-/// <summary>Shared live connection state for the main window and connection dialog.</summary>
+/// <summary>
+/// Shared transport and device state. A live USB/TCP channel does not by itself mean
+/// that a compatible Solar Power Plant controller has been identified.
+/// </summary>
 public static class ConnectionStatus
 {
     private static string? _selectedPortName;
+    private static string? _transportName;
+    private static string? _endpoint;
+    private static string? _deviceId;
+    private static string? _deviceModel;
+    private static string? _firmwareVersion;
+    private static DateTimeOffset? _deviceTimeUtc;
+    private static DateTimeOffset? _deviceTimeReceivedUtc;
     private static ConnectionIndicatorState _state = ConnectionIndicatorState.Disconnected;
 
     public static event EventHandler? Changed;
     public static string? SelectedPortName => _selectedPortName;
+    public static string? TransportName => _transportName;
+    public static string? Endpoint => _endpoint;
+    public static string? DeviceId => _deviceId;
+    public static string? DeviceModel => _deviceModel;
+    public static string? FirmwareVersion => _firmwareVersion;
+    public static DateTimeOffset? DeviceTimeUtc => _deviceTimeUtc;
+    public static DateTimeOffset? DeviceTimeReceivedUtc => _deviceTimeReceivedUtc;
+    public static bool DeviceIdentified => !string.IsNullOrWhiteSpace(_deviceId);
     public static ConnectionIndicatorState State => _state;
 
     public static void SetSelectedPort(string? portName)
@@ -25,29 +43,68 @@ public static class ConnectionStatus
 
         _selectedPortName = normalized;
         if (_state == ConnectionIndicatorState.Connected)
-            _state = ConnectionIndicatorState.Disconnected;
-        Changed?.Invoke(null, EventArgs.Empty);
+            SetDisconnected(normalized);
+        else
+            Changed?.Invoke(null, EventArgs.Empty);
     }
 
     public static void SetConnected(string portName)
+        => SetTransportConnected("USB", portName);
+
+    public static void SetTransportConnected(string transportName, string endpoint)
     {
-        _selectedPortName = portName;
+        _transportName = transportName;
+        _endpoint = endpoint;
+        _selectedPortName = transportName == "USB" ? endpoint : null;
+        _deviceId = null;
+        _deviceModel = null;
+        _firmwareVersion = null;
+        _deviceTimeUtc = null;
+        _deviceTimeReceivedUtc = null;
         _state = ConnectionIndicatorState.Connected;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    public static void SetFailed(string portName)
+    public static void SetDeviceIdentity(string deviceId, string model, string firmwareVersion)
     {
-        _selectedPortName = portName;
-        _state = ConnectionIndicatorState.Failed;
+        if (_state != ConnectionIndicatorState.Connected)
+            return;
+        _deviceId = deviceId;
+        _deviceModel = model;
+        _firmwareVersion = firmwareVersion;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    public static void SetDisconnected(string? portName = null)
+    public static void SetDeviceTime(DateTimeOffset utcTime)
     {
-        if (!string.IsNullOrWhiteSpace(portName))
-            _selectedPortName = portName.Trim();
+        if (_state != ConnectionIndicatorState.Connected)
+            return;
+        _deviceTimeUtc = utcTime.ToUniversalTime();
+        _deviceTimeReceivedUtc = DateTimeOffset.UtcNow;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    public static void SetFailed(string endpoint)
+    {
+        _endpoint = endpoint;
+        _state = ConnectionIndicatorState.Failed;
+        _deviceId = null;
+        _deviceTimeUtc = null;
+        _deviceTimeReceivedUtc = null;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    public static void SetDisconnected(string? endpoint = null)
+    {
+        if (!string.IsNullOrWhiteSpace(endpoint))
+            _endpoint = endpoint.Trim();
         _state = ConnectionIndicatorState.Disconnected;
+        _transportName = null;
+        _deviceId = null;
+        _deviceModel = null;
+        _firmwareVersion = null;
+        _deviceTimeUtc = null;
+        _deviceTimeReceivedUtc = null;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 }
