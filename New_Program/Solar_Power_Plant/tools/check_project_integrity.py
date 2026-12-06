@@ -323,10 +323,13 @@ def main() -> int:
         usb_code = (APP / "Connections" / "Transports" / "USB" / "UsbPortDiscovery.cs").read_text(encoding="utf-8")
         project_file = (APP / "Solar_Power_Plant.csproj").read_text(encoding="utf-8")
         for required in ("PortSelectionMode.Automatic", "PortSelectionMode.Manual",
-                         "connection-settings.json", "Обновить список", "Сохранить выбор",
-                         "DispatcherTimer", "RefreshPortsIfChanged"):
+                         "connection-settings.json", 'Content = "ОК"',
+                         "saveButton.Click += (_, _) => SaveSelection();",
+                         "Hide();", "DispatcherTimer", "RefreshPortsIfChanged"):
             if required not in connection_code:
                 fail(f"В окне подключений отсутствует обязательная функция: {required}")
+        if "ConnectionStatus.SetDisconnected(_settings.SelectedPortName)" in connection_code:
+            fail("Закрытие окна подключений не должно разрывать активное COM-соединение.")
         if "SerialPort.GetPortNames()" not in usb_code or "Win32_PnPEntity" not in usb_code:
             fail("USB-обнаружение не перечисляет COM-порты и сведения об USB-устройствах.")
         if "VID_1A86&PID_7523" not in usb_code or "VID_10C4&PID_EA60" not in usb_code:
