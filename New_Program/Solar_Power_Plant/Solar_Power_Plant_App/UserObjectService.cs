@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text.Json;
+using SolarPowerPlant.Connections.Core;
 
 namespace SolarPowerPlant;
 
@@ -9,6 +11,30 @@ internal sealed class MeasurementDefinition
 {
     public string Value { get; set; } = "0";
     public string Unit { get; set; } = "";
+    public string SourceKey { get; set; } = "manual";
+}
+
+internal static class MeasurementSourceCatalog
+{
+    public const string Manual = "manual";
+    public const string RtcTime = "rtc.time";
+    public const string RtcDate = "rtc.date";
+
+    public static string ResolveDisplayValue(MeasurementDefinition measurement)
+    {
+        if (measurement.SourceKey == RtcTime || measurement.SourceKey == RtcDate)
+        {
+            if (!ConnectionStatus.TryGetDeviceTime(out var rtcTime, out var qualityValid))
+                return "—";
+
+            var value = measurement.SourceKey == RtcTime
+                ? rtcTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+                : rtcTime.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+            return value + (qualityValid ? string.Empty : "*");
+        }
+
+        return measurement.Value ?? string.Empty;
+    }
 }
 
 internal sealed class UserObjectDefinition
@@ -46,6 +72,8 @@ internal sealed class UserObjectService
         { "auto", "rectangle", "rounded", "circle" };
     private static readonly HashSet<string> AllowedBackgroundModes = new(StringComparer.Ordinal)
         { "theme", "transparent" };
+    private static readonly HashSet<string> AllowedMeasurementSources = new(StringComparer.Ordinal)
+        { MeasurementSourceCatalog.Manual, MeasurementSourceCatalog.RtcTime, MeasurementSourceCatalog.RtcDate };
 
     private readonly string _objectsRoot;
     private readonly string _metadataRoot;
@@ -105,7 +133,10 @@ internal sealed class UserObjectService
             Text = "Напряжение",
             Value = "0",
             Unit = "В",
-            Measurements = new List<MeasurementDefinition> { new() { Value = "0", Unit = "В" } },
+            Measurements = new List<MeasurementDefinition>
+            {
+                new() { Value = "0", Unit = "", SourceKey = MeasurementSourceCatalog.RtcTime }
+            },
             X = 100,
             Y = 100
         };
@@ -167,12 +198,18 @@ internal sealed class UserObjectService
         item.Unit ??= "";
         item.Measurements ??= new List<MeasurementDefinition>();
         if (item.Measurements.Count == 0)
-            item.Measurements.Add(new MeasurementDefinition { Value = item.Value, Unit = item.Unit });
+            item.Measurements.Add(new MeasurementDefinition
+            {
+                Value = item.Value,
+                Unit = item.Unit,
+                SourceKey = MeasurementSourceCatalog.Manual
+            });
 
         if (item.Measurements.Count > 0 && item.Measurements[0] is not null)
         {
             item.Measurements[0].Value ??= "";
             item.Measurements[0].Unit ??= "";
+            item.Measurements[0].SourceKey ??= MeasurementSourceCatalog.Manual;
             item.Value = item.Measurements[0].Value;
             item.Unit = item.Measurements[0].Unit;
         }
@@ -218,6 +255,9 @@ internal sealed class UserObjectService
                 throw new InvalidDataException("Строка измерения не может быть пустой.");
             measurement.Value ??= "";
             measurement.Unit ??= "";
+            measurement.SourceKey ??= MeasurementSourceCatalog.Manual;
+            if (!AllowedMeasurementSources.Contains(measurement.SourceKey))
+                throw new InvalidDataException("Выбран неизвестный источник измеряемого значения.");
             if (measurement.Value.Length > 40 || measurement.Unit.Length > 16)
                 throw new InvalidDataException("Значение не должно превышать 40 символов, единица измерения — 16 символов.");
         }
@@ -231,7 +271,9 @@ internal sealed class UserObjectService
     private static string FormatSvgNumber(float value) =>
         value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string BuildSvg(UserObjectDefinition item)
+    internal static string BuildSvg(
+        UserObjectDefinition item,
+        Func<MeasurementDefinition, string>? valueResolver = null)
     {
         var width = FormatSvgNumber(item.Width);
         var height = FormatSvgNumber(item.Height);
@@ -274,8 +316,11 @@ internal sealed class UserObjectService
         for (var index = 0; index < item.Measurements.Count; index++)
         {
             var measurement = item.Measurements[index];
-            var value = SecurityElement.Escape(measurement.Value ?? "") ?? "";
-            var unit = SecurityElement.Escape(measurement.Unit ?? "") ?? "";
+            var resolvedValue = valueResolver?.Invoke(measurement)
+                ?? (measurement.SourceKey == MeasurementSourceCatalog.Manual ? measurement.Value : "—");
+            var value = SecurityElement.Escape(resolvedValue ?? "") ?? "";
+            var unit = SecurityElement.Escape(
+                measurement.SourceKey == MeasurementSourceCatalog.Manual ? measurement.Unit ?? "" : "") ?? "";
             var readingY = FormatSvgNumber(firstRowTop + lineHeight * (index + 0.72f));
             var unitX = FormatSvgNumber(item.Width - 12);
             body.Append($@"<text x=""12"" y=""{readingY}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>");
