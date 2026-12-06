@@ -120,7 +120,7 @@ internal sealed class ObjectEditorWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
         header.Children.Add(new TextBlock { Text = "№", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        var valueHeader = new TextBlock { Text = "Измеряемое значение", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var valueHeader = new TextBlock { Text = "Источник данных", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(valueHeader, 1);
         header.Children.Add(valueHeader);
         var unitHeader = new TextBlock { Text = "Единица измерения", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -285,6 +285,7 @@ internal sealed class ObjectEditorWindow : Window
             var manual = MeasurementSourceCatalog.IsManual((source.SelectedItem as ComboBoxItem)?.Tag as string);
             manualValue.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
             unit.IsEnabled = manual;
+            unit.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
         }
         source.SelectionChanged += (_, _) => UpdateSourceControls();
         UpdateSourceControls();
