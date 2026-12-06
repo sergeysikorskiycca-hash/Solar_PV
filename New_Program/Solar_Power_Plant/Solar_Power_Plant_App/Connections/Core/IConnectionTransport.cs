@@ -5,7 +5,7 @@ public interface IConnectionTransport : IAsyncDisposable
 {
     string TransportName { get; }
     bool IsConnected { get; }
-    event EventHandler<byte[]>? DataReceived;
+    event Action<byte[]>? DataReceived;
     Task ConnectAsync(CancellationToken cancellationToken = default);
     Task SendAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default);
     Task DisconnectAsync();
