@@ -248,10 +248,6 @@ public sealed class ConnectionWindow : Window
             return;
         }
 
-        if (!IsVisible)
-            Show();
-        Activate();
-
         if (_automaticMode.IsChecked == true)
             await AutoFindAndConnectAsync();
         else
