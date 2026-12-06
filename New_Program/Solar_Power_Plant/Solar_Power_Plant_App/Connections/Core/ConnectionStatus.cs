@@ -93,7 +93,7 @@ public static class ConnectionStatus
         _state = ConnectionIndicatorState.Failed;
         _deviceId = null;
         _deviceTimeUtc = null;
-        _deviceTimeReceivedUtc = null;
+        _deviceTimeReceivedTimestamp = null;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -107,7 +107,7 @@ public static class ConnectionStatus
         _deviceModel = null;
         _firmwareVersion = null;
         _deviceTimeUtc = null;
-        _deviceTimeReceivedUtc = null;
+        _deviceTimeReceivedTimestamp = null;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 }
