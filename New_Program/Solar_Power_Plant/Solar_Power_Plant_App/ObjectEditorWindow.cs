@@ -19,6 +19,7 @@ internal sealed class ObjectEditorWindow : Window
     private readonly TextBox _textFontSize = new();
     private readonly TextBox _valueFontSize = new();
     private readonly TextBox _unitFontSize = new();
+    private readonly TextBox _lineSpacingPercent = new();
 
     public UserObjectDefinition? Result { get; private set; }
 
@@ -68,6 +69,7 @@ internal sealed class ObjectEditorWindow : Window
         AddField(fields, "Размер шрифта текста", _textFontSize);
         AddField(fields, "Размер шрифта показаний", _valueFontSize);
         AddField(fields, "Размер шрифта единицы измерения", _unitFontSize);
+        AddField(fields, "Межстрочное расстояние (%)", _lineSpacingPercent);
 
         foreach (var control in fields.Children.OfType<Control>())
         {
@@ -105,6 +107,7 @@ internal sealed class ObjectEditorWindow : Window
         _textFontSize.Text = _original.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         _valueFontSize.Text = _original.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         _unitFontSize.Text = _original.UnitFontSize.ToString("0.##", CultureInfo.InvariantCulture);
+        _lineSpacingPercent.Text = _original.LineSpacingPercent.ToString("0.##", CultureInfo.InvariantCulture);
         SelectTag(_theme, _original.ColorTheme);
         SelectTag(_shape, _original.Shape);
         SelectTag(_background, _original.BackgroundMode);
@@ -141,6 +144,7 @@ internal sealed class ObjectEditorWindow : Window
                 TextFontSize = Parse(_textFontSize.Text, "Размер шрифта текста"),
                 ValueFontSize = Parse(_valueFontSize.Text, "Размер шрифта показаний"),
                 UnitFontSize = Parse(_unitFontSize.Text, "Размер шрифта единицы измерения"),
+                LineSpacingPercent = Parse(_lineSpacingPercent.Text, "Межстрочное расстояние"),
                 ZIndex = _original.ZIndex
             };
             DialogResult = true;
