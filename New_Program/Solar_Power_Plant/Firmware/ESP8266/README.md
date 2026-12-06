@@ -18,7 +18,7 @@
 
 ## Arduino IDE 1.8.19
 
-1. Установить ESP8266 Boards и ArduinoJson 6.21.x через Library Manager.
+1. Установить пакет плат ESP8266 версии 3.1.2 и ArduinoJson 6.21.x через Boards Manager / Library Manager.
 2. Выбрать **LOLIN(WEMOS) D1 R2 & mini**, CPU 80 MHz, Flash 4 MB.
 3. Скопировать `Configuration/config.example.h` в корень рядом с `ESP8266.ino` под именем `config.h`.
 4. Задать собственный пароль AP длиной не менее 8 символов. Реальный `config.h` исключён из Git.

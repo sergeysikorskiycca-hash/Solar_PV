@@ -5,7 +5,7 @@ void TcpServerService::begin(){
 }
 void TcpServerService::poll(LineHandler handler){
   if(!_client||!_client.connected()){
-    _client.stop();WiFiClient incoming=_server.available();
+    _client.stop();WiFiClient incoming=_server.accept();
     if(incoming){_client=incoming;_client.setNoDelay(true);_line="";_discarding=false;}
   }
   if(!_client||!_client.connected())return;
