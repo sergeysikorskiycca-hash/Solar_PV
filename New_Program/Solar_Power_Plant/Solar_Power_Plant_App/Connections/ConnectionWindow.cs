@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using SolarPowerPlant;
 using SolarPowerPlant.Connections.Core;
@@ -17,18 +18,25 @@ public sealed class ConnectionWindow : Window
     private readonly ComboBox _portList;
     private readonly TextBlock _status;
     private readonly TextBlock _deviceDetails;
+    private readonly TextBlock _connectionState;
+    private readonly Ellipse _connectionLamp;
+    private readonly Button _connectButton;
+    private readonly Button _disconnectButton;
     private readonly string _settingsPath;
     private readonly DispatcherTimer _deviceScanTimer;
+    private readonly DispatcherTimer _readTimer;
     private IReadOnlyList<UsbSerialPortInfo> _ports = [];
     private ConnectionSettings _settings = new();
+    private UsbSerialConnection? _connection;
+    private long _receivedBytes;
 
     public ConnectionWindow()
     {
         Title = "Подключение контроллера";
-        Width = 560;
-        Height = 330;
-        MinWidth = 500;
-        MinHeight = 300;
+        Width = 600;
+        Height = 390;
+        MinWidth = 540;
+        MinHeight = 350;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = (Brush)Application.Current.FindResource("SystemWindowBackground");
         Foreground = (Brush)Application.Current.FindResource("SystemWindowText");
@@ -63,16 +71,58 @@ public sealed class ConnectionWindow : Window
             Margin = new Thickness(0, 2, 0, 8),
             Opacity = 0.85
         };
+        _connectionLamp = new Ellipse
+        {
+            Width = 14,
+            Height = 14,
+            Fill = Brushes.Gray,
+            Stroke = Brushes.DimGray,
+            StrokeThickness = 1,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        _connectionState = new TextBlock
+        {
+            Text = "Порт не открыт",
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var connectionIndicator = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 5, 0, 4)
+        };
+        connectionIndicator.Children.Add(_connectionLamp);
+        connectionIndicator.Children.Add(_connectionState);
+
         _status = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 0)
+            Margin = new Thickness(0, 6, 0, 0)
         };
+
+        _connectButton = new Button
+        {
+            Content = "Подключиться",
+            MinWidth = 120,
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        _connectButton.Click += (_, _) => ConnectSelectedPort();
+
+        _disconnectButton = new Button
+        {
+            Content = "Отключиться",
+            MinWidth = 110,
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(0, 0, 8, 0),
+            IsEnabled = false
+        };
+        _disconnectButton.Click += (_, _) => Disconnect("Соединение закрыто пользователем.");
 
         var refreshButton = new Button
         {
             Content = "Обновить список",
-            MinWidth = 130,
+            MinWidth = 120,
             Padding = new Thickness(10, 5, 10, 5),
             Margin = new Thickness(0, 0, 8, 0)
         };
@@ -81,7 +131,7 @@ public sealed class ConnectionWindow : Window
         var saveButton = new Button
         {
             Content = "Сохранить выбор",
-            MinWidth = 130,
+            MinWidth = 120,
             Padding = new Thickness(10, 5, 10, 5),
             IsDefault = true
         };
@@ -93,6 +143,8 @@ public sealed class ConnectionWindow : Window
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 10, 0, 0)
         };
+        buttons.Children.Add(_connectButton);
+        buttons.Children.Add(_disconnectButton);
         buttons.Children.Add(refreshButton);
         buttons.Children.Add(saveButton);
 
@@ -108,16 +160,26 @@ public sealed class ConnectionWindow : Window
         content.Children.Add(new TextBlock { Text = "Доступные последовательные порты", Margin = new Thickness(0, 2, 0, 5) });
         content.Children.Add(_portList);
         content.Children.Add(_deviceDetails);
+        content.Children.Add(connectionIndicator);
         content.Children.Add(_status);
         content.Children.Add(buttons);
 
         Content = content;
         LoadSettings();
         RefreshPorts();
+
         _deviceScanTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _deviceScanTimer.Tick += (_, _) => RefreshPortsIfChanged();
         _deviceScanTimer.Start();
-        Closed += (_, _) => _deviceScanTimer.Stop();
+
+        _readTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _readTimer.Tick += (_, _) => ReadAvailableData();
+        Closed += (_, _) =>
+        {
+            _deviceScanTimer.Stop();
+            _readTimer.Stop();
+            CloseConnection();
+        };
     }
 
     private void LoadSettings()
@@ -157,6 +219,7 @@ public sealed class ConnectionWindow : Window
             _deviceDetails.Text = "Windows не обнаружила доступных COM-портов.";
             _status.Text = "Подключите Wemos D1 mini кабелем USB и обновите список.";
             UpdateModeControls();
+            EnsureConnectionStillSelected();
             return;
         }
 
@@ -183,7 +246,8 @@ public sealed class ConnectionWindow : Window
                 _deviceDetails.Text = candidate.IsKnownUsbUart
                     ? $"Обнаружен USB-UART адаптер: {candidate.Description}"
                     : "Обнаружен единственный COM-порт; тип устройства пока не подтверждён.";
-                _status.Text = $"Выбран кандидат {candidate.PortName}. Это ещё не подтверждает связь с ESP8266.";
+                if (_connection is null)
+                    _status.Text = $"Выбран кандидат {candidate.PortName}. Нажмите «Подключиться» для проверки доступа к порту.";
             }
         }
         else
@@ -204,18 +268,14 @@ public sealed class ConnectionWindow : Window
         }
 
         UpdateModeControls();
+        EnsureConnectionStillSelected();
     }
 
     private void RefreshPortsIfChanged()
     {
-        if (_automaticMode.IsChecked != true)
-            return;
-
         var current = UsbPortDiscovery.GetAvailablePorts();
-        if (_ports.SequenceEqual(current))
-            return;
-
-        RefreshPorts();
+        if (!_ports.SequenceEqual(current))
+            RefreshPorts();
     }
 
     private void UpdateModeControls()
@@ -241,43 +301,128 @@ public sealed class ConnectionWindow : Window
         else
         {
             _settings.SelectedPortName = candidate.PortName;
-            _status.Text = $"Автоматически выбран кандидат {candidate.PortName}. Идентификация ESP8266 по протоколу ещё не выполнена.";
+            if (_connection is null)
+                _status.Text = $"Автоматически выбран кандидат {candidate.PortName}. Нажмите «Подключиться» для открытия порта.";
         }
+        EnsureConnectionStillSelected();
     }
 
     private void ShowSelectedPort()
     {
         if (_portList.SelectedItem is not UsbSerialPortInfo port)
+        {
+            EnsureConnectionStillSelected();
             return;
+        }
 
         _settings.SelectedPortName = port.PortName;
         _deviceDetails.Text = port.IsKnownUsbUart
             ? $"USB-UART: {port.Description}"
             : $"Устройство: {port.Description}";
-        _status.Text = $"Выбран {port.PortName}. Фактическое соединение будет проверено после установки прошивки протокола.";
+        if (_connection is null)
+            _status.Text = $"Выбран {port.PortName}. Для проверки доступа нажмите «Подключиться».";
+        EnsureConnectionStillSelected();
+    }
+
+    private void ConnectSelectedPort()
+    {
+        if (_portList.SelectedItem is not UsbSerialPortInfo selected)
+        {
+            SystemDialog.Show(this, "Сначала выберите COM-порт.", Title,
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        CloseConnection();
+        try
+        {
+            var connection = new UsbSerialConnection(selected.PortName);
+            connection.Open();
+            _connection = connection;
+            _receivedBytes = 0;
+            _disconnectButton.IsEnabled = true;
+            _connectButton.IsEnabled = false;
+            _connectionLamp.Fill = Brushes.LimeGreen;
+            _connectionState.Text = $"Порт {selected.PortName} открыт — чтение доступно";
+            _status.Text = "Порт успешно открыт на скорости 115200 бод. Ожидаются данные; ответ ESP8266 по протоколу пока не проверяется.";
+            _readTimer.Start();
+        }
+        catch (Exception exception)
+        {
+            CloseConnection();
+            _connectionLamp.Fill = Brushes.Firebrick;
+            _connectionState.Text = "Не удалось открыть порт";
+            _status.Text = $"Ошибка подключения к {selected.PortName}: {exception.Message}";
+        }
+    }
+
+    private void ReadAvailableData()
+    {
+        if (_connection is null)
+            return;
+
+        try
+        {
+            var count = _connection.ReadAvailable();
+            if (count > 0)
+            {
+                _receivedBytes += count;
+                _connectionState.Text = $"Порт {_connection.PortName} открыт — получено байт: {_receivedBytes}";
+                _status.Text = "Данные поступают по COM-порту. Проверка формата и подлинности ESP8266 будет добавлена вместе с протоколом.";
+            }
+            else if (!_connection.IsOpen)
+            {
+                Disconnect("COM-порт неожиданно закрылся.");
+            }
+        }
+        catch (Exception exception)
+        {
+            Disconnect($"Ошибка чтения COM-порта: {exception.Message}");
+        }
+    }
+
+    private void EnsureConnectionStillSelected()
+    {
+        if (_connection is null)
+            return;
+
+        var selectedName = (_portList.SelectedItem as UsbSerialPortInfo)?.PortName;
+        var stillPresent = _ports.Any(port =>
+            string.Equals(port.PortName, _connection.PortName, StringComparison.OrdinalIgnoreCase));
+        if (!stillPresent || !string.Equals(selectedName, _connection.PortName, StringComparison.OrdinalIgnoreCase))
+            Disconnect("Выбранный порт изменился или исчез. Соединение закрыто.");
+    }
+
+    private void Disconnect(string message)
+    {
+        CloseConnection();
+        _connectionLamp.Fill = Brushes.Gray;
+        _connectionState.Text = "Порт не открыт";
+        _status.Text = message;
+    }
+
+    private void CloseConnection()
+    {
+        _readTimer?.Stop();
+        _connection?.Dispose();
+        _connection = null;
+        _disconnectButton.IsEnabled = false;
+        _connectButton.IsEnabled = true;
     }
 
     private void SaveSelection()
     {
-        if (_manualMode.IsChecked == true && _portList.SelectedItem is not UsbSerialPortInfo)
+        if (_portList.SelectedItem is not UsbSerialPortInfo selected)
         {
             SystemDialog.Show(this, "Выберите COM-порт из списка.", Title,
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        if (_automaticMode.IsChecked == true && _portList.SelectedItem is not UsbSerialPortInfo)
-        {
-            SystemDialog.Show(this, "Автоматически определить подходящий порт пока не удалось. Выберите его вручную.",
-                Title, MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
         _settings.Mode = _automaticMode.IsChecked == true
             ? PortSelectionMode.Automatic
             : PortSelectionMode.Manual;
-        if (_portList.SelectedItem is UsbSerialPortInfo selected)
-            _settings.SelectedPortName = selected.PortName;
+        _settings.SelectedPortName = selected.PortName;
 
         try
         {
@@ -291,7 +436,7 @@ public sealed class ConnectionWindow : Window
             {
                 PortSelectionMode.Automatic => "автоматический режим",
                 _ => "ручной режим"
-            }}, {_settings.SelectedPortName}. Физическое соединение пока не открывается.";
+            }}, {selected.PortName}.";
         }
         catch (Exception exception)
         {
