@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json;
 
@@ -19,7 +20,8 @@ public sealed class WifiDiscoveryClient
     {
         using var udp = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
         udp.EnableBroadcast = true;
-        await udp.SendAsync(Request, new IPEndPoint(IPAddress.Broadcast, DiscoveryPort), cancellationToken);
+        foreach (var broadcast in GetBroadcastAddresses())
+            await udp.SendAsync(Request, new IPEndPoint(broadcast, DiscoveryPort), cancellationToken);
 
         var results = new Dictionary<string, WifiDeviceAdvertisement>(StringComparer.Ordinal);
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -48,6 +50,33 @@ public sealed class WifiDiscoveryClient
 
         cancellationToken.ThrowIfCancellationRequested();
         return results.Values.ToArray();
+    }
+
+    private static IReadOnlyCollection<IPAddress> GetBroadcastAddresses()
+    {
+        var addresses = new HashSet<IPAddress> { IPAddress.Broadcast };
+        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces()
+            .Where(item => item.OperationalStatus == OperationalStatus.Up))
+        {
+            IPInterfaceProperties properties;
+            try { properties = adapter.GetIPProperties(); }
+            catch (NetworkInformationException) { continue; }
+
+            foreach (var unicast in properties.UnicastAddresses)
+            {
+                if (unicast.Address.AddressFamily != AddressFamily.InterNetwork
+                    || unicast.IPv4Mask is null)
+                    continue;
+
+                var address = unicast.Address.GetAddressBytes();
+                var mask = unicast.IPv4Mask.GetAddressBytes();
+                var broadcast = new byte[4];
+                for (var index = 0; index < broadcast.Length; index++)
+                    broadcast[index] = (byte)(address[index] | (mask[index] ^ 0xFF));
+                addresses.Add(new IPAddress(broadcast));
+            }
+        }
+        return addresses;
     }
 
     private static WifiDeviceAdvertisement? Parse(byte[] bytes, IPAddress address)
