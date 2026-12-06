@@ -41,7 +41,7 @@ public sealed class ConnectionWindow : Window
         Background = (Brush)Application.Current.FindResource("SystemWindowBackground");
         Foreground = (Brush)Application.Current.FindResource("SystemWindowText");
 
-        _settingsPath = Path.Combine(
+        _settingsPath = System.IO.Path.Combine(
             UpdaterService.DataDirectory, "Connections", "connection-settings.json");
 
         _automaticMode = new RadioButton
@@ -426,7 +426,7 @@ public sealed class ConnectionWindow : Window
 
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_settingsPath)!);
             var json = JsonSerializer.Serialize(_settings, new JsonSerializerOptions { WriteIndented = true });
             var temporaryPath = _settingsPath + ".tmp";
             File.WriteAllText(temporaryPath, json);
