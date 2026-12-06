@@ -529,6 +529,8 @@ public sealed class ConnectionWindow : Window
             _wifiConnection = null;
             _activeEndpoint = null;
             _expectedDeviceId = null;
+            _disconnectButton.IsEnabled = false;
+            _connectButton.IsEnabled = true;
             _connectionLamp.Fill = Brushes.Firebrick;
             ConnectionStatus.SetFailed(selected.Address.ToString());
             _connectionState.Text = "Не удалось подключиться по Wi-Fi";
@@ -628,6 +630,8 @@ public sealed class ConnectionWindow : Window
         if (wifiDevice is not null)
         {
             _settings.Transport = PreferredTransport.WiFi;
+            _settings.SelectedPortName = null;
+            ConnectionStatus.SetSelectedPort(null);
             _settings.PreferredDeviceId = wifiDevice.DeviceId;
             _settings.LastKnownDeviceAddress = wifiDevice.Address.ToString();
             _settings.WifiTcpPort = wifiDevice.TcpPort;
