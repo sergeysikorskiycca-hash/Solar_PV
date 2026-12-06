@@ -14,11 +14,22 @@ internal sealed class MeasurementDefinition
     public string SourceKey { get; set; } = "manual";
 }
 
+internal sealed record MeasurementSourceOption(string Key, string DisplayName, bool IsManual);
+
 internal static class MeasurementSourceCatalog
 {
     public const string Manual = "manual";
     public const string RtcTime = "rtc.time";
     public const string RtcDate = "rtc.date";
+
+    public static IReadOnlyList<MeasurementSourceOption> Sources { get; } =
+    [
+        new(Manual, "Ручное значение", true),
+        new(RtcTime, "Время DS3231", false),
+        new(RtcDate, "Дата DS3231", false)
+    ];
+
+    public static bool IsManual(string? sourceKey) => sourceKey == Manual;
 
     public static string ResolveDisplayValue(MeasurementDefinition measurement)
     {
