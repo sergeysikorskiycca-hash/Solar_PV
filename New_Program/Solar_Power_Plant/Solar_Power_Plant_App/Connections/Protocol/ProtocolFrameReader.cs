@@ -1,11 +1,13 @@
+using System.Runtime.InteropServices;
+
 namespace SolarPowerPlant.Connections.Protocol;
 
 /// <summary>Incremental line reader for fragmented serial and TCP byte streams.</summary>
 public sealed class ProtocolFrameReader
 {
     private readonly List<byte> _buffer = [];
-    public event EventHandler<ProtocolFrame>? FrameReceived;
-    public event EventHandler<string>? FrameRejected;
+    public event Action<ProtocolFrame>? FrameReceived;
+    public event Action<string>? FrameRejected;
 
     public void Append(ReadOnlySpan<byte> bytes)
     {
@@ -20,7 +22,7 @@ public sealed class ProtocolFrameReader
             if (_buffer.Count >= ProtocolFrame.MaximumFrameBytes)
             {
                 _buffer.Clear();
-                FrameRejected?.Invoke(this, "Кадр отброшен: превышена максимальная длина.");
+                FrameRejected?.Invoke("Кадр отброшен: превышена максимальная длина.");
                 continue;
             }
             if (value != (byte)'\r')
@@ -38,12 +40,12 @@ public sealed class ProtocolFrameReader
         try
         {
             var frame = ProtocolFrameCodec.Decode(CollectionsMarshal.AsSpan(_buffer));
-            FrameReceived?.Invoke(this, frame);
+            FrameReceived?.Invoke(frame);
         }
         catch (Exception exception) when (exception is System.Text.Json.JsonException
             or InvalidDataException or FormatException or KeyNotFoundException)
         {
-            FrameRejected?.Invoke(this, exception.Message);
+            FrameRejected?.Invoke(exception.Message);
         }
         finally
         {
