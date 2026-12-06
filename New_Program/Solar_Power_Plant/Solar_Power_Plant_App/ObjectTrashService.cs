@@ -21,6 +21,7 @@ internal sealed class ObjectTrashService
     private readonly string _projectRoot;
     private readonly string _objectsRoot;
     private readonly string _statePath;
+    private readonly string _cleanupMarkerPath;
     private readonly UserObjectService _userObjects;
     private readonly ObjectTrashState _state;
 
@@ -30,12 +31,17 @@ internal sealed class ObjectTrashService
         _objectsRoot = Path.GetFullPath(Path.Combine(_projectRoot, "Objects"));
         Directory.CreateDirectory(dataRoot);
         _statePath = Path.Combine(dataRoot, "objects-state.json");
+        _cleanupMarkerPath = Path.Combine(dataRoot, "universal-indicator-migration-v1.done");
         _userObjects = new UserObjectService(_projectRoot, dataRoot);
         _state = LoadState();
     }
 
     public void ResetToOriginalScene()
     {
+        if (File.Exists(_cleanupMarkerPath))
+            return;
+
+        // Однократная миграция: удаляем все ранее созданные объекты, но не новые индикаторы.
         // Удаляем все дополнительные пользовательские объекты и очищаем
         // отметки удаления штатных элементов исходного рисунка.
         var objectsDirectory = Path.Combine(_projectRoot, "Objects");
@@ -55,6 +61,7 @@ internal sealed class ObjectTrashService
         _state.Trash.Clear();
         _state.PermanentlyDeleted.Clear();
         SaveState();
+        File.WriteAllText(_cleanupMarkerPath, DateTime.UtcNow.ToString("O"));
     }
 
     public IReadOnlyList<TrashEntry> GetTrashedItems() =>
