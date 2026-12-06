@@ -148,9 +148,9 @@ internal sealed class UserObjectService
     {
         var width = item.Width.ToString("0.##", CultureInfo.InvariantCulture);
         var height = item.Height.ToString("0.##", CultureInfo.InvariantCulture);
-        var text = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Text ?? "", @"\\s+", " ").Trim()) ?? "";
-        var value = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Value ?? "", @"\\s+", " ").Trim()) ?? "";
-        var unit = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Unit ?? "", @"\\s+", " ").Trim()) ?? "";
+        var text = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Text ?? "", @"\s+", " ").Trim()) ?? "";
+        var value = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Value ?? "", @"\s+", " ").Trim()) ?? "";
+        var unit = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Unit ?? "", @"\s+", " ").Trim()) ?? "";
         var theme = item.ColorTheme;
         var background = $"{{{{workspace.user_objects.{theme}.background}}}}";
         var panelFill = item.BackgroundMode == "transparent" ? "none" : background;
