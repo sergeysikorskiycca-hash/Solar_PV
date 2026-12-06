@@ -57,9 +57,25 @@ internal sealed class UserObjectService
                 ?? throw new InvalidDataException($"Повреждены настройки пользовательского объекта: {Path.GetFileName(metadataPath)}");
             if (!string.Equals(Path.GetFileNameWithoutExtension(metadataPath), definition.Id, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Имя файла настроек не совпадает с ID объекта: {Path.GetFileName(metadataPath)}");
+
+            // Обратная совместимость: предыдущая версия приложения сохраняла
+            // универсальные индикаторы с типом Indicator. При переходе на
+            // единственный тип «Вольтметр» преобразуем их настройки на месте,
+            // сохраняя ID, положение, размеры, подписи и пользовательские значения.
+            var migrateLegacyIndicator = string.Equals(definition.Type, "Indicator", StringComparison.Ordinal);
+            if (migrateLegacyIndicator)
+                definition.Type = "Voltmeter";
+
             Validate(definition);
-            if (!File.Exists(GetSvgPath(definition.Id)))
-                throw new FileNotFoundException($"Не найден SVG пользовательского объекта {definition.Name}.", GetSvgPath(definition.Id));
+            var svgPath = GetSvgPath(definition.Id);
+            if (migrateLegacyIndicator)
+            {
+                Save(definition);
+            }
+            else if (!File.Exists(svgPath))
+            {
+                throw new FileNotFoundException($"Не найден SVG пользовательского объекта {definition.Name}.", svgPath);
+            }
             result.Add(definition);
         }
         return result.OrderBy(item => item.ZIndex).ToArray();
