@@ -23,8 +23,8 @@ public sealed class WifiTcpConnection : IConnectionTransport
 
     public string TransportName => "Wi-Fi/TCP";
     public bool IsConnected => _client?.Connected == true && _stream is not null;
-    public event EventHandler<byte[]>? DataReceived;
-    public event EventHandler<Exception>? ConnectionFaulted;
+    public event Action<byte[]>? DataReceived;
+    public event Action<Exception>? ConnectionFaulted;
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {
@@ -96,13 +96,13 @@ public sealed class WifiTcpConnection : IConnectionTransport
                 var count = await stream.ReadAsync(buffer, cancellationToken);
                 if (count == 0)
                     throw new IOException("Контроллер закрыл TCP-соединение.");
-                DataReceived?.Invoke(this, buffer.AsSpan(0, count).ToArray());
+                DataReceived?.Invoke(buffer.AsSpan(0, count).ToArray());
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
         {
-            ConnectionFaulted?.Invoke(this, exception);
+            ConnectionFaulted?.Invoke(exception);
             _client?.Dispose();
             _client = null;
             _stream = null;
