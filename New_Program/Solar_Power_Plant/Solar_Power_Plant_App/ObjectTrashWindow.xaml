@@ -26,7 +26,7 @@
         <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="Восстановить" Margin="0,0,8,0" Click="Restore_Click"/>
             <Button Content="Удалить окончательно" Margin="0,0,8,0" Click="DeletePermanently_Click"/>
-            <Button Content="Очистить корзину" Margin="0,0,8,0" Click="EmptyTrash_Click"/>
+            <Button x:Name="EmptyTrashButton" Content="Очистить корзину" Margin="0,0,8,0" Click="EmptyTrash_Click"/>
             <Button Content="Закрыть" Click="Close_Click"/>
         </WrapPanel>
     </Grid>
