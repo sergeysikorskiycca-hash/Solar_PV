@@ -5,6 +5,9 @@
 #include <WiFiServer.h>
 #include <ArduinoJson.h>
 #include "App.h"
+#if __has_include("config.h")
+#include "config.h"
+#endif
 
 #ifndef SPP_AP_PASSWORD
 #define SPP_AP_PASSWORD "CHANGE_THIS_PASSWORD"
@@ -44,23 +47,25 @@ static bool readRtc(String &iso){
 static uint32_t crc32(const uint8_t* p,size_t n){
   uint32_t c=0xFFFFFFFF; while(n--){c^=*p++; for(uint8_t i=0;i<8;i++)c=(c&1)?(c>>1)^0xEDB88320UL:c>>1;} return c^0xFFFFFFFFUL;
 }
-static String frame(const char* type, JsonDocument& payload, bool validTime){
+template <typename TDocument>
+static String frame(const char* type, TDocument& payload, bool useRtc){
   String ts="1970-01-01T00:00:00Z"; String rtc;
-  if(validTime && readRtc(rtc)) ts=rtc;
+  if(useRtc && readRtc(rtc)) ts=rtc;
   DynamicJsonDocument d(1536); d["v"]=1; d["type"]=type; d["id"]=String(seqNo); d["seq"]=seqNo++;
   d["device"]=deviceId; d["timestamp"]=ts; d["payload"]=payload;
   String base; serializeJson(d,base); uint32_t crc=crc32((const uint8_t*)base.c_str(),base.length());
   base.remove(base.length()-1); base += ",\"crc32\":" + String(crc) + "}\n"; return base;
 }
-static bool sendFrame(const char* type, JsonDocument& p, bool validTime=true){
-  String s=frame(type,p,validTime); if(s.length()>2048)return false;
+template <typename TDocument>
+static bool sendFrame(const char* type, TDocument& p, bool useRtc=true){
+  String s=frame(type,p,useRtc); if(s.length()>2048)return false;
   if(client && client.connected()) client.print(s);
   Serial.print(s); return true;
 }
 static void sendIdentify(){
   StaticJsonDocument<256> p; p["protocol_version"]=1; p["model"]=MODEL; p["firmware_version"]=FW_VERSION;
   JsonArray caps=p.createNestedArray("capabilities"); caps.add("rtc_ds3231"); caps.add("usb_serial"); caps.add("wifi_ap"); caps.add("wifi_sta"); caps.add("udp_discovery"); caps.add("tcp");
-  sendFrame("IDENTIFICATION_RESPONSE",p,false);
+  sendFrame("IDENTIFICATION_RESPONSE",p,true);
 }
 static void handleLine(String line){
   line.trim(); if(!line.length()||line.length()>2048)return;
@@ -103,14 +108,13 @@ static void statusLoop(){
   StaticJsonDocument<512> p; p["uptime_seconds"]=millis()/1000; p["wifi_mode"]=(WiFi.getMode()==WIFI_AP)?"AP":"STA";
   p["wifi_state"]=(WiFi.getMode()==WIFI_AP || WiFi.status()==WL_CONNECTED)?"connected":"disconnected";
   p["rtc_state"]=rtcPresent?"available":"unavailable"; p["ip"]=WiFi.localIP().toString();
-  sendFrame("DEVICE_STATUS",p,false);
+  sendFrame("DEVICE_STATUS",p,true);
 }
 void appSetup(){
   Serial.begin(115200); Serial.setDebugOutput(false); delay(100);
   deviceId="spp-"+String(ESP.getChipId(),HEX); Wire.begin(4,5); Wire.setClock(50000);
   String t; rtcPresent=readRtc(t); startNetwork();
-  Serial.println(); Serial.println("Solar Power Plant ESP8266 firmware "+String(FW_VERSION));
-  Serial.println("USB protocol: 115200 baud");
+
 }
 void appLoop(){
   static String serialLine;
