@@ -1,4 +1,5 @@
 using System.IO;
+using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -533,12 +534,7 @@ public sealed class ConnectionWindow : Window
         }
         else if (frame.Type == "TIME"
             && ConnectionStatus.DeviceIdentified
-            && frame.Payload.TryGetProperty("source", out var sourceValue)
-            && sourceValue.GetString() == "DS3231"
-            && frame.Payload.TryGetProperty("quality", out var qualityValue)
-            && qualityValue.GetString() == "valid"
-            && frame.Payload.TryGetProperty("rtc_utc", out var timeValue)
-            && DateTimeOffset.TryParse(timeValue.GetString(), out var rtcTime))
+            && TryReadRtcTime(frame.Payload, out var rtcTime))
         {
             ConnectionStatus.SetDeviceTime(rtcTime);
             _status.Text = "Получено время непосредственно от RTC DS3231.";
@@ -547,6 +543,26 @@ public sealed class ConnectionWindow : Window
         {
             _status.Text = "Получено состояние контроллера.";
         }
+    }
+
+    private static bool TryReadRtcTime(JsonElement payload, out DateTimeOffset rtcTime)
+    {
+        rtcTime = default;
+        if (!payload.TryGetProperty("source", out var source)
+            || source.ValueKind != JsonValueKind.String
+            || source.GetString() != "DS3231"
+            || !payload.TryGetProperty("quality", out var quality)
+            || quality.ValueKind != JsonValueKind.String
+            || quality.GetString() != "valid"
+            || !payload.TryGetProperty("rtc_utc", out var time)
+            || time.ValueKind != JsonValueKind.String)
+            return false;
+
+        var text = time.GetString();
+        return !string.IsNullOrWhiteSpace(text)
+            && text.EndsWith("Z", StringComparison.Ordinal)
+            && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out rtcTime);
     }
 
     private void EnsureConnectionStillSelected()
