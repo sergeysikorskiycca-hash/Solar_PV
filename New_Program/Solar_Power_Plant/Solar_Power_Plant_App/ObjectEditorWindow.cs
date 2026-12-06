@@ -9,7 +9,6 @@ namespace SolarPowerPlant;
 internal sealed class ObjectEditorWindow : Window
 {
     private readonly UserObjectDefinition _original;
-    private readonly ComboBox _type = new();
     private readonly ComboBox _theme = new();
     private readonly ComboBox _shape = new();
     private readonly ComboBox _background = new();
@@ -50,13 +49,6 @@ internal sealed class ObjectEditorWindow : Window
         root.Children.Add(buttons);
 
         var fields = new StackPanel();
-        _type.Items.Add(new ComboBoxItem { Content = "Текстовый блок", Tag = "Text" });
-        _type.Items.Add(new ComboBoxItem { Content = "Кнопка", Tag = "Button" });
-        _type.Items.Add(new ComboBoxItem { Content = "Информационный блок", Tag = "Info" });
-        _type.Items.Add(new ComboBoxItem { Content = "Вольтметр", Tag = "Voltmeter" });
-        _type.Items.Add(new ComboBoxItem { Content = "Амперметр", Tag = "Ammeter" });
-        _type.Items.Add(new ComboBoxItem { Content = "Ваттметр", Tag = "Wattmeter" });
-        _type.Items.Add(new ComboBoxItem { Content = "Универсальный индикатор", Tag = "Indicator" });
         _theme.Items.Add(new ComboBoxItem { Content = "Синий", Tag = "blue" });
         _theme.Items.Add(new ComboBoxItem { Content = "Зелёный", Tag = "green" });
         _theme.Items.Add(new ComboBoxItem { Content = "Оранжевый", Tag = "orange" });
@@ -69,7 +61,6 @@ internal sealed class ObjectEditorWindow : Window
         _background.Items.Add(new ComboBoxItem { Content = "По цветовой схеме", Tag = "theme" });
         _background.Items.Add(new ComboBoxItem { Content = "Прозрачный", Tag = "transparent" });
 
-        AddField(fields, "Тип объекта", _type);
         AddField(fields, "Название объекта (в списке)", _name);
         AddField(fields, "Надпись на объекте (отдельно от названия)", _text);
         AddField(fields, "Измеряемое значение", _value);
@@ -123,7 +114,6 @@ internal sealed class ObjectEditorWindow : Window
         _height.Text = _original.Height.ToString("0.##", CultureInfo.InvariantCulture);
         _textFontSize.Text = _original.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         _valueFontSize.Text = _original.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        SelectTag(_type, _original.Type);
         SelectTag(_theme, _original.ColorTheme);
         SelectTag(_shape, _original.Shape);
         SelectTag(_background, _original.BackgroundMode);
@@ -140,12 +130,12 @@ internal sealed class ObjectEditorWindow : Window
     {
         try
         {
-            if (_type.SelectedItem is not ComboBoxItem type || _theme.SelectedItem is not ComboBoxItem theme)
-                throw new InvalidDataException("Выберите тип объекта и цветовую схему.");
+            if (_theme.SelectedItem is not ComboBoxItem theme)
+                throw new InvalidDataException("Выберите цветовую схему.");
             Result = new UserObjectDefinition
             {
                 Id = _original.Id,
-                Type = (string)type.Tag,
+                Type = "Indicator",
                 Name = _name.Text.Trim(),
                 Text = _text.Text,
                 Value = _value.Text,
