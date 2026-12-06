@@ -260,9 +260,8 @@ internal sealed class ObjectEditorWindow : Window
 
         var valuePanel = new StackPanel();
         var source = new ComboBox { Padding = new Thickness(5), MinHeight = 30, Margin = new Thickness(0, 0, 8, 3) };
-        source.Items.Add(new ComboBoxItem { Content = "Ручное значение", Tag = MeasurementSourceCatalog.Manual });
-        source.Items.Add(new ComboBoxItem { Content = "Время DS3231", Tag = MeasurementSourceCatalog.RtcTime });
-        source.Items.Add(new ComboBoxItem { Content = "Дата DS3231", Tag = MeasurementSourceCatalog.RtcDate });
+        foreach (var option in MeasurementSourceCatalog.Sources)
+            source.Items.Add(new ComboBoxItem { Content = option.DisplayName, Tag = option.Key });
         source.SelectedItem = source.Items.OfType<ComboBoxItem>()
             .FirstOrDefault(item => Equals(item.Tag, measurement.SourceKey))
             ?? source.Items.OfType<ComboBoxItem>().First();
@@ -282,7 +281,7 @@ internal sealed class ObjectEditorWindow : Window
 
         void UpdateSourceControls()
         {
-            var manual = (source.SelectedItem as ComboBoxItem)?.Tag as string == MeasurementSourceCatalog.Manual;
+            var manual = MeasurementSourceCatalog.IsManual((source.SelectedItem as ComboBoxItem)?.Tag as string);
             manualValue.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
             unit.IsEnabled = manual;
         }
