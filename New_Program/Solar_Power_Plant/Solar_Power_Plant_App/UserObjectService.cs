@@ -148,11 +148,9 @@ internal sealed class UserObjectService
     {
         var width = item.Width.ToString("0.##", CultureInfo.InvariantCulture);
         var height = item.Height.ToString("0.##", CultureInfo.InvariantCulture);
-        var textFontSize = item.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        var valueFontSize = item.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        var text = SecurityElement.Escape(item.Text) ?? "";
-        var value = SecurityElement.Escape(item.Value) ?? "";
-        var unit = SecurityElement.Escape(item.Unit) ?? "";
+        var text = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Text ?? "", @"\\s+", " ").Trim()) ?? "";
+        var value = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Value ?? "", @"\\s+", " ").Trim()) ?? "";
+        var unit = SecurityElement.Escape(System.Text.RegularExpressions.Regex.Replace(item.Unit ?? "", @"\\s+", " ").Trim()) ?? "";
         var theme = item.ColorTheme;
         var background = $"{{{{workspace.user_objects.{theme}.background}}}}";
         var panelFill = item.BackgroundMode == "transparent" ? "none" : background;
@@ -169,18 +167,29 @@ internal sealed class UserObjectService
             _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
         };
 
-        var lampRadius = Math.Min(item.Height * 0.22f, item.Width * 0.10f);
-        var lampX = Math.Max(lampRadius + 8, item.Height * 0.32f);
-        var lampY = item.Height / 2f;
-        var textX = Math.Max(item.Height * 0.72f, lampX + lampRadius + 12);
-        var labelY = MathF.Max(item.TextFontSize + 5f, item.Height * 0.32f);
-        var valueY = Math.Min(item.Height - 8, item.Height * 0.72f);
+        // Компоновка индикатора: лампа слева, подпись и единое показание справа.
+        // Размеры шрифтов автоматически ограничиваются габаритами объекта.
+        var lampRadius = Math.Min(item.Height * 0.18f, item.Width * 0.075f);
+        var lampX = Math.Max(lampRadius + 6f, item.Width * 0.12f);
+        var lampY = item.Height * 0.5f;
+        var contentLeft = Math.Max(item.Width * 0.27f, lampX + lampRadius + 10f);
+        var contentWidth = Math.Max(12f, item.Width - contentLeft - 10f);
+        var labelFont = Math.Min(item.TextFontSize, Math.Max(8f, item.Height * 0.22f));
+        if (text.Length > 0)
+            labelFont = Math.Min(labelFont, Math.Max(8f, contentWidth / (text.Length * 0.62f)));
+        var valueFont = Math.Min(item.ValueFontSize, Math.Max(8f, item.Height * 0.36f));
+        var unitFont = Math.Min(item.TextFontSize, Math.Max(8f, item.Height * 0.22f));
+        var labelY = item.Height * 0.32f;
+        var valueY = item.Height * 0.78f;
+        var contentCenter = contentLeft + contentWidth / 2f;
+        var labelFontText = labelFont.ToString("0.##", CultureInfo.InvariantCulture);
+        var valueFontText = valueFont.ToString("0.##", CultureInfo.InvariantCulture);
+        var unitFontText = unitFont.ToString("0.##", CultureInfo.InvariantCulture);
 
         var body = $@"{(item.Shape == "auto" ? "" : panelShape)}
             <circle cx=""{lampX:0.##}"" cy=""{lampY:0.##}"" r=""{lampRadius:0.##}"" fill=""{accent}"" stroke=""{outline}"" stroke-width=""{border}""/>
-            <text x=""{textX:0.##}"" y=""{labelY:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""600"">{text}</text>
-            <text x=""{textX:0.##}"" y=""{valueY:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>
-            <text x=""{item.Width - 10:0.##}"" y=""{valueY:0.##}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"">{unit}</text>";
+            <text x=""{contentCenter:0.##}"" y=""{labelY:0.##}"" text-anchor=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{labelFontText}"" font-weight=""600"">{text}</text>
+            <text x=""{contentCenter:0.##}"" y=""{valueY:0.##}"" text-anchor=""middle"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontText}"" font-weight=""700"">{value}<tspan dx=""5"" font-size=""{unitFontText}"" fill=""{accent}"">{unit}</tspan></text>";
         return $@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""{width}"" height=""{height}"" viewBox=""0 0 {width} {height}"">{body}</svg>";
     }
 }
