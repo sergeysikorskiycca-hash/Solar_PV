@@ -129,9 +129,12 @@ public partial class MainWindow : Window
             _ => System.Windows.Media.Brushes.Gray
         };
 
-        ConnectionPortText.Text = ConnectionStatus.State == ConnectionIndicatorState.Connected
-            ? $"{ConnectionStatus.TransportName} {ConnectionStatus.Endpoint}"
-            : ConnectionStatus.SelectedPortName is null ? "Нет соединения" : $"USB {ConnectionStatus.SelectedPortName}";
+        ConnectionPortText.Text = ConnectionStatus.State switch
+        {
+            ConnectionIndicatorState.Connected => $"{ConnectionStatus.TransportName} {ConnectionStatus.Endpoint}",
+            ConnectionIndicatorState.Failed => $"Ошибка: {ConnectionStatus.Endpoint ?? "соединение"}",
+            _ => ConnectionStatus.SelectedPortName is null ? "Нет соединения" : $"USB {ConnectionStatus.SelectedPortName}"
+        };
 
         if (ConnectionStatus.DeviceTimeUtc is DateTimeOffset rtcTime
             && ConnectionStatus.DeviceTimeReceivedUtc is DateTimeOffset receivedAt
