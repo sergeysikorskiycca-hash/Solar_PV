@@ -43,7 +43,8 @@ public sealed class ProtocolFrameReader
             FrameReceived?.Invoke(frame);
         }
         catch (Exception exception) when (exception is System.Text.Json.JsonException
-            or InvalidDataException or FormatException or KeyNotFoundException)
+            or InvalidDataException or FormatException or KeyNotFoundException
+            or InvalidOperationException or ArgumentException or OverflowException)
         {
             FrameRejected?.Invoke(exception.Message);
         }
