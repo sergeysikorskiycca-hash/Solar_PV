@@ -13,11 +13,13 @@ internal sealed class ColorSettingsWindow : Window
 {
     private readonly string _palettePath;
     private readonly Dictionary<string, Color> _selectedColors = new(StringComparer.Ordinal);
+    private readonly int[] _customColors = new int[16];
     private readonly TextBlock _status = new();
 
     public ColorSettingsWindow(string palettePath)
     {
         _palettePath = palettePath;
+        LoadCustomColors();
         var values = ThemeManager.ReadSystemPalette(_palettePath);
         var descriptions = ReadDescriptions(Path.Combine(Path.GetDirectoryName(_palettePath)!, "README.md"));
 
@@ -238,8 +240,7 @@ internal sealed class ColorSettingsWindow : Window
     private void ChooseColor(string key, Border preview)
     {
         var current = _selectedColors[key];
-        var customColors = new int[16];
-        var pinnedColors = GCHandle.Alloc(customColors, GCHandleType.Pinned);
+        var pinnedColors = GCHandle.Alloc(_customColors, GCHandleType.Pinned);
 
         try
         {
@@ -252,7 +253,10 @@ internal sealed class ColorSettingsWindow : Window
                 Flags = ChooseColorRgbInit | ChooseColorFullOpen
             };
 
-            if (!ChooseColorW(ref dialog))
+            var accepted = ChooseColorW(ref dialog);
+            SaveCustomColors();
+
+            if (!accepted)
                 return;
 
             var selected = FromColorRef(dialog.rgbResult);
@@ -263,6 +267,39 @@ internal sealed class ColorSettingsWindow : Window
         {
             pinnedColors.Free();
         }
+    }
+
+    private void LoadCustomColors()
+    {
+        if (!File.Exists(_palettePath))
+            return;
+
+        var root = JsonNode.Parse(File.ReadAllText(_palettePath)) as JsonObject;
+        if (root?["customColors"] is not JsonArray savedColors)
+            return;
+
+        for (var index = 0; index < Math.Min(savedColors.Count, _customColors.Length); index++)
+        {
+            if (savedColors[index] is JsonValue value &&
+                value.TryGetValue<string>(out var text) &&
+                TryParseColor(text, out var color))
+            {
+                _customColors[index] = ToColorRef(color);
+            }
+        }
+    }
+
+    private void SaveCustomColors()
+    {
+        var root = JsonNode.Parse(File.ReadAllText(_palettePath)) as JsonObject
+            ?? throw new InvalidDataException("Системная палитра повреждена.");
+
+        root["customColors"] = new JsonArray(
+            _customColors.Select(value => JsonValue.Create(ToHex(FromColorRef(value)))).ToArray());
+
+        var temporaryPath = _palettePath + ".tmp";
+        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(root, new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temporaryPath, _palettePath, true);
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
