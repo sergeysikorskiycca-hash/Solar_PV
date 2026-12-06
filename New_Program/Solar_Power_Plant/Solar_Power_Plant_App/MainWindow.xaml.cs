@@ -732,9 +732,8 @@ public partial class MainWindow : Window
             _connectionWindow.Closed += (_, _) => _connectionWindow = null;
         }
 
-        if (!_connectionWindow.IsVisible)
-            _connectionWindow.Show();
-
+        // Кнопка индикатора только переключает соединение.
+        // Окно настроек подключений открывается отдельно через меню.
         await _connectionWindow.ToggleConnectionAsync();
         UpdateConnectionIndicator();
     }
