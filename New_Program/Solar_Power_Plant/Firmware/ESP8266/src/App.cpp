@@ -71,15 +71,15 @@ static void sendIdentify(){
 static void handleLine(String line){
   line.trim();
   if(!line.length() || line.length()+1>2048) return;
-  const int marker=line.indexOf(",\\"crc32\\":");
-  if(marker<=0 || marker!=line.lastIndexOf(",\\"crc32\\":")) return;
+  const int marker=line.indexOf(",\"crc32\":");
+  if(marker<=0 || marker!=line.lastIndexOf(",\"crc32\":")) return;
   String crcText=line.substring(marker+9);
   if(!crcText.endsWith("}")) return;
   crcText.remove(crcText.length()-1);
   if(!crcText.length()) return;
   for(size_t i=0;i<crcText.length();++i) if(!isDigit(crcText[i])) return;
   char* end=nullptr; uint32_t supplied=(uint32_t)strtoul(crcText.c_str(),&end,10);
-  if(!end || *end!='\\0') return;
+  if(!end || *end!='\0') return;
   String canonical=line.substring(0,marker)+"}";
   if(crc32((const uint8_t*)canonical.c_str(),canonical.length())!=supplied) return;
   StaticJsonDocument<512> d;
