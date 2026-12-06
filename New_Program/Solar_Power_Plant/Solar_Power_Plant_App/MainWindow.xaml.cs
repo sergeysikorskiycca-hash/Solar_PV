@@ -482,6 +482,8 @@ public partial class MainWindow : Window
             definition.Width = changed.Width;
             definition.Height = changed.Height;
             _userObjects?.Save(definition);
+            changed.Height = definition.Height;
+            changed.UpdateHitBounds();
             changed.UserDefinition = definition;
             StatusText.Text = $"Положение и размер сохранены: {changed.DisplayName}";
         }
