@@ -539,7 +539,7 @@ public sealed class ConnectionWindow : Window
             ConnectionStatus.SetDeviceTime(rtcTime, rtcTimeValid);
             _status.Text = rtcTimeValid
                 ? "Получено достоверное время непосредственно от RTC DS3231."
-                : "Получено показание RTC DS3231; установлен OSF, достоверность времени не подтверждена.";
+                : "Получено показание RTC DS3231; качество времени не подтверждено (OSF или ошибка чтения статуса).";
         }
         else if (frame.Type == "DEVICE_STATUS")
         {
