@@ -14,10 +14,10 @@
 #if __has_include("../config.h")
 #include "../config.h"
 #else
-#error "Copy Configuration/config.example.h to Firmware/ESP8266/config.h before compiling"
+#error "The config.h file is missing in the PC_Communication sketch folder"
 #endif
 #ifndef SPP_AP_PASSWORD
-#error "Create Firmware/ESP8266/config.h from Configuration/config.example.h and set a unique AP password"
+#error "Set SPP_AP_PASSWORD in PC_Communication/config.h (at least 8 characters)"
 #endif
 #ifndef SPP_WIFI_MODE
 #define SPP_WIFI_MODE "AP"
