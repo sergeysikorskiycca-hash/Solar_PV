@@ -141,9 +141,6 @@ internal sealed class UserObjectService
         var height = item.Height.ToString("0.##", CultureInfo.InvariantCulture);
         var title = SecurityElement.Escape(item.Name) ?? "";
         var text = SecurityElement.Escape(item.Text) ?? "";
-        var meterCaption = string.IsNullOrWhiteSpace(text)
-            ? ""
-            : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.title-size}}}}"" font-weight=""700"">{text}</text>";
         var value = SecurityElement.Escape(item.Value) ?? "";
         var unit = SecurityElement.Escape(item.Unit) ?? "";
         var theme = item.ColorTheme;
@@ -151,6 +148,9 @@ internal sealed class UserObjectService
         var outline = $"{{{{workspace.user_objects.{theme}.outline}}}}";
         var foreground = $"{{{{workspace.user_objects.{theme}.text}}}}";
         var accent = $"{{{{workspace.user_objects.{theme}.accent}}}}";
+        var meterCaption = string.IsNullOrWhiteSpace(text)
+            ? ""
+            : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{{{{style.user-objects.title-size}}}}"" font-weight=""700"">{text}</text>";
         var border = "{{style.user-objects.border-width}}";
         var radius = "{{style.user-objects.corner-radius}}";
         var panelShape = item.Shape switch
