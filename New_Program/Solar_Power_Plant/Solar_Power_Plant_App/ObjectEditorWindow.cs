@@ -130,7 +130,7 @@ internal sealed class ObjectEditorWindow : Window
 
         var hint = new TextBlock
         {
-            Text = "При изменении количества строки добавляются или убираются автоматически.",
+            Text = "Источники времени и даты поступают от DS3231 на ESP8266. Для ручного значения доступен отдельный ввод.",
             TextWrapping = TextWrapping.Wrap,
             Opacity = 0.8,
             Margin = new Thickness(0, 8, 0, 0)
@@ -221,7 +221,7 @@ internal sealed class ObjectEditorWindow : Window
         while (_measurementRows.Count < count)
         {
             var next = _measurementRows.Count;
-            AddMeasurementRow(next, new MeasurementDefinition { Value = "0", Unit = "В" });
+            AddMeasurementRow(next, new MeasurementDefinition { Value = "0", Unit = "", SourceKey = MeasurementSourceCatalog.RtcTime });
         }
         RenumberMeasurementRows();
     }
@@ -229,8 +229,10 @@ internal sealed class ObjectEditorWindow : Window
     private List<MeasurementDefinition> ReadMeasurementRows() =>
         _measurementRows.Select(row => new MeasurementDefinition
         {
-            Value = row.Value.Text,
-            Unit = row.Unit.Text
+            Value = row.ManualValue.Text,
+            Unit = row.Unit.Text,
+            SourceKey = (row.Source.SelectedItem as ComboBoxItem)?.Tag as string
+                ?? MeasurementSourceCatalog.Manual
         }).ToList();
 
     private void RebuildMeasurementRows(IReadOnlyList<MeasurementDefinition> measurements)
@@ -256,14 +258,38 @@ internal sealed class ObjectEditorWindow : Window
         Grid.SetColumn(number, 0);
         row.Children.Add(number);
 
-        var value = new TextBox { Text = measurement.Value, Padding = new Thickness(6, 5, 6, 5), Margin = new Thickness(0, 0, 8, 0) };
-        Grid.SetColumn(value, 1);
-        row.Children.Add(value);
+        var valuePanel = new StackPanel();
+        var source = new ComboBox { Padding = new Thickness(5), MinHeight = 30, Margin = new Thickness(0, 0, 8, 3) };
+        source.Items.Add(new ComboBoxItem { Content = "Ручное значение", Tag = MeasurementSourceCatalog.Manual });
+        source.Items.Add(new ComboBoxItem { Content = "Время DS3231", Tag = MeasurementSourceCatalog.RtcTime });
+        source.Items.Add(new ComboBoxItem { Content = "Дата DS3231", Tag = MeasurementSourceCatalog.RtcDate });
+        source.SelectedItem = source.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(item => Equals(item.Tag, measurement.SourceKey))
+            ?? source.Items.OfType<ComboBoxItem>().First();
+        var manualValue = new TextBox
+        {
+            Text = measurement.Value,
+            Padding = new Thickness(6, 5, 6, 5),
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        valuePanel.Children.Add(source);
+        valuePanel.Children.Add(manualValue);
         var unit = new TextBox { Text = measurement.Unit, Padding = new Thickness(6, 5, 6, 5) };
+        Grid.SetColumn(valuePanel, 1);
+        row.Children.Add(valuePanel);
         Grid.SetColumn(unit, 2);
         row.Children.Add(unit);
 
-        _measurementRows.Add(new MeasurementRowControls(number, value, unit));
+        void UpdateSourceControls()
+        {
+            var manual = (source.SelectedItem as ComboBoxItem)?.Tag as string == MeasurementSourceCatalog.Manual;
+            manualValue.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
+            unit.IsEnabled = manual;
+        }
+        source.SelectionChanged += (_, _) => UpdateSourceControls();
+        UpdateSourceControls();
+
+        _measurementRows.Add(new MeasurementRowControls(number, source, manualValue, unit));
         _measurementRowsPanel.Children.Add(row);
     }
 
@@ -340,5 +366,5 @@ internal sealed class ObjectEditorWindow : Window
         return result;
     }
 
-    private sealed record MeasurementRowControls(TextBlock Number, TextBox Value, TextBox Unit);
+    private sealed record MeasurementRowControls(TextBlock Number, ComboBox Source, TextBox ManualValue, TextBox Unit);
 }
