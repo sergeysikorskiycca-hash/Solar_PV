@@ -298,6 +298,7 @@ public sealed class ConnectionWindow : Window
         if (candidate is null)
         {
             _settings.SelectedPortName = null;
+            ConnectionStatus.SetSelectedPort(null);
             _status.Text = "Автоматический режим не выбрал порт однозначно. Переключитесь на ручной режим.";
         }
         else
