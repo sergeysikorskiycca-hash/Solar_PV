@@ -380,8 +380,12 @@ def main() -> int:
             fail("Часы DS3231 должны отображаться слева от индикатора соединения.")
         if "DeviceTimeUtc" not in main_code or "ToLocalTime()" not in main_code or "_deviceClockTimer" not in main_code:
             fail("Главное окно не отображает актуальное RTC-время контроллера.")
-        if "ProcessProtocolFrame" not in connection_code or "ProtocolFrameReader" not in connection_code:
-            fail("USB-окно не передаёт входные байты потоковому парсеру протокола.")
+        for required in ("ProcessProtocolFrame", "ProtocolFrameReader", "DiscoverWifiDevicesAsync",
+                         "ConnectSelectedWifiDeviceAsync", "WifiTcpConnection", "PreferredTransport.WiFi"):
+            if required not in connection_code:
+                fail(f"Окно подключений не реализует общий протокол или Wi-Fi канал: {required}")
+        if "DeviceId" not in connection_code or "LastKnownDeviceAddress" not in connection_code:
+            fail("Настройки не сохраняют стабильную идентичность Wi-Fi контроллера и его последний адрес.")
         if "Firmware" not in (ROOT / "README.md").read_text(encoding="utf-8") or "Documentation" not in (ROOT / "README.md").read_text(encoding="utf-8"):
             fail("README проекта не описывает раздельные Firmware и Documentation.")
 
