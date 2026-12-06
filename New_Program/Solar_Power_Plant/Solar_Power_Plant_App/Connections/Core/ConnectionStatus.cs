@@ -77,7 +77,7 @@ public static class ConnectionStatus
 
     public static void SetDeviceTime(DateTimeOffset utcTime)
     {
-        if (_state != ConnectionIndicatorState.Connected)
+        if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified)
             return;
         _deviceTimeUtc = utcTime.ToUniversalTime();
         _deviceTimeReceivedUtc = DateTimeOffset.UtcNow;
