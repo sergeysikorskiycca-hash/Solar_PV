@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using SolarPowerPlant.Connections;
+using SolarPowerPlant.Connections.Core;
 
 namespace SolarPowerPlant;
 
@@ -37,7 +38,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
-        Closed += (_, _) => DisposeScene();
+        ConnectionStatus.Changed += ConnectionStatus_Changed;
+        Closed += (_, _) =>
+        {
+            ConnectionStatus.Changed -= ConnectionStatus_Changed;
+            DisposeScene();
+        };
+        UpdateConnectionIndicator();
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -45,6 +52,7 @@ public partial class MainWindow : Window
         try
         {
             _projectRoot = FindProjectRoot();
+            LoadSavedConnectionSelection();
             var appBase = AppContext.BaseDirectory;
             _userObjects = new UserObjectService(_projectRoot, UpdaterService.DataDirectory);
             _objectTrash = new ObjectTrashService(_projectRoot, UpdaterService.DataDirectory);
@@ -71,6 +79,55 @@ public partial class MainWindow : Window
                 MessageBoxImage.Error);
             Close();
         }
+    }
+
+    private void LoadSavedConnectionSelection()
+    {
+        try
+        {
+            var settingsPath = Path.Combine(
+                UpdaterService.DataDirectory, "Connections", "connection-settings.json");
+            if (File.Exists(settingsPath))
+            {
+                var settings = JsonSerializer.Deserialize<ConnectionSettings>(File.ReadAllText(settingsPath));
+                ConnectionStatus.SetSelectedPort(settings?.SelectedPortName);
+            }
+        }
+        catch
+        {
+            ConnectionStatus.SetDisconnected();
+        }
+    }
+
+    private void ConnectionStatus_Changed(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(UpdateConnectionIndicator));
+            return;
+        }
+
+        UpdateConnectionIndicator();
+    }
+
+    private void UpdateConnectionIndicator()
+    {
+        if (!IsInitialized)
+            return;
+
+        ConnectionStatusLamp.Fill = ConnectionStatus.State switch
+        {
+            ConnectionIndicatorState.Connected => System.Windows.Media.Brushes.LimeGreen,
+            ConnectionIndicatorState.Failed => System.Windows.Media.Brushes.Firebrick,
+            _ => System.Windows.Media.Brushes.Gray
+        };
+        ConnectionPortText.Text = ConnectionStatus.SelectedPortName ?? "COM —";
+        ConnectionStatusLamp.ToolTip = ConnectionStatus.State switch
+        {
+            ConnectionIndicatorState.Connected => "COM-порт открыт, чтение доступно",
+            ConnectionIndicatorState.Failed => "Не удалось открыть или читать COM-порт",
+            _ => "COM-порт не подключён"
+        };
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
