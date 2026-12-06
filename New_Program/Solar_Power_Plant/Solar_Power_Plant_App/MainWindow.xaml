@@ -16,8 +16,8 @@
                         Margin="10,0,12,0">
                 <Ellipse x:Name="ConnectionStatusLamp"
                          Width="11" Height="11"
-                         Fill="Gray"
-                         Stroke="DimGray"
+                         Fill="{DynamicResource SystemSurfaceBorder}"
+                         Stroke="{DynamicResource SystemMenuText}"
                          StrokeThickness="1"
                          VerticalAlignment="Center"
                          Margin="0,0,6,0"/>
