@@ -23,6 +23,7 @@ internal sealed class UserObjectDefinition
     public float TextFontSize { get; set; } = 16;
     public float ValueFontSize { get; set; } = 24;
     public float UnitFontSize { get; set; } = 16;
+    public float LineSpacingPercent { get; set; } = 100;
     public int ZIndex { get; set; }
 }
 
@@ -152,6 +153,8 @@ internal sealed class UserObjectService
         if (!float.IsFinite(item.TextFontSize) || !float.IsFinite(item.ValueFontSize) || !float.IsFinite(item.UnitFontSize) ||
             item.TextFontSize < 8 || item.TextFontSize > 72 || item.ValueFontSize < 8 || item.ValueFontSize > 96 || item.UnitFontSize < 8 || item.UnitFontSize > 72)
             throw new InvalidDataException("Размер шрифта должен быть от 8 до 72 пунктов для надписи и единицы измерения, и от 8 до 96 пунктов для показаний.");
+        if (!float.IsFinite(item.LineSpacingPercent) || item.LineSpacingPercent < 50 || item.LineSpacingPercent > 150)
+            throw new InvalidDataException("Межстрочное расстояние должно быть от 50 до 150 процентов.");
         if (item.Text.Length > 240 || item.Value.Length > 40 || item.Unit.Length > 16)
             throw new InvalidDataException("Текст, значение или единица измерения слишком длинные.");
         if (!float.IsFinite(item.X) || !float.IsFinite(item.Y) ||
@@ -187,13 +190,14 @@ internal sealed class UserObjectService
         var textFontSize = item.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         var valueFontSize = item.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         var unitFontSize = item.UnitFontSize.ToString("0.##", CultureInfo.InvariantCulture);
+        var readingY = (24 + (item.Height * 0.70f - 24) * item.LineSpacingPercent / 100f).ToString("0.##", CultureInfo.InvariantCulture);
         var meterCaption = string.IsNullOrWhiteSpace(text)
             ? ""
             : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""700"">{text}</text>";
 
         var body = $@"{panelShape}{meterCaption}
-            <text x=""12"" y=""{item.Height * 0.70f:0.##}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>
-            <text x=""{item.Width - 12:0.##}"" y=""{item.Height * 0.70f:0.##}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{unitFontSize}"">{unit}</text>";
+            <text x=""12"" y=""{readingY}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>
+            <text x=""{item.Width - 12:0.##}"" y=""{readingY}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{unitFontSize}"">{unit}</text>";
         return $@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""{width}"" height=""{height}"" viewBox=""0 0 {width} {height}"">{body}</svg>";
     }
 }
