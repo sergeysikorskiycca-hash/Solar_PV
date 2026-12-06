@@ -85,8 +85,21 @@ public sealed class ConnectionManager : IAsyncDisposable
     {
         if (frame.Type == "IDENTIFICATION_RESPONSE")
         {
-            DeviceIdentified = true;
-            DeviceId = frame.DeviceId;
+            var validIdentity = frame.Payload.TryGetProperty("protocol_version", out var protocolValue)
+                && protocolValue.TryGetInt32(out var protocolVersion)
+                && protocolVersion == frame.Version
+                && frame.Payload.TryGetProperty("model", out var modelValue)
+                && modelValue.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(modelValue.GetString())
+                && frame.Payload.TryGetProperty("firmware_version", out var firmwareValue)
+                && firmwareValue.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(firmwareValue.GetString())
+                && !string.Equals(frame.DeviceId, "broadcast", StringComparison.OrdinalIgnoreCase);
+
+            DeviceIdentified = validIdentity;
+            DeviceId = validIdentity ? frame.DeviceId : null;
+            if (!validIdentity)
+                Diagnostic?.Invoke("Ответ идентификации контроллера не прошёл проверку обязательных полей.");
         }
         FrameReceived?.Invoke(frame);
     }
