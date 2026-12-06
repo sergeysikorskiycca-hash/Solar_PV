@@ -29,18 +29,15 @@ public sealed class ConnectionWindow : Window
     private readonly Button _wifiConnectButton;
     private readonly string _settingsPath;
     private readonly DispatcherTimer _deviceScanTimer;
-    private readonly DispatcherTimer _readTimer;
     private IReadOnlyList<UsbSerialPortInfo> _ports = [];
     private ConnectionSettings _settings = new();
     private UsbSerialConnection? _connection;
-    private WifiTcpConnection? _wifiConnection;
     private readonly WifiDiscoveryClient _wifiDiscovery = new();
     private IReadOnlyList<WifiDeviceAdvertisement> _wifiDevices = [];
     private string? _activeEndpoint;
     private string? _expectedDeviceId;
     private long _outgoingSequence;
-    private readonly ProtocolFrameReader _protocolReader = new();
-    private long _receivedBytes;
+    private ConnectionManager? _connectionManager;
     private bool _allowClose;
 
     public ConnectionWindow()
@@ -145,7 +142,7 @@ public sealed class ConnectionWindow : Window
             Padding = new Thickness(10, 5, 10, 5),
             Margin = new Thickness(0, 0, 8, 0)
         };
-        _connectButton.Click += (_, _) => ConnectSelectedPort();
+        _connectButton.Click += async (_, _) => await ConnectSelectedPortAsync();
 
         _disconnectButton = new Button
         {
@@ -214,8 +211,6 @@ public sealed class ConnectionWindow : Window
         content.Children.Add(buttons);
 
         Content = content;
-        _protocolReader.FrameReceived += ProcessProtocolFrame;
-        _protocolReader.FrameRejected += message => _status.Text = $"Отклонён повреждённый кадр протокола: {message}";
         LoadSettings();
         RefreshPorts();
 
@@ -223,8 +218,6 @@ public sealed class ConnectionWindow : Window
         _deviceScanTimer.Tick += (_, _) => RefreshPortsIfChanged();
         _deviceScanTimer.Start();
 
-        _readTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        _readTimer.Tick += (_, _) => ReadAvailableData();
         Closing += (_, e) =>
         {
             if (!_allowClose)
@@ -236,7 +229,6 @@ public sealed class ConnectionWindow : Window
         Closed += (_, _) =>
         {
             _deviceScanTimer.Stop();
-            _readTimer.Stop();
             CloseConnection();
         };
     }
@@ -392,7 +384,7 @@ public sealed class ConnectionWindow : Window
         EnsureConnectionStillSelected();
     }
 
-    private void ConnectSelectedPort()
+    private async Task ConnectSelectedPortAsync()
     {
         if (_portList.SelectedItem is not UsbSerialPortInfo selected)
         {
@@ -403,62 +395,43 @@ public sealed class ConnectionWindow : Window
 
         CloseConnection();
         ConnectionStatus.SetDisconnected(selected.PortName);
+        var connection = new UsbSerialConnection(selected.PortName);
+        var manager = new ConnectionManager(connection);
+        manager.FrameReceived += frame => Dispatcher.BeginInvoke(new Action(() => ProcessProtocolFrame(frame)));
+        manager.Diagnostic += message => Dispatcher.BeginInvoke(new Action(() =>
+            _status.Text = $"Отклонён кадр протокола: {message}"));
+        manager.ConnectionFaulted += exception => Dispatcher.BeginInvoke(new Action(() =>
+            Disconnect($"Ошибка USB транспорта: {exception.Message}", failed: true)));
+
+        _connection = connection;
+        _connectionManager = manager;
+        _activeEndpoint = selected.PortName;
+        _expectedDeviceId = null;
         try
         {
-            var connection = new UsbSerialConnection(selected.PortName);
-            connection.Open();
-            _connection = connection;
-            _activeEndpoint = selected.PortName;
-            _expectedDeviceId = null;
-            _receivedBytes = 0;
-            _protocolReader.Reset();
+            ConnectionStatus.SetTransportConnected("USB", selected.PortName);
+            await manager.ConnectAsync();
             _disconnectButton.IsEnabled = true;
             _connectButton.IsEnabled = false;
             _connectionLamp.Fill = Brushes.LimeGreen;
-            ConnectionStatus.SetTransportConnected("USB", selected.PortName);
             _connectionState.Text = $"COM {selected.PortName} открыт — проверяется контроллер";
-            connection.SendIdentificationRequest();
-            _status.Text = "COM-порт открыт. Отправлен безопасный запрос идентификации; ожидается ответ ESP8266.";
-            _readTimer.Start();
+            _status.Text = "COM-порт открыт на скорости 115200 бод. Отправлен безопасный запрос идентификации; ожидается ответ ESP8266.";
         }
         catch (Exception exception)
         {
-            CloseConnection();
+            await manager.DisposeAsync();
+            _connectionManager = null;
+            _connection = null;
+            _activeEndpoint = null;
+            _disconnectButton.IsEnabled = false;
+            _connectButton.IsEnabled = true;
             _connectionLamp.Fill = Brushes.Firebrick;
             ConnectionStatus.SetFailed(selected.PortName);
-            _connectionState.Text = "Не удалось открыть порт";
+            _connectionState.Text = "Не удалось открыть или проверить COM-порт";
             _status.Text = $"Ошибка подключения к {selected.PortName}: {exception.Message}";
         }
     }
 
-    private void ReadAvailableData()
-    {
-        if (_connection is null)
-            return;
-
-        try
-        {
-            var bytes = _connection.ReadAvailableBytes();
-            if (bytes.Length > 0)
-            {
-                _receivedBytes += bytes.Length;
-                _protocolReader.Append(bytes);
-                if (!ConnectionStatus.DeviceIdentified)
-                {
-                    _connectionState.Text = $"COM {_connection.PortName} открыт — получено байт: {_receivedBytes}; ожидается идентификация";
-                    _status.Text = "Данные получены. Ожидается корректный ответ контроллера с проверенной контрольной суммой.";
-                }
-            }
-            else if (!_connection.IsOpen)
-            {
-                Disconnect("COM-порт неожиданно закрылся.", failed: true);
-            }
-        }
-        catch (Exception exception)
-        {
-            Disconnect($"Ошибка чтения COM-порта: {exception.Message}", failed: true);
-        }
-    }
 
     private async Task DiscoverWifiDevicesAsync()
     {
@@ -493,40 +466,30 @@ public sealed class ConnectionWindow : Window
         CloseConnection();
         ConnectionStatus.SetDisconnected(selected.Address.ToString());
         var connection = new WifiTcpConnection(selected.Address, selected.TcpPort);
+        var manager = new ConnectionManager(connection);
+        manager.FrameReceived += frame => Dispatcher.BeginInvoke(new Action(() => ProcessProtocolFrame(frame)));
+        manager.Diagnostic += message => Dispatcher.BeginInvoke(new Action(() =>
+            _status.Text = $"Отклонён кадр протокола: {message}"));
+        manager.ConnectionFaulted += exception => Dispatcher.BeginInvoke(new Action(() =>
+            Disconnect($"Потеряно Wi-Fi соединение: {exception.Message}", failed: true)));
+
+        _connectionManager = manager;
+        _activeEndpoint = selected.Address.ToString();
+        _expectedDeviceId = selected.DeviceId;
         try
         {
-            await connection.ConnectAsync();
-            _wifiConnection = connection;
-            _activeEndpoint = selected.Address.ToString();
-            _expectedDeviceId = selected.DeviceId;
-            _receivedBytes = 0;
-            _protocolReader.Reset();
-            connection.DataReceived += bytes => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                _receivedBytes += bytes.Length;
-                _protocolReader.Append(bytes);
-                if (!ConnectionStatus.DeviceIdentified)
-                    _status.Text = $"Wi-Fi канал открыт — получено байт: {_receivedBytes}; ожидается идентификация.";
-            }));
-            connection.ConnectionFaulted += exception => Dispatcher.BeginInvoke(new Action(() =>
-                Disconnect($"Потеряно Wi-Fi соединение: {exception.Message}", failed: true)));
-
             ConnectionStatus.SetTransportConnected("Wi-Fi", selected.Address.ToString());
+            await manager.ConnectAsync();
             _disconnectButton.IsEnabled = true;
             _connectButton.IsEnabled = false;
             _connectionLamp.Fill = Brushes.LimeGreen;
-
-            using var payload = JsonDocument.Parse("{}");
-            var request = ProtocolFrame.Create("IDENTIFY", "broadcast",
-                Interlocked.Increment(ref _outgoingSequence), payload.RootElement);
-            await connection.SendAsync(ProtocolFrameCodec.Encode(request));
             _connectionState.Text = $"Wi-Fi канал открыт: {selected.Address}; проверяется контроллер";
             _status.Text = "Отправлен безопасный запрос идентификации по Wi-Fi. Ожидается ответ контроллера.";
         }
         catch (Exception exception)
         {
-            await connection.DisposeAsync();
-            _wifiConnection = null;
+            await manager.DisposeAsync();
+            _connectionManager = null;
             _activeEndpoint = null;
             _expectedDeviceId = null;
             _disconnectButton.IsEnabled = false;
@@ -611,18 +574,19 @@ public sealed class ConnectionWindow : Window
 
     private void CloseConnection()
     {
-        _readTimer?.Stop();
-        _connection?.Dispose();
-        _connection = null;
-        if (_wifiConnection is not null)
+        if (_connectionManager is not null)
         {
-            var wifi = _wifiConnection;
-            _wifiConnection = null;
-            wifi.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            var manager = _connectionManager;
+            _connectionManager = null;
+            manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
+        else
+        {
+            _connection?.Dispose();
+        }
+        _connection = null;
         _activeEndpoint = null;
         _expectedDeviceId = null;
-        _protocolReader.Reset();
         _disconnectButton.IsEnabled = false;
         _connectButton.IsEnabled = true;
     }
