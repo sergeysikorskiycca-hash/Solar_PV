@@ -1,9 +1,7 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text.Json;
-using SolarPowerPlant.Connections.Core;
 using SolarPowerPlant.Connections.Devices.ESP8266;
 
 namespace SolarPowerPlant;
