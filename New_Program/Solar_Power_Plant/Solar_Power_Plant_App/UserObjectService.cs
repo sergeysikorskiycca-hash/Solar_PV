@@ -115,6 +115,14 @@ internal sealed class UserObjectService
     {
         definition.Name = definition.Name?.Trim() ?? "";
         EnsureMeasurements(definition);
+        var requiredHeight = GetRequiredHeight(
+            definition.Measurements.Count, definition.ValueFontSize, definition.UnitFontSize, definition.LineSpacingPercent);
+        if (definition.Height < requiredHeight)
+        {
+            if (requiredHeight > 500 || definition.Y + requiredHeight > 905)
+                throw new InvalidDataException("Для выбранного количества строк не хватает высоты в текущем положении объекта.");
+            definition.Height = requiredHeight;
+        }
         Validate(definition);
         var svgPath = GetSvgPath(definition.Id);
         var metadataPath = GetMetadataPath(definition.Id);
