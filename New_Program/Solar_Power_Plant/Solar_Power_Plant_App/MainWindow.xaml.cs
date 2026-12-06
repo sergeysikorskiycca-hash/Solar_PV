@@ -3,6 +3,7 @@ using SkiaSharp.Views.Desktop;
 using SkiaSharp.Views.WPF;
 using Svg.Skia;
 using System.IO;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -137,10 +138,10 @@ public partial class MainWindow : Window
         };
 
         if (ConnectionStatus.DeviceTimeUtc is DateTimeOffset rtcTime
-            && ConnectionStatus.DeviceTimeReceivedUtc is DateTimeOffset receivedAt
-            && (DateTimeOffset.UtcNow - receivedAt).TotalSeconds <= 10)
+            && ConnectionStatus.DeviceTimeReceivedTimestamp is long receivedAt
+            && Stopwatch.GetElapsedTime(receivedAt).TotalSeconds <= 10)
         {
-            var currentRtcTime = rtcTime + (DateTimeOffset.UtcNow - receivedAt);
+            var currentRtcTime = rtcTime + Stopwatch.GetElapsedTime(receivedAt);
             DeviceClockText.Text = currentRtcTime.ToLocalTime().ToString("HH:mm:ss");
         }
         else
