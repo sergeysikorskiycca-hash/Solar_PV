@@ -152,7 +152,7 @@ public sealed class ConnectionWindow : Window
             Margin = new Thickness(0, 0, 8, 0),
             IsEnabled = false
         };
-        _disconnectButton.Click += (_, _) => Disconnect("Соединение закрыто пользователем.");
+        _disconnectButton.Click += async (_, _) => await DisconnectAsync("Соединение закрыто пользователем.");
 
         var refreshButton = new Button
         {
@@ -229,7 +229,7 @@ public sealed class ConnectionWindow : Window
         Closed += (_, _) =>
         {
             _deviceScanTimer.Stop();
-            CloseConnection();
+            _ = CloseConnectionAsync();
         };
     }
 
@@ -393,7 +393,7 @@ public sealed class ConnectionWindow : Window
             return;
         }
 
-        CloseConnection();
+        await CloseConnectionAsync();
         ConnectionStatus.SetDisconnected(selected.PortName);
         var connection = new UsbSerialConnection(selected.PortName);
         var manager = new ConnectionManager(connection);
@@ -401,7 +401,7 @@ public sealed class ConnectionWindow : Window
         manager.Diagnostic += message => Dispatcher.BeginInvoke(new Action(() =>
             _status.Text = $"Отклонён кадр протокола: {message}"));
         manager.ConnectionFaulted += exception => Dispatcher.BeginInvoke(new Action(() =>
-            Disconnect($"Ошибка USB транспорта: {exception.Message}", failed: true)));
+            _ = DisconnectAsync($"Ошибка USB транспорта: {exception.Message}", failed: true)));
 
         _connection = connection;
         _connectionManager = manager;
@@ -463,7 +463,7 @@ public sealed class ConnectionWindow : Window
         if (_wifiDeviceList.SelectedItem is not WifiDeviceAdvertisement selected)
             return;
 
-        CloseConnection();
+        await CloseConnectionAsync();
         ConnectionStatus.SetDisconnected(selected.Address.ToString());
         var connection = new WifiTcpConnection(selected.Address, selected.TcpPort);
         var manager = new ConnectionManager(connection);
@@ -471,7 +471,7 @@ public sealed class ConnectionWindow : Window
         manager.Diagnostic += message => Dispatcher.BeginInvoke(new Action(() =>
             _status.Text = $"Отклонён кадр протокола: {message}"));
         manager.ConnectionFaulted += exception => Dispatcher.BeginInvoke(new Action(() =>
-            Disconnect($"Потеряно Wi-Fi соединение: {exception.Message}", failed: true)));
+            _ = DisconnectAsync($"Потеряно Wi-Fi соединение: {exception.Message}", failed: true)));
 
         _connectionManager = manager;
         _activeEndpoint = selected.Address.ToString();
@@ -588,15 +588,20 @@ public sealed class ConnectionWindow : Window
         var stillPresent = _ports.Any(port =>
             string.Equals(port.PortName, _connection.PortName, StringComparison.OrdinalIgnoreCase));
         if (!stillPresent || !string.Equals(selectedName, _connection.PortName, StringComparison.OrdinalIgnoreCase))
-            Disconnect("Выбранный порт изменился или исчез. Соединение закрыто.");
+            _ = DisconnectAsync("Выбранный порт изменился или исчез. Соединение закрыто.");
     }
 
-    private void Disconnect(string message, bool failed = false)
+    private async Task DisconnectAsync(string message, bool failed = false)
     {
         var portName = _activeEndpoint
             ?? (_portList.SelectedItem as UsbSerialPortInfo)?.PortName
             ?? _settings.SelectedPortName;
-        CloseConnection();
+
+        _disconnectButton.IsEnabled = false;
+        _connectButton.IsEnabled = false;
+        _connectionState.Text = "Закрытие соединения...";
+        await CloseConnectionAsync();
+
         if (failed && !string.IsNullOrWhiteSpace(portName))
         {
             ConnectionStatus.SetFailed(portName);
@@ -612,23 +617,21 @@ public sealed class ConnectionWindow : Window
         _status.Text = message;
     }
 
-    private void CloseConnection()
+    private async Task CloseConnectionAsync()
     {
-        if (_connectionManager is not null)
-        {
-            var manager = _connectionManager;
-            _connectionManager = null;
-            manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        }
-        else
-        {
-            _connection?.Dispose();
-        }
+        var manager = _connectionManager;
+        var connection = _connection;
+        _connectionManager = null;
         _connection = null;
         _activeEndpoint = null;
         _expectedDeviceId = null;
         _disconnectButton.IsEnabled = false;
         _connectButton.IsEnabled = true;
+
+        if (manager is not null)
+            await manager.DisposeAsync();
+        else
+            connection?.Dispose();
     }
 
     private void SaveSelection()
