@@ -3,7 +3,7 @@
 class Ds3231Rtc {
 public:
   void begin();
-  bool readUtc(String& isoUtc);
+  bool readUtc(String& isoUtc, bool& qualityValid);
   bool isAvailable() const;
 private:
   bool _available = false;
