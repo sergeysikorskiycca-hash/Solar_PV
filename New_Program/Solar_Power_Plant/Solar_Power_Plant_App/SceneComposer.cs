@@ -30,7 +30,10 @@ internal static class SceneComposer
         ["Energy_Flow_Battery_Green"] = "Зелёный поток аккумулятора"
     };
 
-    public static List<SceneLayer> BuildLayers(string projectRoot, string appBaseDirectory)
+    public static List<SceneLayer> BuildLayers(
+        string projectRoot,
+        string appBaseDirectory,
+        Func<MeasurementDefinition, string>? measurementValueResolver = null)
     {
         var manifestPath = Path.Combine(projectRoot, "energy_map_viewer.svg");
         var stylesPath = Path.Combine(projectRoot, "Styles", "styles.json");
@@ -80,8 +83,8 @@ internal static class SceneComposer
         foreach (var definition in userObjectService.LoadAll())
         {
             var relativePath = Path.Combine("Objects", definition.Id + ".svg").Replace('\\', '/');
-            var objectPath = userObjectService.GetSvgPath(definition.Id);
-            var svgText = ResolveTokens(File.ReadAllText(objectPath), values, relativePath);
+            var svgText = ResolveTokens(
+                UserObjectService.BuildSvg(definition, measurementValueResolver), values, relativePath);
             var bounds = new[] { new SKRect(definition.X, definition.Y, definition.X + definition.Width, definition.Y + definition.Height) };
             result.Add(new SceneLayer(
                 definition.Id, relativePath, svgText, definition.Name, true, bounds,
@@ -91,6 +94,20 @@ internal static class SceneComposer
         if (result.Count == 0)
             throw new InvalidDataException("В манифесте не найдено ни одного SVG-объекта.");
         return result;
+    }
+
+    public static string BuildUserObjectSvg(
+        UserObjectDefinition definition,
+        string projectRoot,
+        string appBaseDirectory,
+        Func<MeasurementDefinition, string> measurementValueResolver)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        ReadJsonValues(Path.Combine(appBaseDirectory, "themes", "workspace", "colors.json"), "workspace", values);
+        ReadJsonValues(Path.Combine(projectRoot, "Styles", "styles.json"), "style", values);
+        var relativePath = Path.Combine("Objects", definition.Id + ".svg").Replace('\\', '/');
+        return ResolveTokens(
+            UserObjectService.BuildSvg(definition, measurementValueResolver), values, relativePath);
     }
 
     public static string Build(string projectRoot, string appBaseDirectory)
