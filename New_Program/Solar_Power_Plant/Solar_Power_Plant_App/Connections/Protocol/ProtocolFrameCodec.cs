@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 
 namespace SolarPowerPlant.Connections.Protocol;
@@ -27,7 +26,7 @@ public static class ProtocolFrameCodec
 
     public static ProtocolFrame Decode(ReadOnlySpan<byte> utf8Json)
     {
-        using var document = JsonDocument.Parse(utf8Json);
+        using var document = JsonDocument.Parse(utf8Json.ToArray());
         var root = document.RootElement;
         var version = root.GetProperty("v").GetInt32();
         var type = root.GetProperty("type").GetString() ?? throw new InvalidDataException("Не указан тип сообщения.");
@@ -80,16 +79,16 @@ public static class ProtocolFrameCodec
         {
             var crc = 0xFFFFFFFFu;
             foreach (var value in bytes)
-                crc = Table[(crc ^ value) & 0xFF] ^ (crc >> 8);
+                crc = Table[(int)((crc ^ value) & 0xFF)] ^ (crc >> 8);
             return ~crc;
         }
 
         private static uint[] BuildTable()
         {
             var table = new uint[256];
-            for (uint i = 0; i < table.Length; i++)
+            for (var i = 0; i < table.Length; i++)
             {
-                var value = i;
+                var value = (uint)i;
                 for (var bit = 0; bit < 8; bit++)
                     value = (value & 1) != 0 ? 0xEDB88320u ^ (value >> 1) : value >> 1;
                 table[i] = value;
