@@ -164,10 +164,15 @@ internal sealed class UserObjectService
             throw new InvalidDataException("Объект должен находиться внутри сцены; минимальный размер — 40 × 32.");
     }
 
+    private static string FormatSvgNumber(float value) =>
+        value.ToString("0.##", CultureInfo.InvariantCulture);
+
     private static string BuildSvg(UserObjectDefinition item)
     {
-        var width = item.Width.ToString("0.##", CultureInfo.InvariantCulture);
-        var height = item.Height.ToString("0.##", CultureInfo.InvariantCulture);
+        var width = FormatSvgNumber(item.Width);
+        var height = FormatSvgNumber(item.Height);
+        var panelWidth = FormatSvgNumber(item.Width - 2);
+        var panelHeight = FormatSvgNumber(item.Height - 2);
         var text = SecurityElement.Escape(item.Text ?? "") ?? "";
         var value = SecurityElement.Escape(item.Value ?? "") ?? "";
         var unit = SecurityElement.Escape(item.Unit ?? "") ?? "";
@@ -182,22 +187,23 @@ internal sealed class UserObjectService
 
         var panelShape = item.Shape switch
         {
-            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""0"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            "circle" => $@"<ellipse cx=""{item.Width / 2:0.##}"" cy=""{item.Height / 2:0.##}"" rx=""{item.Width / 2 - 1:0.##}"" ry=""{item.Height / 2 - 1:0.##}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            _ => $@"<rect x=""1"" y=""1"" width=""{item.Width - 2:0.##}"" height=""{item.Height - 2:0.##}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
+            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{panelWidth}"" height=""{panelHeight}"" rx=""0"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
+            "circle" => $@"<ellipse cx=""{FormatSvgNumber(item.Width / 2)}"" cy=""{FormatSvgNumber(item.Height / 2)}"" rx=""{FormatSvgNumber(item.Width / 2 - 1)}"" ry=""{FormatSvgNumber(item.Height / 2 - 1)}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
+            _ => $@"<rect x=""1"" y=""1"" width=""{panelWidth}"" height=""{panelHeight}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
         };
 
-        var textFontSize = item.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        var valueFontSize = item.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        var unitFontSize = item.UnitFontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        var readingY = (24 + (item.Height * 0.70f - 24) * item.LineSpacingPercent / 100f).ToString("0.##", CultureInfo.InvariantCulture);
+        var textFontSize = FormatSvgNumber(item.TextFontSize);
+        var valueFontSize = FormatSvgNumber(item.ValueFontSize);
+        var unitFontSize = FormatSvgNumber(item.UnitFontSize);
+        var readingY = FormatSvgNumber(24 + (item.Height * 0.70f - 24) * item.LineSpacingPercent / 100f);
+        var unitX = FormatSvgNumber(item.Width - 12);
         var meterCaption = string.IsNullOrWhiteSpace(text)
             ? ""
             : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""700"">{text}</text>";
 
         var body = $@"{panelShape}{meterCaption}
             <text x=""12"" y=""{readingY}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>
-            <text x=""{item.Width - 12:0.##}"" y=""{readingY}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{unitFontSize}"">{unit}</text>";
+            <text x=""{unitX}"" y=""{readingY}"" text-anchor=""end"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{unitFontSize}"">{unit}</text>";
         return $@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""{width}"" height=""{height}"" viewBox=""0 0 {width} {height}"">{body}</svg>";
     }
 }
