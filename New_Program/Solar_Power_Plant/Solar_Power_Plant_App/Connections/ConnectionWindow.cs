@@ -7,6 +7,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using SolarPowerPlant;
 using SolarPowerPlant.Connections.Core;
+using SolarPowerPlant.Connections.Protocol;
 using SolarPowerPlant.Connections.Transports.USB;
 
 namespace SolarPowerPlant.Connections;
@@ -28,6 +29,7 @@ public sealed class ConnectionWindow : Window
     private IReadOnlyList<UsbSerialPortInfo> _ports = [];
     private ConnectionSettings _settings = new();
     private UsbSerialConnection? _connection;
+    private readonly ProtocolFrameReader _protocolReader = new();
     private long _receivedBytes;
     private bool _allowClose;
 
@@ -166,6 +168,8 @@ public sealed class ConnectionWindow : Window
         content.Children.Add(buttons);
 
         Content = content;
+        _protocolReader.FrameReceived += ProcessProtocolFrame;
+        _protocolReader.FrameRejected += message => _status.Text = $"Отклонён повреждённый кадр протокола: {message}";
         LoadSettings();
         RefreshPorts();
 
@@ -359,12 +363,14 @@ public sealed class ConnectionWindow : Window
             connection.Open();
             _connection = connection;
             _receivedBytes = 0;
+            _protocolReader.Reset();
             _disconnectButton.IsEnabled = true;
             _connectButton.IsEnabled = false;
             _connectionLamp.Fill = Brushes.LimeGreen;
-            ConnectionStatus.SetConnected(selected.PortName);
-            _connectionState.Text = $"Порт {selected.PortName} открыт — чтение доступно";
-            _status.Text = "Порт успешно открыт на скорости 115200 бод. Ожидаются данные; ответ ESP8266 по протоколу пока не проверяется.";
+            ConnectionStatus.SetTransportConnected("USB", selected.PortName);
+            _connectionState.Text = $"COM {selected.PortName} открыт — проверяется контроллер";
+            connection.SendIdentificationRequest();
+            _status.Text = "COM-порт открыт. Отправлен безопасный запрос идентификации; ожидается ответ ESP8266.";
             _readTimer.Start();
         }
         catch (Exception exception)
@@ -384,12 +390,16 @@ public sealed class ConnectionWindow : Window
 
         try
         {
-            var count = _connection.ReadAvailable();
-            if (count > 0)
+            var bytes = _connection.ReadAvailableBytes();
+            if (bytes.Length > 0)
             {
-                _receivedBytes += count;
-                _connectionState.Text = $"Порт {_connection.PortName} открыт — получено байт: {_receivedBytes}";
-                _status.Text = "Данные поступают по COM-порту. Проверка формата и подлинности ESP8266 будет добавлена вместе с протоколом.";
+                _receivedBytes += bytes.Length;
+                _protocolReader.Append(bytes);
+                if (!ConnectionStatus.DeviceIdentified)
+                {
+                    _connectionState.Text = $"COM {_connection.PortName} открыт — получено байт: {_receivedBytes}; ожидается идентификация";
+                    _status.Text = "Данные получены. Ожидается корректный ответ контроллера с проверенной контрольной суммой.";
+                }
             }
             else if (!_connection.IsOpen)
             {
@@ -399,6 +409,33 @@ public sealed class ConnectionWindow : Window
         catch (Exception exception)
         {
             Disconnect($"Ошибка чтения COM-порта: {exception.Message}", failed: true);
+        }
+    }
+
+    private void ProcessProtocolFrame(ProtocolFrame frame)
+    {
+        if (frame.Type == "IDENTIFICATION_RESPONSE")
+        {
+            var model = frame.Payload.TryGetProperty("model", out var modelValue)
+                ? modelValue.GetString() ?? "неизвестная модель"
+                : "неизвестная модель";
+            var firmware = frame.Payload.TryGetProperty("firmware_version", out var firmwareValue)
+                ? firmwareValue.GetString() ?? "неизвестно"
+                : "неизвестно";
+            ConnectionStatus.SetDeviceIdentity(frame.DeviceId, model, firmware);
+            _connectionState.Text = $"Контроллер подтверждён: {model}, прошивка {firmware}";
+            _status.Text = $"Идентификация подтверждена. Устройство: {frame.DeviceId}; протокол v{frame.Version}.";
+        }
+        else if (frame.Type == "TIME"
+            && frame.Payload.TryGetProperty("rtc_utc", out var timeValue)
+            && DateTimeOffset.TryParse(timeValue.GetString(), out var rtcTime))
+        {
+            ConnectionStatus.SetDeviceTime(rtcTime);
+            _status.Text = "Получено время непосредственно от RTC DS3231.";
+        }
+        else if (frame.Type == "DEVICE_STATUS")
+        {
+            _status.Text = "Получено состояние контроллера.";
         }
     }
 
@@ -438,6 +475,7 @@ public sealed class ConnectionWindow : Window
         _readTimer?.Stop();
         _connection?.Dispose();
         _connection = null;
+        _protocolReader.Reset();
         _disconnectButton.IsEnabled = false;
         _connectButton.IsEnabled = true;
     }
