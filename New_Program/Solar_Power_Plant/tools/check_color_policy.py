@@ -85,6 +85,11 @@ def main() -> int:
                 raise ValueError(f"В общей таблице стилей отсутствует {control}")
         if "themes/system/SystemStyles.xaml" not in (APP / "App.xaml").read_text(encoding="utf-8"):
             raise ValueError("Общие системные стили не подключены из App.xaml")
+        theme_manager = (APP / "themes" / "system" / "ThemeManager.cs").read_text(encoding="utf-8")
+        for system_brush in ("SystemColors.InactiveSelectionHighlightBrushKey",
+                             "SystemColors.InactiveSelectionHighlightTextBrushKey"):
+            if system_brush not in theme_manager:
+                raise ValueError(f"Системная кисть Windows не связана с общей палитрой: {system_brush}")
         check_documented_keys(workspace, WORKSPACE_README)
 
         style_text = STYLE_JSON.read_text(encoding="utf-8")
