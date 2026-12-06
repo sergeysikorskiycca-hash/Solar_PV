@@ -1,13 +1,14 @@
 using System.IO.Ports;
+using System.Text.Json;
+using SolarPowerPlant.Connections.Protocol;
 
 namespace SolarPowerPlant.Connections.Transports.USB;
 
-/// <summary>
-/// Owns an explicitly opened USB serial connection. It does not send commands.
-/// </summary>
+/// <summary>USB service channel. Only protocol-framed messages may be sent.</summary>
 public sealed class UsbSerialConnection : IDisposable
 {
     private readonly SerialPort _port;
+    private long _sequence;
 
     public UsbSerialConnection(string portName, int baudRate = 115200)
     {
@@ -26,18 +27,34 @@ public sealed class UsbSerialConnection : IDisposable
 
     public void Open() => _port.Open();
 
-    /// <summary>Reads currently buffered bytes without waiting for future data.</summary>
-    public int ReadAvailable()
+    public byte[] ReadAvailableBytes()
     {
         if (!_port.IsOpen)
-            return 0;
+            return [];
 
         var available = _port.BytesToRead;
         if (available <= 0)
-            return 0;
+            return [];
 
         var buffer = new byte[Math.Min(available, 4096)];
-        return _port.Read(buffer, 0, buffer.Length);
+        var count = _port.Read(buffer, 0, buffer.Length);
+        return buffer.AsSpan(0, count).ToArray();
+    }
+
+    /// <summary>Compatibility helper; new code should consume ReadAvailableBytes().</summary>
+    public int ReadAvailable() => ReadAvailableBytes().Length;
+
+    /// <summary>Requests identification only; it does not change controller configuration.</summary>
+    public void SendIdentificationRequest()
+    {
+        if (!_port.IsOpen)
+            throw new InvalidOperationException("COM-порт не открыт.");
+
+        using var document = JsonDocument.Parse("{}");
+        var frame = ProtocolFrame.Create("IDENTIFY", "broadcast", Interlocked.Increment(ref _sequence),
+            document.RootElement);
+        var bytes = ProtocolFrameCodec.Encode(frame);
+        _port.Write(bytes, 0, bytes.Length);
     }
 
     public void Dispose()
