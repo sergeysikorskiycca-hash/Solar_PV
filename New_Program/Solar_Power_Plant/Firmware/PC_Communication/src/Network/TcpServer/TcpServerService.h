@@ -9,7 +9,7 @@ public:
   void begin();
   void poll(LineHandler handler);
   void send(const String& frame);
-  bool hasClient() const;
+  bool hasClient();
 private:
   WiFiServer _server;
   WiFiClient _client;
