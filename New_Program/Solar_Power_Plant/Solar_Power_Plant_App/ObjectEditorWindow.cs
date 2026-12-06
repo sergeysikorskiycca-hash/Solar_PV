@@ -16,10 +16,6 @@ internal sealed class ObjectEditorWindow : Window
     private readonly TextBox _text = new();
     private readonly TextBox _value = new();
     private readonly TextBox _unit = new();
-    private readonly TextBox _x = new();
-    private readonly TextBox _y = new();
-    private readonly TextBox _width = new();
-    private readonly TextBox _height = new();
     private readonly TextBox _textFontSize = new();
     private readonly TextBox _valueFontSize = new();
 
@@ -30,9 +26,9 @@ internal sealed class ObjectEditorWindow : Window
         _original = definition;
         Title = isNew ? "Добавить универсальный индикатор" : "Редактировать универсальный индикатор";
         Width = 430;
-        Height = 650;
+        Height = 560;
         MinWidth = 390;
-        MinHeight = 560;
+        MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = (Brush?)FindResource("SystemWindowBackground");
         Foreground = (Brush?)FindResource("SystemWindowText");
@@ -68,10 +64,6 @@ internal sealed class ObjectEditorWindow : Window
         AddField(fields, "Цветовая схема", _theme);
         AddField(fields, "Форма", _shape);
         AddField(fields, "Фон объекта", _background);
-        AddField(fields, "Положение X", _x);
-        AddField(fields, "Положение Y", _y);
-        AddField(fields, "Ширина", _width);
-        AddField(fields, "Высота", _height);
         AddField(fields, "Размер шрифта текста", _textFontSize);
         AddField(fields, "Размер шрифта показаний", _valueFontSize);
 
@@ -108,10 +100,6 @@ internal sealed class ObjectEditorWindow : Window
         _text.Text = _original.Text;
         _value.Text = _original.Value;
         _unit.Text = _original.Unit;
-        _x.Text = _original.X.ToString("0.##", CultureInfo.InvariantCulture);
-        _y.Text = _original.Y.ToString("0.##", CultureInfo.InvariantCulture);
-        _width.Text = _original.Width.ToString("0.##", CultureInfo.InvariantCulture);
-        _height.Text = _original.Height.ToString("0.##", CultureInfo.InvariantCulture);
         _textFontSize.Text = _original.TextFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         _valueFontSize.Text = _original.ValueFontSize.ToString("0.##", CultureInfo.InvariantCulture);
         SelectTag(_theme, _original.ColorTheme);
@@ -143,10 +131,10 @@ internal sealed class ObjectEditorWindow : Window
                 ColorTheme = (string)theme.Tag,
                 Shape = _shape.SelectedItem is ComboBoxItem shape ? (string)shape.Tag : "auto",
                 BackgroundMode = _background.SelectedItem is ComboBoxItem background ? (string)background.Tag : "theme",
-                X = Parse(_x.Text, "X"),
-                Y = Parse(_y.Text, "Y"),
-                Width = Parse(_width.Text, "Ширина"),
-                Height = Parse(_height.Text, "Высота"),
+                X = _original.X,
+                Y = _original.Y,
+                Width = _original.Width,
+                Height = _original.Height,
                 TextFontSize = Parse(_textFontSize.Text, "Размер шрифта текста"),
                 ValueFontSize = Parse(_valueFontSize.Text, "Размер шрифта показаний"),
                 ZIndex = _original.ZIndex
