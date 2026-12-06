@@ -94,7 +94,7 @@ static void startNetwork(){
   if(!strcmp(SPP_WIFI_MODE,"STA") && strlen(SPP_WIFI_SSID)){
     WiFi.mode(WIFI_STA); WiFi.begin(SPP_WIFI_SSID,SPP_WIFI_PASSWORD);
   }else{
-    WiFi.mode(WIFI_AP); String ssid="SolarPV-Setup-"+String(ESP.getChipId(),HEX);
+    WiFi.mode(WIFI_AP); String ssid="SolarPowerPlant-"+String(ESP.getChipId(),HEX);
     WiFi.softAP(ssid.c_str(),SPP_AP_PASSWORD);
   }
   tcp.begin(); tcp.setNoDelay(true); udp.begin(UDP_PORT);
