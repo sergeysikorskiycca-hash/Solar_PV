@@ -7,6 +7,7 @@ namespace SolarPowerPlant.Connections.Transports.USB;
 public sealed class UsbSerialConnection : IDisposable, IConnectionTransport
 {
     private readonly SerialPort _port;
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
     private CancellationTokenSource? _readerCancellation;
     private Task? _readerTask;
 
@@ -57,14 +58,20 @@ public sealed class UsbSerialConnection : IDisposable, IConnectionTransport
     /// <summary>Compatibility helper; new code should consume ReadAvailableBytes().</summary>
     public int ReadAvailable() => ReadAvailableBytes().Length;
 
-    public Task SendAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default)
+    public async Task SendAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!_port.IsOpen)
-            throw new InvalidOperationException("COM-порт не открыт.");
-        var bytes = data.ToArray();
-        _port.Write(bytes, 0, bytes.Length);
-        return Task.CompletedTask;
+        await _sendLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (!_port.IsOpen)
+                throw new InvalidOperationException("COM-порт не открыт.");
+            var bytes = data.ToArray();
+            _port.Write(bytes, 0, bytes.Length);
+        }
+        finally
+        {
+            _sendLock.Release();
+        }
     }
 
     public async Task DisconnectAsync()
@@ -102,6 +109,7 @@ public sealed class UsbSerialConnection : IDisposable, IConnectionTransport
         finally
         {
             _port.Dispose();
+            _sendLock.Dispose();
         }
     }
 
