@@ -42,10 +42,7 @@ public static class ConnectionStatus
             return;
 
         _selectedPortName = normalized;
-        if (_state == ConnectionIndicatorState.Connected)
-            SetDisconnected(normalized);
-        else
-            Changed?.Invoke(null, EventArgs.Empty);
+        Changed?.Invoke(null, EventArgs.Empty);
     }
 
     public static void SetConnected(string portName)
