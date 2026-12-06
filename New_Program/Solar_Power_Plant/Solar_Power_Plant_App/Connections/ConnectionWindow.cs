@@ -560,6 +560,10 @@ public sealed class ConnectionWindow : Window
             _status.Text = $"Идентификация подтверждена. Устройство: {frame.DeviceId}; протокол v{frame.Version}.";
         }
         else if (frame.Type == "TIME"
+            && frame.Payload.TryGetProperty("source", out var sourceValue)
+            && sourceValue.GetString() == "DS3231"
+            && frame.Payload.TryGetProperty("quality", out var qualityValue)
+            && qualityValue.GetString() == "valid"
             && frame.Payload.TryGetProperty("rtc_utc", out var timeValue)
             && DateTimeOffset.TryParse(timeValue.GetString(), out var rtcTime))
         {
