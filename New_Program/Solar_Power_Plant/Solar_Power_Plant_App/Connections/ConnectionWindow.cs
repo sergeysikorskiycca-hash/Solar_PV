@@ -631,7 +631,8 @@ public sealed class ConnectionWindow : Window
         {
             _settings.Transport = PreferredTransport.WiFi;
             _settings.SelectedPortName = null;
-            ConnectionStatus.SetSelectedPort(null);
+            if (ConnectionStatus.State != ConnectionIndicatorState.Connected)
+                ConnectionStatus.SetSelectedPort(null);
             _settings.PreferredDeviceId = wifiDevice.DeviceId;
             _settings.LastKnownDeviceAddress = wifiDevice.Address.ToString();
             _settings.WifiTcpPort = wifiDevice.TcpPort;
