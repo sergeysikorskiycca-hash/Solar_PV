@@ -385,8 +385,12 @@ def main() -> int:
         main_clock = (APP / "MainWindow.xaml").read_text(encoding="utf-8")
         if 'x:Name="DeviceClockText"' not in main_clock or main_clock.index('x:Name="DeviceClockText"') > main_clock.index('x:Name="ConnectionStatusLamp"'):
             fail("Часы DS3231 должны отображаться слева от индикатора соединения.")
-        if "DeviceTimeUtc" not in main_code or "ToLocalTime()" not in main_code or "_deviceClockTimer" not in main_code:
-            fail("Главное окно не отображает актуальное RTC-время контроллера.")
+        if ("DeviceTimeUtc" not in main_code or "DeviceTimeReceivedTimestamp" not in main_code
+                or "Stopwatch.GetElapsedTime" not in main_code or "ToLocalTime()" not in main_code
+                or "_deviceClockTimer" not in main_code):
+            fail("Главное окно не отображает RTC-время контроллера по монотонному времени.")
+        if "DateTimeOffset.UtcNow" in main_code:
+            fail("Системное время ПК не должно использоваться вместо показаний DS3231 в главном окне.")
         for required in ("ProcessProtocolFrame", "ConnectionManager", "DiscoverWifiDevicesAsync",
                          "ConnectSelectedWifiDeviceAsync", "WifiTcpConnection", "PreferredTransport.WiFi",
                          "ConnectSelectedPortAsync"):
