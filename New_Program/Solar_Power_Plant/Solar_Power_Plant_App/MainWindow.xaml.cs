@@ -5,6 +5,7 @@ using Svg.Skia;
 using System.IO;
 using System.Diagnostics;
 using System.Text.Json;
+using SolarPowerPlant.Connections.Devices.ESP8266;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -232,9 +233,9 @@ public partial class MainWindow : Window
                 sceneObject.ReplacePicture(nextSvg, nextPicture, svgText);
                 changed = true;
             }
-            catch
+            catch (Exception exception)
             {
-                // A temporary rendering failure must not interrupt the scene or connection.
+                Debug.WriteLine($"Не удалось обновить показание объекта {sceneObject.DisplayName}: {exception}");
             }
         }
 
