@@ -33,12 +33,14 @@ public partial class MainWindow : Window
     private SKColor _selectionShadow;
     private SKColor _resizeHandleColor;
     private SceneObjectState? _selectedObject;
+    private ConnectionWindow? _connectionWindow;
 
     public MainWindow()
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         ConnectionStatus.Changed += ConnectionStatus_Changed;
+        Closing += (_, _) => _connectionWindow?.Shutdown();
         Closed += (_, _) =>
         {
             ConnectionStatus.Changed -= ConnectionStatus_Changed;
@@ -690,8 +692,15 @@ public partial class MainWindow : Window
 
     private void Connections_Click(object sender, RoutedEventArgs e)
     {
-        var window = new ConnectionWindow { Owner = this };
-        window.ShowDialog();
+        if (_connectionWindow is null)
+        {
+            _connectionWindow = new ConnectionWindow { Owner = this };
+            _connectionWindow.Closed += (_, _) => _connectionWindow = null;
+        }
+
+        if (!_connectionWindow.IsVisible)
+            _connectionWindow.Show();
+        _connectionWindow.Activate();
     }
 
     private void Update_Click(object sender, RoutedEventArgs e)
