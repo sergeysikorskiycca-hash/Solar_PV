@@ -155,7 +155,8 @@ internal sealed class UserObjectService
 
     internal static float GetRequiredHeight(int measurementCount, float valueFontSize, float unitFontSize, float lineSpacingPercent)
     {
-        var lineHeight = Math.Max(18f, Math.Max(valueFontSize, unitFontSize) * 1.25f * lineSpacingPercent / 100f);
+        var largestFontSize = Math.Max(valueFontSize, unitFontSize);
+        var lineHeight = Math.Max(largestFontSize * 1.15f, largestFontSize * 1.25f * lineSpacingPercent / 100f);
         return 44f + measurementCount * lineHeight;
     }
 
@@ -261,7 +262,8 @@ internal sealed class UserObjectService
             ? ""
             : $@"<text x=""12"" y=""24"" fill=""{accent}"" font-family=""Segoe UI"" font-size=""{textFontSize}"" font-weight=""700"">{text}</text>";
 
-        var lineHeight = Math.Max(18f, Math.Max(item.ValueFontSize, item.UnitFontSize) * 1.25f * item.LineSpacingPercent / 100f);
+        var largestRowFontSize = Math.Max(item.ValueFontSize, item.UnitFontSize);
+        var lineHeight = Math.Max(largestRowFontSize * 1.15f, largestRowFontSize * 1.25f * item.LineSpacingPercent / 100f);
         var availableHeight = item.Height - 44f;
         var totalRowsHeight = lineHeight * item.Measurements.Count;
         var firstRowTop = 34f + Math.Max(0f, (availableHeight - totalRowsHeight) / 2f);
