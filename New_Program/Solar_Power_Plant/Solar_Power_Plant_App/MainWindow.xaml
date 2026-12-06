@@ -14,6 +14,12 @@
                         Orientation="Horizontal"
                         VerticalAlignment="Center"
                         Margin="10,0,12,0">
+                <TextBlock x:Name="DeviceClockText"
+                           Text="--:--:--"
+                           VerticalAlignment="Center"
+                           Margin="0,0,12,0"
+                           Foreground="{DynamicResource SystemMenuText}"
+                           ToolTip="Время от RTC DS3231; пустое значение означает, что время контроллера ещё не получено или устарело."/>
                 <Ellipse x:Name="ConnectionStatusLamp"
                          Width="11" Height="11"
                          Fill="{DynamicResource SystemSurfaceBorder}"
