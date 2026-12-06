@@ -650,15 +650,19 @@ public partial class MainWindow : Window
             Text = selected.UserDefinition.Text,
             Value = selected.UserDefinition.Value,
             Unit = selected.UserDefinition.Unit,
-            X = selected.UserDefinition.X,
-            Y = selected.UserDefinition.Y,
-            Width = selected.UserDefinition.Width,
-            Height = selected.UserDefinition.Height,
+            // Используем фактическую геометрию элемента сцены: после перемещения
+            // или изменения размера она является актуальным источником координат.
+            X = selected.X,
+            Y = selected.Y,
+            Width = selected.Width,
+            Height = selected.Height,
             ColorTheme = selected.UserDefinition.ColorTheme,
             Shape = selected.UserDefinition.Shape,
             BackgroundMode = selected.UserDefinition.BackgroundMode,
             TextFontSize = selected.UserDefinition.TextFontSize,
             ValueFontSize = selected.UserDefinition.ValueFontSize,
+            UnitFontSize = selected.UserDefinition.UnitFontSize,
+            LineSpacingPercent = selected.UserDefinition.LineSpacingPercent,
             ZIndex = selected.UserDefinition.ZIndex
         };
         var window = new ObjectEditorWindow(copy, false) { Owner = this };
