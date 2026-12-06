@@ -110,6 +110,27 @@ public partial class UpdateWindow : Window
         }
     }
 
+    private void ClearLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (SystemDialog.Show(this,
+                "Очистить весь журнал обновлений и ошибок? Это действие нельзя отменить.",
+                "Очистка журнала", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            UpdaterService.ClearLog();
+            RefreshLog();
+            StatusText.Text = "Журнал очищен.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Не удалось очистить журнал: {ex.Message}";
+            UpdaterService.LogException("Ошибка очистки журнала", ex);
+            RefreshLog();
+        }
+    }
+
     private void OpenLog_Click(object sender, RoutedEventArgs e)
     {
         try
