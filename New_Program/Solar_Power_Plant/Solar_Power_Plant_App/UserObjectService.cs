@@ -178,9 +178,9 @@ internal sealed class UserObjectService
         var unit = SecurityElement.Escape(item.Unit ?? "") ?? "";
         var theme = item.ColorTheme;
         var background = $"{{{{workspace.user_objects.{theme}.background}}}}";
+        var outline = $"{{{{workspace.user_objects.{theme}.outline}}}}";
         var panelFill = item.BackgroundMode == "transparent" ? "none" : background;
         var panelStroke = item.BackgroundMode == "transparent" ? "none" : outline;
-        var outline = $"{{{{workspace.user_objects.{theme}.outline}}}}";
         var foreground = $"{{{{workspace.user_objects.{theme}.text}}}}";
         var accent = $"{{{{workspace.user_objects.{theme}.accent}}}}";
         var border = "{{style.user-objects.border-width}}";
