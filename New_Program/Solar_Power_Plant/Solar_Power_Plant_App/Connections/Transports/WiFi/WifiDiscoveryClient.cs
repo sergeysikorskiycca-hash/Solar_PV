@@ -38,7 +38,8 @@ public sealed class WifiDiscoveryClient
             {
                 break;
             }
-            catch (JsonException)
+            catch (Exception exception) when (exception is JsonException
+                or InvalidOperationException or KeyNotFoundException or FormatException)
             {
                 // Ignore unrelated or malformed broadcast packets.
             }
@@ -64,6 +65,7 @@ public sealed class WifiDiscoveryClient
             id, model, address,
             root.GetProperty("tcp_port").GetInt32(),
             root.GetProperty("firmware").GetString() ?? "unknown",
-            root.GetProperty("protocol").GetInt32());
+            root.GetProperty("protocol").GetInt32(),
+            root.TryGetProperty("wifi_mode", out var mode) ? mode.GetString() ?? "unknown" : "unknown");
     }
 }
