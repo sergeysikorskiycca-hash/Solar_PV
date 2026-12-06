@@ -523,6 +523,7 @@ public sealed class ConnectionWindow : Window
             _status.Text = $"Идентификация подтверждена. Устройство: {frame.DeviceId}; протокол v{frame.Version}.";
         }
         else if (frame.Type == "TIME"
+            && ConnectionStatus.DeviceIdentified
             && frame.Payload.TryGetProperty("source", out var sourceValue)
             && sourceValue.GetString() == "DS3231"
             && frame.Payload.TryGetProperty("quality", out var qualityValue)
