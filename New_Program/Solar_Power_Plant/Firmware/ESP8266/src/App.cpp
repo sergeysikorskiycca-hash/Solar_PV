@@ -69,9 +69,25 @@ static void sendIdentify(){
   sendFrame("IDENTIFICATION_RESPONSE",p,true);
 }
 static void handleLine(String line){
-  line.trim(); if(!line.length()||line.length()>2048)return;
-  StaticJsonDocument<512> d; if(deserializeJson(d,line))return;
-  const char* type=d["type"]|""; if(!strcmp(type,"IDENTIFY"))sendIdentify();
+  line.trim();
+  if(!line.length() || line.length()+1>2048) return;
+  const int marker=line.indexOf(",\\"crc32\\":");
+  if(marker<=0 || marker!=line.lastIndexOf(",\\"crc32\\":")) return;
+  String crcText=line.substring(marker+9);
+  if(!crcText.endsWith("}")) return;
+  crcText.remove(crcText.length()-1);
+  if(!crcText.length()) return;
+  for(size_t i=0;i<crcText.length();++i) if(!isDigit(crcText[i])) return;
+  char* end=nullptr; uint32_t supplied=(uint32_t)strtoul(crcText.c_str(),&end,10);
+  if(!end || *end!='\\0') return;
+  String canonical=line.substring(0,marker)+"}";
+  if(crc32((const uint8_t*)canonical.c_str(),canonical.length())!=supplied) return;
+  StaticJsonDocument<512> d;
+  if(deserializeJson(d,line) || d["v"].as<int>()!=1) return;
+  const char* type=d["type"]|"";
+  const char* device=d["device"]|"";
+  if(!device[0] || !strcmp(device,"broadcast")) return;
+  if(!strcmp(type,"IDENTIFY")) sendIdentify();
 }
 static void startNetwork(){
   WiFi.persistent(false); WiFi.setAutoReconnect(true); WiFi.mode(WIFI_OFF); delay(50);
