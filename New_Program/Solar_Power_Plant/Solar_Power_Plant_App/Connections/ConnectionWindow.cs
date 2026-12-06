@@ -511,12 +511,22 @@ public sealed class ConnectionWindow : Window
 
         if (frame.Type == "IDENTIFICATION_RESPONSE")
         {
-            var model = frame.Payload.TryGetProperty("model", out var modelValue)
-                ? modelValue.GetString() ?? "неизвестная модель"
-                : "неизвестная модель";
-            var firmware = frame.Payload.TryGetProperty("firmware_version", out var firmwareValue)
-                ? firmwareValue.GetString() ?? "неизвестно"
-                : "неизвестно";
+            if (!frame.Payload.TryGetProperty("protocol_version", out var protocolValue)
+                || !protocolValue.TryGetInt32(out var protocolVersion)
+                || protocolVersion != frame.Version
+                || !frame.Payload.TryGetProperty("model", out var modelValue)
+                || modelValue.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(modelValue.GetString())
+                || !frame.Payload.TryGetProperty("firmware_version", out var firmwareValue)
+                || firmwareValue.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(firmwareValue.GetString()))
+            {
+                _status.Text = "Ответ контроллера не содержит корректную модель, прошивку или версию протокола.";
+                return;
+            }
+
+            var model = modelValue.GetString()!;
+            var firmware = firmwareValue.GetString()!;
             ConnectionStatus.SetDeviceIdentity(frame.DeviceId, model, firmware);
             _connectionState.Text = $"Контроллер подтверждён: {model}, прошивка {firmware}";
             _status.Text = $"Идентификация подтверждена. Устройство: {frame.DeviceId}; протокол v{frame.Version}.";
