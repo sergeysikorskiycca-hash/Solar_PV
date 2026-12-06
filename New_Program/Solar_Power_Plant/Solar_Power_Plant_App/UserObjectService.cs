@@ -179,6 +179,7 @@ internal sealed class UserObjectService
         var theme = item.ColorTheme;
         var background = $"{{{{workspace.user_objects.{theme}.background}}}}";
         var panelFill = item.BackgroundMode == "transparent" ? "none" : background;
+        var panelStroke = item.BackgroundMode == "transparent" ? "none" : outline;
         var outline = $"{{{{workspace.user_objects.{theme}.outline}}}}";
         var foreground = $"{{{{workspace.user_objects.{theme}.text}}}}";
         var accent = $"{{{{workspace.user_objects.{theme}.accent}}}}";
@@ -187,9 +188,9 @@ internal sealed class UserObjectService
 
         var panelShape = item.Shape switch
         {
-            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{panelWidth}"" height=""{panelHeight}"" rx=""0"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            "circle" => $@"<ellipse cx=""{FormatSvgNumber(item.Width / 2)}"" cy=""{FormatSvgNumber(item.Height / 2)}"" rx=""{FormatSvgNumber(item.Width / 2 - 1)}"" ry=""{FormatSvgNumber(item.Height / 2 - 1)}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>",
-            _ => $@"<rect x=""1"" y=""1"" width=""{panelWidth}"" height=""{panelHeight}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{outline}"" stroke-width=""{border}""/>"
+            "rectangle" => $@"<rect x=""1"" y=""1"" width=""{panelWidth}"" height=""{panelHeight}"" rx=""0"" fill=""{panelFill}"" stroke=""{panelStroke}"" stroke-width=""{border}""/>",
+            "circle" => $@"<ellipse cx=""{FormatSvgNumber(item.Width / 2)}"" cy=""{FormatSvgNumber(item.Height / 2)}"" rx=""{FormatSvgNumber(item.Width / 2 - 1)}"" ry=""{FormatSvgNumber(item.Height / 2 - 1)}"" fill=""{panelFill}"" stroke=""{panelStroke}"" stroke-width=""{border}""/>",
+            _ => $@"<rect x=""1"" y=""1"" width=""{panelWidth}"" height=""{panelHeight}"" rx=""{radius}"" fill=""{panelFill}"" stroke=""{panelStroke}"" stroke-width=""{border}""/>"
         };
 
         var textFontSize = FormatSvgNumber(item.TextFontSize);
