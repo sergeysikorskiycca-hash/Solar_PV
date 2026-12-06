@@ -724,6 +724,21 @@ public partial class MainWindow : Window
         SystemDialog.Show(this, _projectRoot, "Папка проекта", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private async void ConnectionStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_connectionWindow is null)
+        {
+            _connectionWindow = new ConnectionWindow { Owner = this };
+            _connectionWindow.Closed += (_, _) => _connectionWindow = null;
+        }
+
+        if (!_connectionWindow.IsVisible)
+            _connectionWindow.Show();
+
+        await _connectionWindow.ToggleConnectionAsync();
+        UpdateConnectionIndicator();
+    }
+
     private void Connections_Click(object sender, RoutedEventArgs e)
     {
         if (_connectionWindow is null)
