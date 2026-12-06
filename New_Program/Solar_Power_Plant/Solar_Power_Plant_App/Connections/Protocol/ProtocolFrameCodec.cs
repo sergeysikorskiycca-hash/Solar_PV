@@ -35,13 +35,19 @@ public static class ProtocolFrameCodec
         var deviceId = root.GetProperty("device").GetString() ?? throw new InvalidDataException("Не указан ID устройства.");
         var timestampText = root.GetProperty("timestamp").GetString()
             ?? throw new InvalidDataException("Не указано время сообщения.");
+        if (!timestampText.EndsWith("Z", StringComparison.Ordinal))
+            throw new InvalidDataException("Время кадра должно быть передано в UTC с суффиксом Z.");
         var timestamp = DateTimeOffset.Parse(timestampText,
             CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         var payload = root.GetProperty("payload").Clone();
+        if (payload.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Payload должен быть JSON-объектом.");
         var crc = root.GetProperty("crc32").GetUInt32();
 
         if (version != ProtocolFrame.CurrentVersion)
             throw new InvalidDataException($"Неподдерживаемая версия протокола: {version}.");
+        if (sequence < 0)
+            throw new InvalidDataException("Sequence не может быть отрицательным.");
         if (type.Length is 0 or > 48 || messageId.Length is 0 or > 64 || deviceId.Length is 0 or > 64)
             throw new InvalidDataException("Недопустимая длина поля заголовка.");
 
