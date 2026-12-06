@@ -26,11 +26,12 @@ bool decode(const String& line,StaticJsonDocument<768>& doc,String& messageType)
   const int at=line.indexOf(marker);
   if(at<=0||at!=line.lastIndexOf(marker))return false;
   String digits=line.substring(at+marker.length());
-  if(!digits.endsWith("}"))return false;digits.remove(digits.length()-1);
+  if(!digits.endsWith("}"))return false;
+  digits.remove(digits.length()-1);
   if(!digits.length())return false;
   for(size_t i=0;i<digits.length();++i)if(!isDigit(digits[i]))return false;
   char* end=nullptr;unsigned long supplied=strtoul(digits.c_str(),&end,10);
-  if(!end||*end!='\0'||supplied>0xFFFFFFFFUL)return false;
+  if(!end||*end!='\0'||supplied>0xFFFFFFFFUL||String((uint32_t)supplied)!=digits)return false;
   String canonical=line.substring(0,at)+"}";
   if(crc32((const uint8_t*)canonical.c_str(),canonical.length())!=(uint32_t)supplied)return false;
   doc.clear();if(deserializeJson(doc,line)||!doc.is<JsonObject>())return false;
@@ -39,6 +40,7 @@ bool decode(const String& line,StaticJsonDocument<768>& doc,String& messageType)
     ||!doc["device"].is<const char*>()||!doc["timestamp"].is<const char*>()
     ||!doc["seq"].is<uint32_t>()||!doc["payload"].is<JsonObject>())return false;
   const char* type=doc["type"],*id=doc["id"],*device=doc["device"],*ts=doc["timestamp"];
+  // "broadcast" is the defined destination used by the current Windows IDENTIFY request.
   if(!type||!type[0]||strlen(type)>48||!id||!id[0]||strlen(id)>64
     ||!device||!device[0]||strlen(device)>64||!ts)return false;
   const size_t n=strlen(ts);if(n<20||ts[n-1]!='Z')return false;
