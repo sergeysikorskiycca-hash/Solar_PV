@@ -1,18 +1,30 @@
 using System.Buffers;
 using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace SolarPowerPlant.Connections.Protocol;
 
 /// <summary>
-/// UTF-8 JSON Lines framing with a CRC-32 (IEEE) over the canonical envelope without crc32.
-/// Property order is fixed here and must be kept identical in the ESP8266 implementation.
-/// Every frame ends with LF; CR before LF is ignored.
+/// Compact UTF-8 JSON Lines framing. CRC-32/IEEE covers the exact bytes of the JSON
+/// object without the final crc32 property, with the closing brace restored.
+/// The crc32 property is always last.
 /// </summary>
 public static class ProtocolFrameCodec
 {
+    private static readonly byte[] CrcMarker = Encoding.ASCII.GetBytes(",\"crc32\":");
+
     public static byte[] Encode(ProtocolFrame frame)
     {
+        if (frame.Version != ProtocolFrame.CurrentVersion)
+            throw new InvalidDataException("Неподдерживаемая версия протокола.");
+        if (string.IsNullOrWhiteSpace(frame.Type) || frame.Type.Length > 48
+            || string.IsNullOrWhiteSpace(frame.MessageId) || frame.MessageId.Length > 64
+            || string.IsNullOrWhiteSpace(frame.DeviceId) || frame.DeviceId.Length > 64
+            || frame.Sequence < 0 || frame.Payload.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Некорректный заголовок или payload сообщения.");
+
         var canonical = WriteEnvelope(frame, includeCrc: false, crc: 0);
         var crc = Crc32.Compute(canonical);
         var complete = WriteEnvelope(frame, includeCrc: true, crc);
@@ -26,6 +38,10 @@ public static class ProtocolFrameCodec
 
     public static ProtocolFrame Decode(ReadOnlySpan<byte> utf8Json)
     {
+        if (utf8Json.Length == 0 || utf8Json.Length + 1 > ProtocolFrame.MaximumFrameBytes
+            || utf8Json[^1] != (byte)'}')
+            throw new InvalidDataException("Некорректная длина или окончание кадра.");
+
         using var document = JsonDocument.Parse(utf8Json.ToArray());
         var root = document.RootElement;
         var version = root.GetProperty("v").GetInt32();
@@ -35,13 +51,9 @@ public static class ProtocolFrameCodec
         var deviceId = root.GetProperty("device").GetString() ?? throw new InvalidDataException("Не указан ID устройства.");
         var timestampText = root.GetProperty("timestamp").GetString()
             ?? throw new InvalidDataException("Не указано время сообщения.");
-        if (!timestampText.EndsWith("Z", StringComparison.Ordinal))
-            throw new InvalidDataException("Время кадра должно быть передано в UTC с суффиксом Z.");
         var timestamp = DateTimeOffset.Parse(timestampText,
             CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         var payload = root.GetProperty("payload").Clone();
-        if (payload.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException("Payload должен быть JSON-объектом.");
         var crc = root.GetProperty("crc32").GetUInt32();
 
         if (version != ProtocolFrame.CurrentVersion)
@@ -50,18 +62,44 @@ public static class ProtocolFrameCodec
             throw new InvalidDataException("Sequence не может быть отрицательным.");
         if (type.Length is 0 or > 48 || messageId.Length is 0 or > 64 || deviceId.Length is 0 or > 64)
             throw new InvalidDataException("Недопустимая длина поля заголовка.");
+        if (!timestampText.EndsWith("Z", StringComparison.Ordinal))
+            throw new InvalidDataException("Время кадра должно быть передано в UTC с суффиксом Z.");
+        if (payload.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Payload должен быть JSON-объектом.");
 
-        var frame = new ProtocolFrame(version, type, messageId, sequence, deviceId, timestamp, payload, crc);
-        var expected = Crc32.Compute(WriteEnvelope(frame, includeCrc: false, crc: 0));
-        if (expected != crc)
+        var markerIndex = FindCrcMarker(utf8Json);
+        if (markerIndex <= 0 || markerIndex + CrcMarker.Length >= utf8Json.Length - 1)
+            throw new InvalidDataException("Поле crc32 отсутствует или расположено не последним.");
+        var canonical = new byte[markerIndex + 1];
+        utf8Json[..markerIndex].CopyTo(canonical);
+        canonical[^1] = (byte)'}';
+        if (Crc32.Compute(canonical) != crc)
             throw new InvalidDataException("Контрольная сумма сообщения не совпадает.");
-        return frame;
+
+        return new ProtocolFrame(version, type, messageId, sequence, deviceId, timestamp, payload, crc);
+    }
+
+    private static int FindCrcMarker(ReadOnlySpan<byte> bytes)
+    {
+        var found = -1;
+        for (var i = 0; i <= bytes.Length - CrcMarker.Length; i++)
+        {
+            if (!bytes.Slice(i, CrcMarker.Length).SequenceEqual(CrcMarker))
+                continue;
+            if (found >= 0)
+                throw new InvalidDataException("Поле crc32 указано более одного раза.");
+            found = i;
+        }
+        return found;
     }
 
     private static byte[] WriteEnvelope(ProtocolFrame frame, bool includeCrc, uint crc)
     {
         var buffer = new ArrayBufferWriter<byte>();
-        using (var writer = new Utf8JsonWriter(buffer))
+        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        }))
         {
             writer.WriteStartObject();
             writer.WriteNumber("v", frame.Version);
