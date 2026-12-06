@@ -20,13 +20,19 @@
                            Margin="0,0,12,0"
                            Foreground="{DynamicResource SystemMenuText}"
                            ToolTip="Время от RTC DS3231; пустое значение означает, что время контроллера ещё не получено или устарело."/>
-                <Ellipse x:Name="ConnectionStatusLamp"
-                         Width="11" Height="11"
-                         Fill="{DynamicResource SystemSurfaceBorder}"
-                         Stroke="{DynamicResource SystemMenuText}"
-                         StrokeThickness="1"
-                         VerticalAlignment="Center"
-                         Margin="0,0,6,0"/>
+                <Button x:Name="ConnectionStatusButton"
+                        Click="ConnectionStatusButton_Click"
+                        Padding="3"
+                        BorderThickness="0"
+                        Background="Transparent"
+                        ToolTip="Нажмите, чтобы подключить или отключить контроллер">
+                    <Ellipse x:Name="ConnectionStatusLamp"
+                             Width="11" Height="11"
+                             Fill="{DynamicResource SystemSurfaceBorder}"
+                             Stroke="{DynamicResource SystemMenuText}"
+                             StrokeThickness="1"
+                             VerticalAlignment="Center"/>
+                </Button>
                 <TextBlock x:Name="ConnectionPortText"
                            Text="COM —"
                            VerticalAlignment="Center"
