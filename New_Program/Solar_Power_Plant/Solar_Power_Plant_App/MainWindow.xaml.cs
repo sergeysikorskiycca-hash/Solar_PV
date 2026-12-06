@@ -163,7 +163,7 @@ public partial class MainWindow : Window
             ? "Время DS3231 ещё не получено или данные устарели."
             : ConnectionStatus.DeviceTimeQualityValid
                 ? "Текущее время RTC DS3231, преобразованное в местное время компьютера."
-                : "Показание DS3231 отображается для контроля, но установлен OSF: достоверность времени не подтверждена.";
+                : "Показание DS3231 отображается для контроля, но качество не подтверждено: OSF установлен или статус RTC не удалось проверить.";
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
