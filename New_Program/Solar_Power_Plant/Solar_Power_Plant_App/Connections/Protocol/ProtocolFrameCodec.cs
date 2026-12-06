@@ -33,7 +33,9 @@ public static class ProtocolFrameCodec
         var messageId = root.GetProperty("id").GetString() ?? throw new InvalidDataException("Не указан ID сообщения.");
         var sequence = root.GetProperty("seq").GetInt64();
         var deviceId = root.GetProperty("device").GetString() ?? throw new InvalidDataException("Не указан ID устройства.");
-        var timestamp = DateTimeOffset.Parse(root.GetProperty("timestamp").GetString()!,
+        var timestampText = root.GetProperty("timestamp").GetString()
+            ?? throw new InvalidDataException("Не указано время сообщения.");
+        var timestamp = DateTimeOffset.Parse(timestampText,
             CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         var payload = root.GetProperty("payload").Clone();
         var crc = root.GetProperty("crc32").GetUInt32();
