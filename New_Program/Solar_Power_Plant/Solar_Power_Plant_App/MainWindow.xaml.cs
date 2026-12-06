@@ -142,7 +142,8 @@ public partial class MainWindow : Window
             && Stopwatch.GetElapsedTime(receivedAt).TotalSeconds <= 10)
         {
             var currentRtcTime = rtcTime + Stopwatch.GetElapsedTime(receivedAt);
-            DeviceClockText.Text = currentRtcTime.ToLocalTime().ToString("HH:mm:ss");
+            DeviceClockText.Text = currentRtcTime.ToLocalTime().ToString("HH:mm:ss")
+                + (ConnectionStatus.DeviceTimeQualityValid ? string.Empty : "*");
         }
         else
         {
@@ -160,7 +161,9 @@ public partial class MainWindow : Window
         };
         DeviceClockText.ToolTip = DeviceClockText.Text == "--:--:--"
             ? "Время DS3231 ещё не получено или данные устарели."
-            : "Текущее время RTC DS3231, преобразованное в местное время компьютера.";
+            : ConnectionStatus.DeviceTimeQualityValid
+                ? "Текущее время RTC DS3231, преобразованное в местное время компьютера."
+                : "Показание DS3231 отображается для контроля, но установлен OSF: достоверность времени не подтверждена.";
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
