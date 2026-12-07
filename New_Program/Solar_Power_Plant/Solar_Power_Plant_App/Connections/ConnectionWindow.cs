@@ -8,6 +8,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using SolarPowerPlant;
 using SolarPowerPlant.Connections.Core;
+using SolarPowerPlant.Connections.Devices.ESP8266;
 using SolarPowerPlant.Connections.Protocol;
 using SolarPowerPlant.Connections.Transports.USB;
 using SolarPowerPlant.Connections.Transports.WiFi;
@@ -662,6 +663,23 @@ public sealed class ConnectionWindow : Window
                 ? "Получено достоверное время непосредственно от RTC DS3231."
                 : "Получено показание RTC DS3231; качество времени не подтверждено (OSF или ошибка чтения статуса).";
         }
+        else if (frame.Type == "TELEMETRY"
+            && ConnectionStatus.DeviceIdentified
+            && TryReadMeasurements(frame.Payload, out var measurements))
+        {
+            var accepted = 0;
+            foreach (var measurement in measurements)
+            {
+                var sourceKey = MeasurementSourceCatalog.GetSourceKey(measurement.SensorId, measurement.Kind);
+                if (sourceKey is null)
+                    continue;
+
+                ConnectionStatus.SetMeasurement(sourceKey, measurement.Value, measurement.Unit,
+                    measurement.Quality, measurement.Status, measurement.TimestampUtc);
+                accepted++;
+            }
+            _status.Text = $"Получена телеметрия коммутатора: {accepted} измерений.";
+        }
         else if (frame.Type == "RESPONSE")
         {
             var result = frame.Payload.TryGetProperty("result", out var resultValue)
@@ -678,6 +696,60 @@ public sealed class ConnectionWindow : Window
         {
             _status.Text = "Получено состояние контроллера.";
         }
+    }
+
+    private sealed record TelemetryMeasurement(
+        int SensorId, string Kind, double Value, string Unit,
+        string Quality, string Status, DateTimeOffset TimestampUtc);
+
+    private static bool TryReadMeasurements(
+        JsonElement payload, out IReadOnlyList<TelemetryMeasurement> measurements)
+    {
+        measurements = [];
+        if (!payload.TryGetProperty("measurements", out var items)
+            || items.ValueKind != JsonValueKind.Array)
+            return false;
+
+        var parsed = new List<TelemetryMeasurement>();
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object
+                || !item.TryGetProperty("sensor_id", out var sensorIdValue)
+                || !sensorIdValue.TryGetInt32(out var sensorId)
+                || !item.TryGetProperty("kind", out var kindValue)
+                || kindValue.ValueKind != JsonValueKind.String
+                || !item.TryGetProperty("value", out var numberValue)
+                || numberValue.ValueKind != JsonValueKind.Number
+                || !numberValue.TryGetDouble(out var number)
+                || !double.IsFinite(number)
+                || !item.TryGetProperty("unit", out var unitValue)
+                || unitValue.ValueKind != JsonValueKind.String
+                || !item.TryGetProperty("quality", out var qualityValue)
+                || qualityValue.ValueKind != JsonValueKind.String
+                || !item.TryGetProperty("status", out var statusValue)
+                || statusValue.ValueKind != JsonValueKind.String
+                || !item.TryGetProperty("timestamp_utc", out var timestampValue)
+                || timestampValue.ValueKind != JsonValueKind.String)
+                return false;
+
+            var kind = kindValue.GetString()!;
+            if (MeasurementSourceCatalog.GetSourceKey(sensorId, kind) is null)
+                continue;
+
+            var timestampText = timestampValue.GetString();
+            if (string.IsNullOrWhiteSpace(timestampText)
+                || !timestampText.EndsWith("Z", StringComparison.Ordinal)
+                || !DateTimeOffset.TryParse(timestampText, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var timestampUtc))
+                return false;
+
+            parsed.Add(new TelemetryMeasurement(
+                sensorId, kind, number, unitValue.GetString()!,
+                qualityValue.GetString()!, statusValue.GetString()!, timestampUtc));
+        }
+
+        measurements = parsed;
+        return true;
     }
 
     private static bool TryReadRtcTime(
