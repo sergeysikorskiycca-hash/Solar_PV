@@ -110,6 +110,8 @@ static uint32_t calibrationRequestReceivedMs = 0;
 static uint32_t calibrationAckDeadlineMs = 0;
 static char calibrationRequestId[65] = {};
 static uint32_t calibrationRequestToken = 0;
+static volatile bool calibrationAckPending = false;
+static ESPNowCalibrationResponse pendingCalibrationAck = {};
 
 static uint32_t protocolCrc32(const uint8_t* bytes, size_t length) {
   uint32_t crc = 0xFFFFFFFFUL;
@@ -312,6 +314,40 @@ static void processOtaDispatch() {
   }
 }
 
+static void processCalibrationAck() {
+  if (!calibrationAckPending) return;
+
+  ESPNowCalibrationResponse response = {};
+  noInterrupts();
+  response = pendingCalibrationAck;
+  calibrationAckPending = false;
+  interrupts();
+
+  if (!calibrationAwaitingSensorAck || response.command != 0x82 ||
+      response.sensorId != calibrationDispatch.sensorId ||
+      response.requestToken != calibrationRequestToken)
+    return;
+
+  calibrationAwaitingSensorAck = false;
+  StaticJsonDocument<512> payload;
+  payload["request_id"] = calibrationRequestId;
+  payload["sensor_id"] = response.sensorId;
+  payload["current_factor"] = response.currentFactor;
+  payload["voltage_factor"] = response.voltageFactor;
+  if (response.success && isfinite(response.currentFactor) &&
+      isfinite(response.voltageFactor)) {
+    payload["result"] = "success";
+    payload["error_code"] = "";
+    payload["message"] = "Sensor confirmed EEPROM save and read-back verification.";
+  } else {
+    payload["result"] = "error";
+    payload["error_code"] = "EEPROM_SAVE_FAILED";
+    payload["message"] = "Sensor failed to save or verify calibration in EEPROM.";
+  }
+  sendProtocolFrame("RESPONSE", payload.as<JsonVariantConst>());
+  calibrationRequestId[0] = '\0';
+}
+
 static void processCalibrationDispatch() {
   if (!espNowReady) return;
   const uint32_t now = millis();
@@ -472,30 +508,9 @@ static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
   if (length == sizeof(ESPNowCalibrationResponse)) {
     ESPNowCalibrationResponse response = {};
     memcpy(&response, data, sizeof(response));
-    if (response.command != 0x82 || response.sensorId < 1 ||
-        response.sensorId > MAX_SENSORS || !calibrationAwaitingSensorAck ||
-        response.requestToken != calibrationRequestToken ||
-        response.sensorId != calibrationDispatch.sensorId)
-      return;
-
-    calibrationAwaitingSensorAck = false;
-    StaticJsonDocument<512> payload;
-    payload["request_id"] = calibrationRequestId;
-    payload["sensor_id"] = response.sensorId;
-    payload["current_factor"] = response.currentFactor;
-    payload["voltage_factor"] = response.voltageFactor;
-    if (response.success && isfinite(response.currentFactor) &&
-        isfinite(response.voltageFactor)) {
-      payload["result"] = "success";
-      payload["error_code"] = "";
-      payload["message"] = "Sensor confirmed EEPROM save and read-back verification.";
-    } else {
-      payload["result"] = "error";
-      payload["error_code"] = "EEPROM_SAVE_FAILED";
-      payload["message"] = "Sensor failed to save or verify calibration in EEPROM.";
-    }
-    sendProtocolFrame("RESPONSE", payload.as<JsonVariantConst>());
-    calibrationRequestId[0] = '\0';
+    if (response.command != 0x82) return;
+    pendingCalibrationAck = response;
+    calibrationAckPending = true;
     return;
   }
 
@@ -549,6 +564,7 @@ void setup() {
 void loop() {
   pollUart();
   processOtaDispatch();
+  processCalibrationAck();
   processCalibrationDispatch();
 
   const uint32_t now = millis();
