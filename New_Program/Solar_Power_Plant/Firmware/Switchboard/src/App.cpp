@@ -16,10 +16,10 @@
 #if __has_include("../config.h")
 #include "../config.h"
 #else
-#error "The config.h file is missing in the PC_Communication sketch folder"
+#error "The config.h file is missing in the Switchboard sketch folder"
 #endif
 #ifndef SPP_AP_PASSWORD
-#error "SPP_AP_PASSWORD is required in PC_Communication/config.h"
+#error "SPP_AP_PASSWORD is required in Switchboard/config.h"
 #endif
 #ifndef SPP_WIFI_MODE
 #define SPP_WIFI_MODE "AP"
