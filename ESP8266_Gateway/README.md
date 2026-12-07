@@ -13,6 +13,23 @@ Companion sketch for `ESP32_Admin/ESP32_Admin.ino` on branch `esp32-admin-refact
 
 The ESP8266 is the I2C master. It reads the DS3231 once per second and sends a CRC-checked packet to the ESP32 10 times per second. Each packet contains the time and the latest valid ESP-NOW sensor sample (sensor ID, voltage, current, power, shunt voltage, and truncated 16-bit sensor packet number). The data frame is 31 bytes. The ESP32 reply is 12 bytes: the 3-byte ACK plus an optional one-shot RTC date/time write command.
 
+## UART telemetry to PC Communication
+
+The gateway additionally sends Protocol v1 JSON Lines telemetry to the separate Wemos D1 mini running `PC_Communication`. This does not replace the existing I2C link to ESP32.
+
+| ESP8266_Gateway | PC_Communication commutator |
+|---|---|
+| D5 / GPIO14 (TX) | D5 / GPIO14 (RX) |
+| D6 / GPIO12 (RX) | D6 / GPIO12 (TX) |
+| GND | GND |
+
+- UART speed: 19200 baud; logic levels: 3.3 V.
+- Frames: Protocol v1 `TELEMETRY`, CRC-32/IEEE, newline-delimited JSON.
+- Fresh sensor samples (not older than 3 seconds) are sent for sensor IDs 1 and 2.
+- Each sample currently contains `voltage` (V), `current` (A), `power` (W), and `shunt_voltage` (mV).
+- The gateway uses the Protocol v1 invalid-time sentinel in the UART frame. The commutator replaces measurement timestamps with its own DS3231 time before forwarding to Windows.
+- No fresh sensor samples means no empty telemetry frame is sent.
+
 ## ESP-NOW sensors
 
 - ESP-NOW channel: 1.
