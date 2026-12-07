@@ -18,9 +18,8 @@ public static class ConnectionStatus
     private sealed record MeasurementSnapshot(
         double Value, string Unit, string Quality, string Status,
         DateTimeOffset TimestampUtc, long ReceivedTimestamp);
-    // Calibration factors are persistent sensor settings, not live measurements.
-    // Keep the last confirmed values for the whole connection session.
-    private sealed record SensorCalibrationSnapshot(double CurrentFactor, double VoltageFactor);
+    private sealed record SensorCalibrationSnapshot(
+        double CurrentFactor, double VoltageFactor, long ReceivedTimestamp);
     private static string? _selectedPortName;
     private static string? _transportName;
     private static string? _endpoint;
@@ -164,7 +163,8 @@ public static class ConnectionStatus
             || voltageFactor is < 0.001 or > 99.999)
             return;
 
-        _sensorCalibrations[sensorId] = new SensorCalibrationSnapshot(currentFactor, voltageFactor);
+        _sensorCalibrations[sensorId] = new SensorCalibrationSnapshot(
+            currentFactor, voltageFactor, Stopwatch.GetTimestamp());
     }
 
     public static bool TryGetSensorCalibration(
@@ -174,6 +174,10 @@ public static class ConnectionStatus
         voltageFactor = default;
         if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
             || !_sensorCalibrations.TryGetValue(sensorId, out var calibration))
+            return false;
+
+        var elapsed = Stopwatch.GetElapsedTime(calibration.ReceivedTimestamp);
+        if (elapsed < TimeSpan.Zero || elapsed > TimeSpan.FromSeconds(10))
             return false;
 
         currentFactor = calibration.CurrentFactor;
