@@ -34,7 +34,7 @@ uint8_t weekday(uint16_t y,uint8_t m,uint8_t d){
   if(m<3){m+=12;--y;}
   const uint16_t c=y/100,yy=y%100;
   const uint8_t z=(d+(13*(m+1))/5+yy+yy/4+c/4+5*c)%7;
-  return static_cast<uint8_t>(((z+5)%7)+1);
+  return static_cast<uint8_t>(z==0?7:z);
 }
 bool readReg(uint8_t reg,uint8_t& value){
   Wire.beginTransmission(RTC_ADDRESS);Wire.write(reg);
