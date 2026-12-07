@@ -222,7 +222,10 @@ public sealed class MeasurementCorrectionWindow : Window
         if (IsClockSelection)
         {
             if (!ConnectionStatus.TryGetDeviceTime(out var current, out _))
+            {
+                _targetValue.Clear();
                 return;
+            }
 
             _targetValue.Text = SelectedIndex == DateIndex
                 ? current.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
