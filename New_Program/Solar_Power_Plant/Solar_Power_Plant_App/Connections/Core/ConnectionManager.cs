@@ -56,6 +56,14 @@ public sealed class ConnectionManager : IAsyncDisposable
     public Task SendFrameAsync(ProtocolFrame frame, CancellationToken cancellationToken = default)
         => _transport.SendAsync(ProtocolFrameCodec.Encode(frame), cancellationToken);
 
+    public ProtocolFrame CreateCommandFrame(JsonElement payload)
+    {
+        if (!_started || !_transport.IsConnected || !DeviceIdentified || string.IsNullOrWhiteSpace(DeviceId))
+            throw new InvalidOperationException("Сначала подключитесь и дождитесь идентификации контроллера.");
+        return ProtocolFrame.Create("COMMAND", DeviceId,
+            Interlocked.Increment(ref _sequence), payload);
+    }
+
     public async Task DisconnectAsync()
     {
         _reader.Reset();

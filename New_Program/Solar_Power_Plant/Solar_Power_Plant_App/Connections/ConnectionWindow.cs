@@ -41,6 +41,8 @@ public sealed class ConnectionWindow : Window
     private bool _allowClose;
     private TaskCompletionSource<bool>? _identificationCompletion;
 
+    public event Action<ProtocolFrame>? ProtocolFrameObserved;
+
     public ConnectionWindow()
     {
         Title = "Подключение контроллера";
@@ -238,6 +240,23 @@ public sealed class ConnectionWindow : Window
     {
         _allowClose = true;
         Close();
+    }
+
+    public ProtocolFrame CreateRtcSetFrame(DateTimeOffset utcTime)
+    {
+        if (_connectionManager is null)
+            throw new InvalidOperationException("Контроллер не подключён.");
+        var utcText = utcTime.ToUniversalTime().ToString(
+            "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
+        var payload = JsonSerializer.SerializeToElement(new { command = "RTC_SET", utc = utcText });
+        return _connectionManager.CreateCommandFrame(payload);
+    }
+
+    public Task SendProtocolFrameAsync(ProtocolFrame frame)
+    {
+        if (_connectionManager is null)
+            throw new InvalidOperationException("Контроллер не подключён.");
+        return _connectionManager.SendFrameAsync(frame);
     }
 
     public async Task ToggleConnectionAsync()
@@ -609,6 +628,8 @@ public sealed class ConnectionWindow : Window
             return;
         }
 
+        ProtocolFrameObserved?.Invoke(frame);
+
         if (frame.Type == "IDENTIFICATION_RESPONSE")
         {
             if (!frame.Payload.TryGetProperty("protocol_version", out var protocolValue)
@@ -640,6 +661,18 @@ public sealed class ConnectionWindow : Window
             _status.Text = rtcTimeValid
                 ? "Получено достоверное время непосредственно от RTC DS3231."
                 : "Получено показание RTC DS3231; качество времени не подтверждено (OSF или ошибка чтения статуса).";
+        }
+        else if (frame.Type == "RESPONSE")
+        {
+            var result = frame.Payload.TryGetProperty("result", out var resultValue)
+                ? resultValue.GetString()
+                : null;
+            var message = frame.Payload.TryGetProperty("message", out var messageValue)
+                ? messageValue.GetString()
+                : null;
+            _status.Text = result == "success"
+                ? message ?? "Команда выполнена контроллером."
+                : message ?? "Контроллер отклонил команду.";
         }
         else if (frame.Type == "DEVICE_STATUS")
         {

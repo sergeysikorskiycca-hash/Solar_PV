@@ -832,6 +832,18 @@ public partial class MainWindow : Window
         _connectionWindow.Activate();
     }
 
+    private void CorrectReadings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_connectionWindow is null)
+        {
+            _connectionWindow = new ConnectionWindow { Owner = this };
+            _connectionWindow.Closed += (_, _) => _connectionWindow = null;
+        }
+
+        var window = new MeasurementCorrectionWindow(_connectionWindow) { Owner = this };
+        window.ShowDialog();
+    }
+
     private void Update_Click(object sender, RoutedEventArgs e)
     {
         var window = new UpdateWindow { Owner = this };
