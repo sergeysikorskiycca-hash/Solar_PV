@@ -209,7 +209,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
       sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source);
       return;
     }
-    sendResponse(requestId, true, "", "Команда калибровки передана шлюзу.", source);
+    sendResponse(requestId, true, "", "Команда передана шлюзу. Ожидается подтверждение сохранения коэффициентов датчиком.", source);
     return;
   }
 
