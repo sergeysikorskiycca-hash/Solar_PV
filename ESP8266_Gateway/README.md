@@ -17,21 +17,23 @@ Companion sketch for `ESP32_Admin/ESP32_Admin.ino`.
 Обязанности узлов:
 
 - **ESP8266 Gateway** принимает измерения датчиков по ESP-NOW, обрабатывает их и передаёт телеметрию коммутатору по UART.
-- **Коммутатор PC_Communication** принимает телеметрию Gateway, добавляет время от своей DS3231, объединяет и подготавливает данные и сам передаёт их в Solar Power Plant.
+- **Коммутатор PC_Communication** принимает телеметрию Gateway, использует установленную на нём DS3231 как источник системного времени, объединяет и подготавливает данные и сам передаёт их в Solar Power Plant.
 - **Solar Power Plant** получает данные от коммутатора. Прямого канала Gateway → Solar Power Plant в архитектуре нет.
+
+**DS3231 физически установлена на коммутаторе, не на Gateway.** Время коммутатора является авторитетным временем для данных, отправляемых в Solar Power Plant. Если в текущем/старом скетче Gateway остались обращения к DS3231, это устаревшая логика и её нельзя считать источником времени для приложения.
 
 Не переносить передачу данных в приложение на Gateway и не обходить коммутатор. Между Gateway и коммутатором сохраняется отдельный UART-протокол. Основной поток телеметрии по UART направлен от Gateway к коммутатору; при необходимости команды управления могут идти в обратную сторону.
 
-## I2C wiring
+## I2C link to ESP32
+
+I2C is a separate Gateway ↔ ESP32 connection and is not the route used to deliver telemetry to Solar Power Plant.
 
 - ESP8266 NodeMCU: SDA = D2 / GPIO4, SCL = D1 / GPIO5.
 - ESP32 Dev Module: SDA = GPIO21, SCL = GPIO22.
-- DS3231: address `0x68`, connected to the same SDA/SCL bus.
 - ESP32 endpoint: I2C slave address `0x42`.
-- The browser admin and IR remote can set the DS3231 date/time through the ESP32; the gateway writes the command to RTC.
 - Connect GND between both boards. Keep the bus at 3.3 V logic and ensure pull-ups do not pull SDA/SCL to 5 V.
 
-The ESP8266 is the I2C master. It reads the DS3231 once per second and sends a CRC-checked packet to the ESP32 10 times per second. Each packet contains the time and the latest valid ESP-NOW sensor sample (sensor ID, voltage, current, power, shunt voltage, and truncated 16-bit sensor packet number). The data frame is 31 bytes. The ESP32 reply is 12 bytes: the 3-byte ACK plus an optional one-shot RTC date/time write command.
+The current/legacy gateway sketch contains RTC read/write code and includes time fields in its I2C packet. This does not change the approved hardware architecture: the physical DS3231 is on the commutator. Treat Gateway RTC polling and its timestamp as legacy behavior until the firmware is deliberately refactored. Do not reconnect or add a DS3231 to Gateway just to satisfy this old code.
 
 ## UART telemetry to PC_Communication commutator
 
@@ -55,7 +57,7 @@ The gateway sends Protocol v1 JSON Lines telemetry to the separate Wemos D1 mini
 - ESP-NOW channel: 1.
 - The receive packet must match the existing sensor structure: `char name[20]; uint8_t sensorId; float voltage,current,power,shuntVoltage; uint32_t packetNumber;`
 - Only sensor IDs 1 and 2 are accepted; the gateway is configured for exactly two PV strings / sensors. A sample is considered stale after 3 seconds and is no longer forwarded as valid.
-- Sensor values are forwarded as floats. The ESP32 prints received time and sensor values to Serial at 115200 baud.
+- Sensor values are forwarded as floats.
 - This gateway sketch does not configure INA226 itself; it receives measurements from the ESP-NOW sensor node(s).
 
 ## Status indicators
@@ -68,7 +70,7 @@ The gateway sends Protocol v1 JSON Lines telemetry to the separate Wemos D1 mini
 
 1. Open `ESP8266_Gateway/ESP8266_Gateway.ino` in Arduino IDE and upload it to the ESP8266.
 2. Open `ESP32_Admin/ESP32_Admin.ino` as the ESP32 sketch (keep the companion files in the same sketch folder) and upload it to the ESP32.
-3. Open Serial Monitor at 115200 baud on the ESP8266 and ESP32 to verify DS3231 time, sensor packets, and I2C acknowledgements.
+3. Open Serial Monitor at 115200 baud on the ESP8266 and ESP32 to verify sensor packets and I2C acknowledgements.
 4. On the ESP32 TFT, check the top-right Wi-Fi and gateway indicators.
 
 The source has not been compiled or hardware-tested here. Compile both sketches locally in Arduino IDE before uploading.
