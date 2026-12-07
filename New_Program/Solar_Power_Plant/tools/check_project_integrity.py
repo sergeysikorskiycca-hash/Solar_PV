@@ -70,7 +70,7 @@ REQUIRED_FILES = [
     ROOT / "Firmware" / "Switchboard" / "Network" / "Discovery" / "README.md",
     ROOT / "Firmware" / "Switchboard" / "Network" / "TcpServer" / "README.md",
     ROOT / "Firmware" / "Switchboard" / "Configuration" / "README.md",
-    ROOT / "Firmware" / "Gateway" / "README.md",
+    ROOT / "Firmware" / "ESP8266_Gateway" / "README.md",
     ROOT / "Firmware" / "Sensor" / "README.md",
     ROOT / "Documentation" / "Communication_Protocol" / "Protocol_v1.md",
     ROOT / "Documentation" / "Network_Architecture" / "README.md",
