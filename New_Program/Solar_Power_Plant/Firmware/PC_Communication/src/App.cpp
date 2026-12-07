@@ -128,7 +128,7 @@ void handleIncoming(const String& line,InputTransport source){
   if(type=="COMMAND")handleCommand(decoded,source);
 }
 void handleGatewayFrame(const String& line){
-  StaticJsonDocument<SPP_JSON_DOCUMENT_CAPACITY> decoded;String type;
+  DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);String type;
   if(!ProtocolV1::decode(line,decoded,type)||type!="TELEMETRY")return;
   if(!decoded["payload"]["measurements"].is<JsonArrayConst>())return;
   DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
