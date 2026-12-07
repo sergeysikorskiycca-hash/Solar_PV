@@ -253,6 +253,26 @@ public sealed class ConnectionWindow : Window
         return _connectionManager.CreateCommandFrame(payload);
     }
 
+    public ProtocolFrame CreateSensorCalibrationFrame(int sensorId, double currentFactor, double voltageFactor)
+    {
+        if (sensorId is < 1 or > 2
+            || !double.IsFinite(currentFactor) || !double.IsFinite(voltageFactor)
+            || currentFactor is < 0.001 or > 99.999
+            || voltageFactor is < 0.001 or > 99.999)
+            throw new ArgumentOutOfRangeException(nameof(sensorId), "Некорректные параметры калибровки.");
+
+        var payload = JsonSerializer.SerializeToElement(new
+        {
+            command = "SENSOR_CALIBRATION",
+            sensor_id = sensorId,
+            current_factor = currentFactor,
+            voltage_factor = voltageFactor
+        });
+        if (_connectionManager is null)
+            throw new InvalidOperationException("Контроллер не подключён.");
+        return _connectionManager.CreateCommandFrame(payload);
+    }
+
     public Task SendProtocolFrameAsync(ProtocolFrame frame)
     {
         if (_connectionManager is null)
@@ -678,6 +698,12 @@ public sealed class ConnectionWindow : Window
                     measurement.Quality, measurement.Status, measurement.TimestampUtc);
                 accepted++;
             }
+            if (TryReadSensorCalibrations(frame.Payload, out var calibrations))
+            {
+                foreach (var calibration in calibrations)
+                    ConnectionStatus.SetSensorCalibration(
+                        calibration.SensorId, calibration.CurrentFactor, calibration.VoltageFactor);
+            }
             _status.Text = $"Получена телеметрия коммутатора: {accepted} измерений.";
         }
         else if (frame.Type == "RESPONSE")
@@ -749,6 +775,41 @@ public sealed class ConnectionWindow : Window
         }
 
         measurements = parsed;
+        return true;
+    }
+
+    private sealed record SensorCalibration(
+        int SensorId, double CurrentFactor, double VoltageFactor);
+
+    private static bool TryReadSensorCalibrations(
+        JsonElement payload, out IReadOnlyList<SensorCalibration> calibrations)
+    {
+        calibrations = [];
+        if (!payload.TryGetProperty("sensor_calibrations", out var items)
+            || items.ValueKind != JsonValueKind.Array)
+            return false;
+
+        var parsed = new List<SensorCalibration>();
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object
+                || !item.TryGetProperty("sensor_id", out var idValue)
+                || !idValue.TryGetInt32(out var sensorId)
+                || sensorId is < 1 or > 2
+                || !item.TryGetProperty("current_factor", out var currentValue)
+                || !currentValue.TryGetDouble(out var currentFactor)
+                || !double.IsFinite(currentFactor)
+                || currentFactor is < 0.001 or > 99.999
+                || !item.TryGetProperty("voltage_factor", out var voltageValue)
+                || !voltageValue.TryGetDouble(out var voltageFactor)
+                || !double.IsFinite(voltageFactor)
+                || voltageFactor is < 0.001 or > 99.999)
+                return false;
+
+            parsed.Add(new SensorCalibration(sensorId, currentFactor, voltageFactor));
+        }
+
+        calibrations = parsed;
         return true;
     }
 
