@@ -131,7 +131,7 @@ internal sealed class ObjectEditorWindow : Window
 
         var hint = new TextBlock
         {
-            Text = "Источники времени и даты поступают от DS3231 на ESP8266. Для ручного значения доступен отдельный ввод.",
+            Text = "Измерения напряжения, тока и мощности поступают от датчиков через шлюз и коммутатор. Время и дата поступают от DS3231. Для ручного значения доступен отдельный ввод.",
             TextWrapping = TextWrapping.Wrap,
             Opacity = 0.8,
             Margin = new Thickness(0, 8, 0, 0)
@@ -222,7 +222,7 @@ internal sealed class ObjectEditorWindow : Window
         while (_measurementRows.Count < count)
         {
             var next = _measurementRows.Count;
-            AddMeasurementRow(next, new MeasurementDefinition { Value = "0", Unit = "", SourceKey = MeasurementSourceCatalog.RtcTime });
+            AddMeasurementRow(next, new MeasurementDefinition { Value = "0", Unit = "", SourceKey = MeasurementSourceCatalog.Manual });
         }
         RenumberMeasurementRows();
     }
