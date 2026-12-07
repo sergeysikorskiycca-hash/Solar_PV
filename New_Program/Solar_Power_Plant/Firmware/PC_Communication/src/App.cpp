@@ -121,6 +121,8 @@ void handleCommand(DynamicJsonDocument& decoded,InputTransport source){
 void handleIncoming(const String& line,InputTransport source){
   DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);String type;
   if(!ProtocolV1::decode(line,decoded,type))return;
+  const char* target=decoded["device"]|"";
+  if(strcmp(target,"broadcast")!=0&&strcmp(target,deviceId.c_str())!=0)return;
   if(type=="IDENTIFY"){sendIdentification(source);return;}
   if(type=="COMMAND")handleCommand(decoded,source);
 }

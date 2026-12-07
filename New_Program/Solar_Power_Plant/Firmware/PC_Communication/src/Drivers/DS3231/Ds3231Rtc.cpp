@@ -20,7 +20,7 @@ bool parseUtc(const String& s,UtcParts& p){
     if(s[i]<'0'||s[i]>'9')return false;
   }
   if(s.length()>20){
-    if(s[19]!='.')return false;
+    if(s[19]!='.'||s.length()<22||s.length()>28)return false;
     for(size_t i=20;i<s.length()-1;++i)if(s[i]<'0'||s[i]>'9')return false;
   }
   p.year=s.substring(0,4).toInt();p.month=s.substring(5,7).toInt();
@@ -29,6 +29,16 @@ bool parseUtc(const String& s,UtcParts& p){
   return p.year>=2000&&p.year<=2199&&p.month>=1&&p.month<=12
     &&p.day>=1&&p.day<=monthDays(p.year,p.month)
     &&p.hour<=23&&p.minute<=59&&p.second<=59;
+}
+bool sameOrNextSecond(const UtcParts& expected,const UtcParts& actual){
+  if(expected.year==actual.year&&expected.month==actual.month&&expected.day==actual.day
+    &&expected.hour==actual.hour&&expected.minute==actual.minute&&expected.second==actual.second)return true;
+  UtcParts next=expected;
+  if(++next.second>59){next.second=0;if(++next.minute>59){next.minute=0;if(++next.hour>23){
+    next.hour=0;if(++next.day>monthDays(next.year,next.month)){next.day=1;if(++next.month>12){next.month=1;++next.year;}}
+  }}}
+  return next.year==actual.year&&next.month==actual.month&&next.day==actual.day
+    &&next.hour==actual.hour&&next.minute==actual.minute&&next.second==actual.second;
 }
 uint8_t weekday(uint16_t y,uint8_t m,uint8_t d){
   if(m<3){m+=12;--y;}
@@ -56,7 +66,8 @@ bool Ds3231Rtc::readUtc(String& isoUtc,bool& qualityValid){
   if(Wire.endTransmission(false)!=0||Wire.requestFrom(RTC_ADDRESS,(uint8_t)7)!=7){_available=false;return false;}
   const uint8_t rs=Wire.read(),rm=Wire.read(),rh=Wire.read();Wire.read();
   const uint8_t rd=Wire.read(),rmo=Wire.read(),ry=Wire.read();
-  if((rs&0x80)||!validBcd(rs,0x7f,59)||!validBcd(rm,0x7f,59)
+  if((rs&0x80)||(rm&0x80)||(rh&0x80)||(rd&0xC0)||(rmo&0x60)
+    ||!validBcd(rs,0x7f,59)||!validBcd(rm,0x7f,59)
     ||!validBcd(rd,0x3f,31)||!validBcd(rmo,0x1f,12)||!validBcd(ry,0xff,99)){
     _available=false;return false;
   }
@@ -90,8 +101,9 @@ bool Ds3231Rtc::writeUtc(const String& isoUtc){
   if(!readReg(REG_STATUS,status)||!writeReg(REG_STATUS,static_cast<uint8_t>(status&~STATUS_OSF))){
     _available=false;return false;
   }
-  String verified;bool quality=false;
-  if(!readUtc(verified,quality)||!quality){_available=false;return false;}
+  String verified;bool quality=false;UtcParts actual;
+  if(!readUtc(verified,quality)||!quality||!parseUtc(verified,actual)
+    ||!sameOrNextSecond(p,actual)){_available=false;return false;}
   _available=true;return true;
 }
 bool Ds3231Rtc::isAvailable()const{return _available;}
