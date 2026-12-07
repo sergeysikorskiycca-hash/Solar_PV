@@ -10,14 +10,14 @@ Companion sketch for `ESP32_Admin/ESP32_Admin.ino`.
 → **ESP-NOW**
 → **ESP8266 Gateway**
 → **UART**
-→ **Коммутатор ESP8266 (PC_Communication)**
+→ **Коммутатор ESP8266 (Switchboard)**
 → **USB (отладка) / Wi-Fi (AP или роутер)**
 → **Solar Power Plant**.
 
 Обязанности узлов:
 
 - **ESP8266 Gateway** принимает измерения датчиков по ESP-NOW, обрабатывает их и передаёт телеметрию коммутатору по UART.
-- **Коммутатор PC_Communication** принимает телеметрию Gateway, использует установленную на нём DS3231 как источник системного времени, объединяет и подготавливает данные и сам передаёт их в Solar Power Plant.
+- **Коммутатор Switchboard** принимает телеметрию Gateway, использует установленную на нём DS3231 как источник системного времени, объединяет и подготавливает данные и сам передаёт их в Solar Power Plant.
 - **Solar Power Plant** получает данные от коммутатора. Прямого канала Gateway → Solar Power Plant в архитектуре нет.
 
 **DS3231 физически установлена на коммутаторе, не на Gateway.** Время коммутатора является авторитетным временем для данных, отправляемых в Solar Power Plant. Если в текущем/старом скетче Gateway остались обращения к DS3231, это устаревшая логика и её нельзя считать источником времени для приложения.
@@ -35,11 +35,11 @@ I2C is a separate Gateway ↔ ESP32 connection and is not the route used to deli
 
 The current/legacy gateway sketch contains RTC read/write code and includes time fields in its I2C packet. This does not change the approved hardware architecture: the physical DS3231 is on the commutator. Treat Gateway RTC polling and its timestamp as legacy behavior until the firmware is deliberately refactored. Do not reconnect or add a DS3231 to Gateway just to satisfy this old code.
 
-## UART telemetry to PC_Communication commutator
+## UART telemetry to Switchboard commutator
 
-The gateway sends Protocol v1 JSON Lines telemetry to the separate Wemos D1 mini running `PC_Communication`. This is the only route for Gateway telemetry to reach Solar Power Plant: the commutator receives the UART data, applies its DS3231 time, and forwards the prepared data to the application over USB during debugging or Wi-Fi in the AP/router modes. The gateway does not send telemetry directly to Solar Power Plant.
+The gateway sends Protocol v1 JSON Lines telemetry to the separate Wemos D1 mini running `Switchboard`. This is the only route for Gateway telemetry to reach Solar Power Plant: the commutator receives the UART data, applies its DS3231 time, and forwards the prepared data to the application over USB during debugging or Wi-Fi in the AP/router modes. The gateway does not send telemetry directly to Solar Power Plant.
 
-| PC_Communication commutator | ESP8266_Gateway |
+| Switchboard commutator | ESP8266_Gateway |
 |---|---|
 | D5 / GPIO14 (RX) | D6 / GPIO12 (TX) |
 | D6 / GPIO12 (TX) | D5 / GPIO14 (RX) |
