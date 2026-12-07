@@ -18,6 +18,8 @@ public static class ConnectionStatus
     private sealed record MeasurementSnapshot(
         double Value, string Unit, string Quality, string Status,
         DateTimeOffset TimestampUtc, long ReceivedTimestamp);
+    private sealed record SensorCalibrationSnapshot(
+        double CurrentFactor, double VoltageFactor, long ReceivedTimestamp);
     private static string? _selectedPortName;
     private static string? _transportName;
     private static string? _endpoint;
@@ -28,6 +30,7 @@ public static class ConnectionStatus
     private static long? _deviceTimeReceivedTimestamp;
     private static bool _deviceTimeQualityValid;
     private static readonly Dictionary<string, MeasurementSnapshot> _measurements = new(StringComparer.Ordinal);
+    private static readonly Dictionary<int, SensorCalibrationSnapshot> _sensorCalibrations = [];
     private static ConnectionIndicatorState _state = ConnectionIndicatorState.Disconnected;
 
     public static event EventHandler? Changed;
@@ -68,6 +71,7 @@ public static class ConnectionStatus
         _deviceTimeReceivedTimestamp = null;
         _deviceTimeQualityValid = false;
         _measurements.Clear();
+        _sensorCalibrations.Clear();
         _state = ConnectionIndicatorState.Connected;
         Changed?.Invoke(null, EventArgs.Empty);
     }
@@ -150,6 +154,37 @@ public static class ConnectionStatus
         return true;
     }
 
+    public static void SetSensorCalibration(int sensorId, double currentFactor, double voltageFactor)
+    {
+        if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
+            || sensorId is < 1 or > 2
+            || !double.IsFinite(currentFactor) || !double.IsFinite(voltageFactor)
+            || currentFactor is < 0.001 or > 99.999
+            || voltageFactor is < 0.001 or > 99.999)
+            return;
+
+        _sensorCalibrations[sensorId] = new SensorCalibrationSnapshot(
+            currentFactor, voltageFactor, Stopwatch.GetTimestamp());
+    }
+
+    public static bool TryGetSensorCalibration(
+        int sensorId, out double currentFactor, out double voltageFactor)
+    {
+        currentFactor = default;
+        voltageFactor = default;
+        if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
+            || !_sensorCalibrations.TryGetValue(sensorId, out var calibration))
+            return false;
+
+        var elapsed = Stopwatch.GetElapsedTime(calibration.ReceivedTimestamp);
+        if (elapsed < TimeSpan.Zero || elapsed > TimeSpan.FromSeconds(10))
+            return false;
+
+        currentFactor = calibration.CurrentFactor;
+        voltageFactor = calibration.VoltageFactor;
+        return true;
+    }
+
     public static void SetFailed(string endpoint)
     {
         _endpoint = endpoint;
@@ -159,6 +194,7 @@ public static class ConnectionStatus
         _deviceTimeReceivedTimestamp = null;
         _deviceTimeQualityValid = false;
         _measurements.Clear();
+        _sensorCalibrations.Clear();
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -175,6 +211,7 @@ public static class ConnectionStatus
         _deviceTimeReceivedTimestamp = null;
         _deviceTimeQualityValid = false;
         _measurements.Clear();
+        _sensorCalibrations.Clear();
         Changed?.Invoke(null, EventArgs.Empty);
     }
 }
