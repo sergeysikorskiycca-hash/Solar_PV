@@ -525,7 +525,10 @@ static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
 
   if (incoming.sensorId < 1 || incoming.sensorId > MAX_SENSORS ||
       !isfinite(incoming.voltage) || !isfinite(incoming.current) ||
-      !isfinite(incoming.power) || !isfinite(incoming.shuntVoltage)) return;
+      !isfinite(incoming.power) || !isfinite(incoming.shuntVoltage) ||
+      !isfinite(incoming.currentCalibration) || !isfinite(incoming.voltageCalibration) ||
+      incoming.currentCalibration < 0.001f || incoming.currentCalibration > 99.999f ||
+      incoming.voltageCalibration < 0.001f || incoming.voltageCalibration > 99.999f) return;
 
   SensorSlot& sensor = sensors[incoming.sensorId - 1];
   memcpy(sensor.mac, mac, sizeof(sensor.mac));
