@@ -140,11 +140,21 @@ static bool decodeProtocolFrame(const char* line, DynamicJsonDocument& document)
   if (deserializeJson(document, frame) || document.overflowed() ||
       !document.is<JsonObject>()) return false;
 
-  if (document["v"] != 1 ||
+  if (!document["v"].is<int>() || document["v"].as<int>() != 1 ||
       !document["type"].is<const char*>() ||
       !document["id"].is<const char*>() ||
+      !document["seq"].is<uint32_t>() ||
       !document["device"].is<const char*>() ||
+      !document["timestamp"].is<const char*>() ||
       !document["payload"].is<JsonObject>()) return false;
+
+  const char* messageId = document["id"] | "";
+  const char* target = document["device"] | "";
+  const char* timestamp = document["timestamp"] | "";
+  const size_t timestampLength = strlen(timestamp);
+  if (!messageId[0] || strlen(messageId) > 64 ||
+      !target[0] || strlen(target) > 64 ||
+      timestampLength < 20 || timestamp[timestampLength - 1] != 'Z') return false;
 
   return true;
 }
