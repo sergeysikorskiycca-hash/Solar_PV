@@ -79,7 +79,7 @@ bool Ds3231Rtc::readUtc(String& isoUtc,bool& qualityValid){
   _available=true;return true;
 }
 bool Ds3231Rtc::writeUtc(const String& isoUtc){
-  UtcParts p;if(!parseUtc(isoUtc,p)){_available=false;return false;}
+  UtcParts p;if(!parseUtc(isoUtc,p))return false;
   Wire.beginTransmission(RTC_ADDRESS);Wire.write(REG_TIME);
   Wire.write(toBcd(p.second));Wire.write(toBcd(p.minute));Wire.write(toBcd(p.hour));
   Wire.write(weekday(p.year,p.month,p.day));Wire.write(toBcd(p.day));

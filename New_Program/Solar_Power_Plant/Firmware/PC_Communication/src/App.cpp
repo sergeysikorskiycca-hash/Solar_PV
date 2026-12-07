@@ -94,7 +94,7 @@ void rememberCommand(const char* id){
   handledCommandIds[handledCommandIndex][64]='\0';
   handledCommandIndex=static_cast<uint8_t>((handledCommandIndex+1)%8);
 }
-void handleCommand(StaticJsonDocument<SPP_JSON_DOCUMENT_CAPACITY>& decoded,InputTransport source){
+void handleCommand(DynamicJsonDocument& decoded,InputTransport source){
   const char* messageId=decoded["id"]|"";
   const char* command=decoded["payload"]["command"]|"";
   const String requestId(messageId);
@@ -119,7 +119,7 @@ void handleCommand(StaticJsonDocument<SPP_JSON_DOCUMENT_CAPACITY>& decoded,Input
   sendResponse(requestId,false,"UNSUPPORTED_COMMAND","Эта команда пока не поддерживается прошивкой.",source);
 }
 void handleIncoming(const String& line,InputTransport source){
-  StaticJsonDocument<SPP_JSON_DOCUMENT_CAPACITY> decoded;String type;
+  DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);String type;
   if(!ProtocolV1::decode(line,decoded,type))return;
   if(type=="IDENTIFY"){sendIdentification(source);return;}
   if(type=="COMMAND")handleCommand(decoded,source);
@@ -128,7 +128,7 @@ void handleGatewayFrame(const String& line){
   StaticJsonDocument<SPP_JSON_DOCUMENT_CAPACITY> decoded;String type;
   if(!ProtocolV1::decode(line,decoded,type)||type!="TELEMETRY")return;
   if(!decoded["payload"]["measurements"].is<JsonArrayConst>())return;
-  StaticJsonDocument<SPP_JSON_DOCUMENT_CAPACITY> payload;
+  DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
   payload.set(decoded["payload"]);
   bool quality=false;const String stamp=timestampUtc(quality);
   transmit(createFrame("TELEMETRY",payload.as<JsonVariantConst>(),stamp),InputTransport::Usb,true);

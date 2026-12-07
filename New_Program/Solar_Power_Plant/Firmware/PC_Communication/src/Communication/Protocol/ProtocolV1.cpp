@@ -21,7 +21,7 @@ String encode(const char* type,const char* deviceId,uint32_t sequence,const Stri
   output.remove(output.length()-1);output+=",\"crc32\":";output+=String(sum);output+="}\n";
   return output.length()<=SPP_MAX_FRAME_BYTES?output:String();
 }
-bool decode(const String& line,StaticJsonDocument<4096>& doc,String& messageType){
+bool decode(const String& line,DynamicJsonDocument& doc,String& messageType){
   if(!line.length()||line.length()+1>SPP_MAX_FRAME_BYTES||line.indexOf('\r')>=0||line.indexOf('\n')>=0)return false;
   const String marker=",\"crc32\":";const int at=line.indexOf(marker);
   if(at<=0||at!=line.lastIndexOf(marker))return false;
