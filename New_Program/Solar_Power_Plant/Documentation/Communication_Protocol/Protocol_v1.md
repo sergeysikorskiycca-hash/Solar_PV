@@ -25,7 +25,7 @@ IDENTIFY, IDENTIFICATION_RESPONSE, TIME, DEVICE_STATUS, TELEMETRY, HEARTBEAT, EV
 - IDENTIFY: payload может быть пустым.
 - IDENTIFICATION_RESPONSE: model, firmware_version, protocol_version, capabilities[].
 - TIME: source=DS3231, quality=valid|invalid. При доступном календарном показании передаётся rtc_reading_utc. Только при достоверном времени дополнительно передаётся rtc_utc. Switchboard отправляет TIME не реже раза в секунду. Windows считает показание устаревшим при отсутствии обновлений более 10 секунд.
-- TELEMETRY: measurements[]; каждый элемент содержит sensor_id, kind, value, unit, timestamp_utc, quality, status. Для текущих двух датчиков Windows использует kind=voltage (В), current (А) и power (Вт); shunt_voltage (mV) остаётся диагностическим измерением. Будущие типы измерений не требуют нового типа кадра.
+- TELEMETRY: measurements[]; каждый элемент содержит sensor_id, kind, value, unit, timestamp_utc, quality, status. Для текущих двух датчиков Windows использует kind=voltage (В), current (А) и power (Вт); shunt_voltage (mV) остаётся диагностическим измерением. Дополнительно sensor_calibrations[] содержит sensor_id, current_factor и voltage_factor — действующие коэффициенты из EEPROM соответствующего датчика. Будущие типы измерений не требуют нового типа кадра.
 - DEVICE_STATUS: uptime_seconds, wifi_mode, wifi_state, rtc_state, gateway_uart_state, gateway_received_frames, ip, sensor_states[].
 - RESPONSE: request_id, result=success|error|no_data, error_code, message.
 - GATEWAY_RESPONSE: ответ Gateway, переданный Switchboard в Windows; содержит request_id, result, error_code и message.
@@ -54,7 +54,7 @@ Gateway проверяет размер, JSON, версию, адрес назн
 
 - `PING` — проверка доступности Gateway.
 - `SENSOR_OTA` — payload: sensor_id (1 или 2); Gateway передаёт OTA-команду выбранному датчику по ESP-NOW.
-- `SENSOR_CALIBRATION` — payload: sensor_id, current_factor, voltage_factor; Gateway передаёт коэффициенты выбранному датчику по ESP-NOW.
+- `SENSOR_CALIBRATION` — payload: sensor_id, current_factor, voltage_factor; Gateway передаёт коэффициенты выбранному датчику по ESP-NOW. Команда содержит внутренний request token; датчик отвечает только после EEPROM commit и повторного чтения. Gateway возвращает итоговый RESPONSE с исходным request_id и фактическими коэффициентами. До этого подтверждение Switchboard означает только передачу команды шлюзу.
 
 Ответ Gateway содержит исходный request_id. Switchboard передаёт его в Windows как GATEWAY_RESPONSE.
 
@@ -90,5 +90,5 @@ utc обязательно и содержит полный календарны
 5. Sensor передаёт измерения Gateway через ESP-NOW; Switchboard запрашивает Gateway по UART и получает TELEMETRY/RESPONSE.
 6. Switchboard добавляет время DS3231 и является единственным узлом передачи данных в Solar Power Plant.
 7. USB и TCP используют одинаковый протокол.
-8. Калибровка и OTA передаются Windows → Switchboard → UART → Gateway → ESP-NOW → Sensor.
+8. Калибровка и OTA передаются Windows → Switchboard → UART → Gateway → ESP-NOW → Sensor. Для калибровки итоговый GATEWAY_RESPONSE приходит только после ответа датчика о сохранении и проверке EEPROM; действующие коэффициенты передаются Windows в sensor_calibrations[] телеметрии.
 9. Аутентификация и сопряжение откладываются до завершения этапа разработки. Перед эксплуатацией в недоверенной сети удалённые команды должны быть защищены.
