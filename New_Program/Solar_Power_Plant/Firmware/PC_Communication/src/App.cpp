@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
 #include <ArduinoJson.h>
+#include <string.h>
 #include "App.h"
 #include "Core/DeviceIdentity.h"
 #include "Drivers/DS3231/Ds3231Rtc.h"
