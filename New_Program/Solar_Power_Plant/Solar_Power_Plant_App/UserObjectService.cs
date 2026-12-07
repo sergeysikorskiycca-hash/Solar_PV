@@ -48,8 +48,8 @@ internal sealed class UserObjectService
         { "auto", "rectangle", "rounded", "circle" };
     private static readonly HashSet<string> AllowedBackgroundModes = new(StringComparer.Ordinal)
         { "theme", "transparent" };
-    private static readonly HashSet<string> AllowedMeasurementSources = new(StringComparer.Ordinal)
-        (MeasurementSourceCatalog.Sources.Select(source => source.Key));
+    private static readonly HashSet<string> AllowedMeasurementSources = new(
+        MeasurementSourceCatalog.Sources.Select(source => source.Key), StringComparer.Ordinal);
 
     private readonly string _objectsRoot;
     private readonly string _metadataRoot;
