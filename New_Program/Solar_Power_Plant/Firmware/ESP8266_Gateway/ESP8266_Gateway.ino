@@ -339,7 +339,9 @@ static void processCalibrationAck() {
   payload["current_factor"] = response.currentFactor;
   payload["voltage_factor"] = response.voltageFactor;
   if (response.success && isfinite(response.currentFactor) &&
-      isfinite(response.voltageFactor)) {
+      isfinite(response.voltageFactor) &&
+      response.currentFactor >= 0.001f && response.currentFactor <= 99.999f &&
+      response.voltageFactor >= 0.001f && response.voltageFactor <= 99.999f) {
     payload["result"] = "success";
     payload["error_code"] = "";
     payload["message"] = "Sensor confirmed EEPROM save and read-back verification.";
