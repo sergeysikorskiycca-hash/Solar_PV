@@ -15,6 +15,9 @@ public enum ConnectionIndicatorState
 /// </summary>
 public static class ConnectionStatus
 {
+    private sealed record MeasurementSnapshot(
+        double Value, string Unit, string Quality, string Status,
+        DateTimeOffset TimestampUtc, long ReceivedTimestamp);
     private static string? _selectedPortName;
     private static string? _transportName;
     private static string? _endpoint;
@@ -24,6 +27,7 @@ public static class ConnectionStatus
     private static DateTimeOffset? _deviceTimeUtc;
     private static long? _deviceTimeReceivedTimestamp;
     private static bool _deviceTimeQualityValid;
+    private static readonly Dictionary<string, MeasurementSnapshot> _measurements = new(StringComparer.Ordinal);
     private static ConnectionIndicatorState _state = ConnectionIndicatorState.Disconnected;
 
     public static event EventHandler? Changed;
@@ -63,6 +67,7 @@ public static class ConnectionStatus
         _deviceTimeUtc = null;
         _deviceTimeReceivedTimestamp = null;
         _deviceTimeQualityValid = false;
+        _measurements.Clear();
         _state = ConnectionIndicatorState.Connected;
         Changed?.Invoke(null, EventArgs.Empty);
     }
@@ -113,6 +118,38 @@ public static class ConnectionStatus
         return true;
     }
 
+    public static void SetMeasurement(
+        string sourceKey, double value, string unit, string quality, string status, DateTimeOffset timestampUtc)
+    {
+        if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
+            || string.IsNullOrWhiteSpace(sourceKey) || !double.IsFinite(value))
+            return;
+
+        _measurements[sourceKey] = new MeasurementSnapshot(
+            value, unit ?? string.Empty, quality ?? string.Empty, status ?? string.Empty,
+            timestampUtc.ToUniversalTime(), Stopwatch.GetTimestamp());
+    }
+
+    /// <summary>
+    /// Returns only fresh, valid measurements received from the identified Switchboard.
+    /// Missing, invalid, disconnected or stale values are never replaced with zero.
+    /// </summary>
+    public static bool TryGetMeasurement(string sourceKey, out double value)
+    {
+        value = default;
+        if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
+            || !_measurements.TryGetValue(sourceKey, out var reading))
+            return false;
+
+        var elapsed = Stopwatch.GetElapsedTime(reading.ReceivedTimestamp);
+        if (elapsed < TimeSpan.Zero || elapsed > TimeSpan.FromSeconds(10)
+            || reading.Quality != "valid" || reading.Status != "ok")
+            return false;
+
+        value = reading.Value;
+        return true;
+    }
+
     public static void SetFailed(string endpoint)
     {
         _endpoint = endpoint;
@@ -121,6 +158,7 @@ public static class ConnectionStatus
         _deviceTimeUtc = null;
         _deviceTimeReceivedTimestamp = null;
         _deviceTimeQualityValid = false;
+        _measurements.Clear();
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -136,6 +174,7 @@ public static class ConnectionStatus
         _deviceTimeUtc = null;
         _deviceTimeReceivedTimestamp = null;
         _deviceTimeQualityValid = false;
+        _measurements.Clear();
         Changed?.Invoke(null, EventArgs.Empty);
     }
 }
