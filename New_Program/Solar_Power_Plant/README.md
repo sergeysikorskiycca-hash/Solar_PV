@@ -71,8 +71,8 @@ Solar_Power_Plant/
 │   ├── README.md
 │   ├── Sensor/                       # измерительный узел ESP8266
 │   ├── Gateway/                      # шлюз ESP-NOW
-│   └── PC_Communication/             # связь с Windows: USB/Wi-Fi и DS3231
-│       ├── PC_Communication.ino
+│   └── Switchboard/                  # коммутатор: UART, DS3231, USB/Wi-Fi
+│       ├── Switchboard.ino
 │       ├── Core/
 │       ├── Drivers/DS3231/
 │       ├── Sensors/
