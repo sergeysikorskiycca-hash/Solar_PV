@@ -57,7 +57,8 @@ struct SensorData
 };
 
 struct ESPNowCommand { uint8_t command; uint8_t sensorId; };
-struct __attribute__((packed)) ESPNowCalibrationCommand { uint8_t command; uint8_t sensorId; float currentFactor; float voltageFactor; };
+struct __attribute__((packed)) ESPNowCalibrationCommand { uint8_t command; uint8_t sensorId; uint32_t requestToken; float currentFactor; float voltageFactor; };
+struct __attribute__((packed)) ESPNowCalibrationResponse { uint8_t command; uint8_t sensorId; uint32_t requestToken; uint8_t success; float currentFactor; float voltageFactor; };
 
 SensorData sensorData[SENSOR_COUNT];
 uint32_t packetCounter[SENSOR_COUNT] = {0, 0};
@@ -402,7 +403,21 @@ void loop()
         command = pendingCalibrationCommand;
         calibrationCommandPending = false;
         interrupts();
-        setCalibration(command.sensorId, command.currentFactor, command.voltageFactor);
+        const bool saved = setCalibration(command.sensorId, command.currentFactor, command.voltageFactor);
+        ESPNowCalibrationResponse response = {};
+        response.command = 0x82;
+        response.sensorId = command.sensorId;
+        response.requestToken = command.requestToken;
+        response.success = saved ? 1 : 0;
+        if (command.sensorId >= 1 && command.sensorId <= SENSOR_COUNT) {
+            const uint8_t index = command.sensorId - 1;
+            response.currentFactor = currentCalibration[index];
+            response.voltageFactor = voltageCalibration[index];
+        }
+        const uint8_t sendResult = esp_now_send(receiverMac,
+            reinterpret_cast<uint8_t*>(&response), sizeof(response));
+        Serial.printf("Calibration result response sent: save=%s, esp_now=%u\\n",
+            saved ? "verified" : "failed", sendResult);
     }
 
     if (otaRequested && !otaMode)
