@@ -17,10 +17,10 @@ The ESP8266 is the I2C master. It reads the DS3231 once per second and sends a C
 
 The gateway additionally sends Protocol v1 JSON Lines telemetry to the separate Wemos D1 mini running `PC_Communication`. This does not replace the existing I2C link to ESP32.
 
-| ESP8266_Gateway | PC_Communication commutator |
+| PC_Communication commutator | ESP8266_Gateway |
 |---|---|
-| D5 / GPIO14 (TX) | D5 / GPIO14 (RX) |
-| D6 / GPIO12 (RX) | D6 / GPIO12 (TX) |
+| D5 / GPIO14 (RX) | D6 / GPIO12 (TX) |
+| D6 / GPIO12 (TX) | D5 / GPIO14 (RX) |
 | GND | GND |
 
 - UART speed: 19200 baud; logic levels: 3.3 V.
