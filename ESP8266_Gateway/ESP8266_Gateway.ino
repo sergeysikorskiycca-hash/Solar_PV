@@ -13,6 +13,7 @@
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
 #include <Wire.h>
+#include <SoftwareSerial.h>
 #include <string.h>
 extern "C" {
   #include <espnow.h>
@@ -30,6 +31,17 @@ static const uint8_t ACK_MAGIC = 0x5A;
 static const uint32_t FRAME_INTERVAL_MS = 100; // 10 Hz
 static const uint32_t RTC_INTERVAL_MS = 1000;  // DS3231 changes once per second
 static const uint8_t MAX_SENSORS = 2;
+
+// UART link to PC_Communication Wemos D1 mini.
+// Gateway D5/GPIO14 = TX, D6/GPIO12 = RX; 3.3 V logic, common GND.
+static const uint8_t UART_RX_PIN = 12;
+static const uint8_t UART_TX_PIN = 14;
+static const uint32_t UART_BAUD = 19200;
+static const uint32_t UART_FRAME_INTERVAL_MS = 100;
+static const char* PROTOCOL_INVALID_TIMESTAMP = "1970-01-01T00:00:00.0000000Z";
+static SoftwareSerial pcLink(UART_RX_PIN, UART_TX_PIN);
+static uint32_t lastUartFrameMs = 0;
+static uint32_t uartSequenceNumber = 0;
 
 struct SensorPacket {
   char name[20];
@@ -125,6 +137,75 @@ static uint8_t crc8(const uint8_t* data, size_t length) {
       crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x07) : (uint8_t)(crc << 1);
   }
   return crc;
+}
+
+
+static uint32_t protocolCrc32(const uint8_t* bytes, size_t length) {
+  uint32_t crc = 0xFFFFFFFFUL;
+  for (size_t i = 0; i < length; ++i) {
+    crc ^= bytes[i];
+    for (uint8_t bit = 0; bit < 8; ++bit)
+      crc = (crc & 1UL) ? (crc >> 1) ^ 0xEDB88320UL : (crc >> 1);
+  }
+  return crc ^ 0xFFFFFFFFUL;
+}
+
+static void appendMeasurement(String& json, bool& first, uint8_t sensorId,
+                              const char* kind, float value, const char* unit) {
+  if (!isfinite(value)) return;
+  char number[24];
+  dtostrf(value, 1, 6, number);
+  char* formatted = number;
+  while (*formatted == ' ') ++formatted;
+  if (!first) json += ',';
+  first = false;
+  json += F("{\"sensor_id\":");
+  json += String(sensorId);
+  json += F(",\"kind\":\"");
+  json += kind;
+  json += F("\",\"value\":");
+  json += formatted;
+  json += F(",\"unit\":\"");
+  json += unit;
+  json += F("\",\"timestamp_utc\":\"");
+  json += PROTOCOL_INVALID_TIMESTAMP;
+  json += F("\",\"quality\":\"valid\",\"status\":\"ok\"}");
+}
+
+static void sendTelemetryUart() {
+  String json;
+  json.reserve(1500);
+  const uint32_t sequence = uartSequenceNumber++;
+  json = F("{\"v\":1,\"type\":\"TELEMETRY\",\"id\":\"g-");
+  json += String(sequence);
+  json += F("\",\"seq\":");
+  json += String(sequence);
+  json += F(",\"device\":\"esp8266-gateway\",\"timestamp\":\"");
+  json += PROTOCOL_INVALID_TIMESTAMP;
+  json += F("\",\"payload\":{\"measurements\":[");
+  bool first = true;
+  const uint32_t now = millis();
+
+  for (uint8_t i = 0; i < MAX_SENSORS; ++i) {
+    const SensorSlot& slot = sensorSlots[i];
+    if (!slot.valid || now - slot.lastSeenMs > 3000UL) continue;
+    appendMeasurement(json, first, slot.sensorId, "voltage", slot.voltage, "V");
+    appendMeasurement(json, first, slot.sensorId, "current", slot.current, "A");
+    appendMeasurement(json, first, slot.sensorId, "power", slot.power, "W");
+    appendMeasurement(json, first, slot.sensorId, "shunt_voltage", slot.shuntVoltage, "mV");
+  }
+
+  json += F("]}}");
+  if (first) return; // No fresh sensor data: do not send an empty telemetry frame.
+
+  const uint32_t checksum = protocolCrc32(
+    reinterpret_cast<const uint8_t*>(json.c_str()), json.length());
+  json.remove(json.length() - 1);
+  json += F(",\"crc32\":");
+  json += String(checksum);
+  json += '}';
+  pcLink.print(json);
+  pcLink.write((uint8_t)'\\n');
 }
 
 static uint8_t toBcd(uint8_t value) { return (uint8_t)(((value / 10) << 4) | (value % 10)); }
@@ -490,7 +571,9 @@ static void processCalibrationDispatch() {
 void setup() {
   Serial.begin(115200);
   Serial.println();
-  Serial.println(F("Solar_PV ESP8266 Gateway — ESP-NOW + I2C"));
+  Serial.println(F("Solar_PV ESP8266 Gateway — ESP-NOW + I2C + UART"));
+  pcLink.begin(UART_BAUD);
+  Serial.println(F("UART telemetry link ready: 19200 baud, TX=D5, RX=D6."));
 
   Wire.begin(SDA_PIN, SCL_PIN);
   Wire.setClock(50000);
@@ -527,6 +610,11 @@ void loop() {
   if (now - lastFrameMs >= FRAME_INTERVAL_MS) {
     lastFrameMs = now;
     exchangePacket();
+  }
+
+  if (now - lastUartFrameMs >= UART_FRAME_INTERVAL_MS) {
+    lastUartFrameMs = now;
+    sendTelemetryUart();
   }
 
   if (now - lastLogMs >= 1000UL) {
