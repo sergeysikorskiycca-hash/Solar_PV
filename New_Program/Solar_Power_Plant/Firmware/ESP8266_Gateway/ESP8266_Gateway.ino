@@ -49,6 +49,8 @@ struct SensorPacket {
   float shuntVoltage;
   uint16_t currentCalibrationX600;
   uint16_t voltageCalibrationX600;
+  float currentCalibration;
+  float voltageCalibration;
   uint32_t packetNumber;
 };
 
@@ -84,6 +86,8 @@ struct SensorSlot {
   float shuntVoltage;
   uint16_t currentCalibrationX600;
   uint16_t voltageCalibrationX600;
+  float currentCalibration;
+  float voltageCalibration;
   uint32_t packetNumber;
   uint32_t lastSeenMs;
   bool valid;
@@ -265,8 +269,8 @@ static void sendTelemetry(const char* requestId) {
     if (!sensorIsFresh(sensor, now)) continue;
     JsonObject item = calibrations.createNestedObject();
     item["sensor_id"] = sensor.sensorId;
-    item["current_factor"] = sensor.currentCalibrationX600 / 600.0f;
-    item["voltage_factor"] = sensor.voltageCalibrationX600 / 600.0f;
+    item["current_factor"] = sensor.currentCalibration;
+    item["voltage_factor"] = sensor.voltageCalibration;
   }
 
   payload["request_id"] = requestId ? requestId : "";
@@ -534,6 +538,8 @@ static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
   sensor.shuntVoltage = incoming.shuntVoltage;
   sensor.currentCalibrationX600 = incoming.currentCalibrationX600;
   sensor.voltageCalibrationX600 = incoming.voltageCalibrationX600;
+  sensor.currentCalibration = incoming.currentCalibration;
+  sensor.voltageCalibration = incoming.voltageCalibration;
   sensor.packetNumber = incoming.packetNumber;
   sensor.lastSeenMs = millis();
   sensor.valid = true;
