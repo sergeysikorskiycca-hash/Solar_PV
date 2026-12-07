@@ -2,6 +2,7 @@
 #include <ESP8266WiFi.h>
 #include <ArduinoJson.h>
 #include <string.h>
+#include <math.h>
 #include "App.h"
 #include "Core/DeviceIdentity.h"
 #include "Drivers/DS3231/Ds3231Rtc.h"
@@ -35,158 +36,333 @@ namespace {
 enum class InputTransport : uint8_t { Usb, Tcp };
 Ds3231Rtc rtc;
 UsbSerialService usb;
-GatewayUartService gatewayUart(SPP_GATEWAY_UART_RX_PIN,SPP_GATEWAY_UART_TX_PIN,SPP_GATEWAY_UART_BAUD);
+GatewayUartService gatewayUart(SPP_GATEWAY_UART_RX_PIN, SPP_GATEWAY_UART_TX_PIN, SPP_GATEWAY_UART_BAUD);
 AccessPointService accessPoint;
 RouterService router;
 DiscoveryService discovery;
 TcpServerService tcp(SPP_TCP_PORT);
-String deviceId;
-uint32_t sequenceNumber=0,lastTimeFrame=0,lastStatusFrame=0;
-bool networkStarted=false;
-char handledCommandIds[8][65]={};
-uint8_t handledCommandIndex=0;
 
-String wifiMode(){return String(SPP_WIFI_MODE);}
-String currentIp(){return wifiMode()=="AP"?accessPoint.ipAddress():router.ipAddress();}
-String timestampUtc(bool& qualityValid){
-  String reading;qualityValid=false;
-  if(!rtc.readUtc(reading,qualityValid)||!qualityValid)return SPP_RTC_INVALID_TIMESTAMP;
+String deviceId;
+uint32_t sequenceNumber = 0;
+uint32_t gatewayRequestSequence = 0;
+uint32_t lastTimeFrame = 0;
+uint32_t lastStatusFrame = 0;
+uint32_t lastGatewayRequest = 0;
+bool networkStarted = false;
+char handledCommandIds[8][65] = {};
+uint8_t handledCommandIndex = 0;
+
+String wifiMode() { return String(SPP_WIFI_MODE); }
+
+String currentIp() {
+  return wifiMode() == "AP" ? accessPoint.ipAddress() : router.ipAddress();
+}
+
+String timestampUtc(bool& qualityValid) {
+  String reading;
+  qualityValid = false;
+  if (!rtc.readUtc(reading, qualityValid) || !qualityValid) return SPP_RTC_INVALID_TIMESTAMP;
   return reading;
 }
-String createFrame(const char* type,JsonVariantConst payload,const String& timestamp){
-  return ProtocolV1::encode(type,deviceId.c_str(),sequenceNumber++,timestamp,payload);
+
+String createFrame(const char* type, JsonVariantConst payload, const String& timestamp) {
+  return ProtocolV1::encode(type, deviceId.c_str(), sequenceNumber++, timestamp, payload);
 }
-void transmit(const String& frame,InputTransport target,bool broadcast){
-  if(!frame.length())return;
-  if(broadcast||target==InputTransport::Usb)usb.send(frame);
-  if(broadcast||target==InputTransport::Tcp)tcp.send(frame);
+
+void transmit(const String& frame, InputTransport target, bool broadcast) {
+  if (!frame.length()) return;
+  if (broadcast || target == InputTransport::Usb) usb.send(frame);
+  if (broadcast || target == InputTransport::Tcp) tcp.send(frame);
 }
+
 void sendTime();
-void sendIdentification(InputTransport target){
+
+void sendIdentification(InputTransport target) {
   StaticJsonDocument<512> payload;
-  payload["protocol_version"]=SPP_PROTOCOL_VERSION;
-  payload["model"]=SPP_DEVICE_MODEL;
-  payload["firmware_version"]=SPP_FIRMWARE_VERSION;
-  JsonArray capabilities=payload.createNestedArray("capabilities");
-  capabilities.add("rtc_ds3231");capabilities.add("rtc_set_utc");
-  capabilities.add("telemetry_relay");capabilities.add("gateway_uart");
-  capabilities.add("usb_serial");capabilities.add("wifi_ap");
-  capabilities.add("wifi_sta");capabilities.add("udp_discovery");capabilities.add("tcp");
-  bool quality=false;const String stamp=timestampUtc(quality);
-  transmit(createFrame("IDENTIFICATION_RESPONSE",payload.as<JsonVariantConst>(),stamp),target,false);
+  payload["protocol_version"] = SPP_PROTOCOL_VERSION;
+  payload["model"] = SPP_DEVICE_MODEL;
+  payload["firmware_version"] = SPP_FIRMWARE_VERSION;
+  JsonArray capabilities = payload.createNestedArray("capabilities");
+  capabilities.add("rtc_ds3231");
+  capabilities.add("rtc_set_utc");
+  capabilities.add("telemetry_relay");
+  capabilities.add("gateway_uart");
+  capabilities.add("gateway_requests");
+  capabilities.add("usb_serial");
+  capabilities.add("wifi_ap");
+  capabilities.add("wifi_sta");
+  capabilities.add("udp_discovery");
+  capabilities.add("tcp");
+  bool quality = false;
+  const String stamp = timestampUtc(quality);
+  transmit(createFrame("IDENTIFICATION_RESPONSE", payload.as<JsonVariantConst>(), stamp), target, false);
 }
-void sendResponse(const String& requestId,bool success,const char* errorCode,
-    const char* message,InputTransport target){
+
+void sendResponse(const String& requestId, bool success, const char* errorCode,
+                  const char* message, InputTransport target) {
   StaticJsonDocument<384> payload;
-  payload["request_id"]=requestId;
-  payload["result"]=success?"success":"error";
-  payload["error_code"]=success?"":errorCode;
-  payload["message"]=message;
-  bool quality=false;const String stamp=timestampUtc(quality);
-  transmit(createFrame("RESPONSE",payload.as<JsonVariantConst>(),stamp),target,false);
+  payload["request_id"] = requestId;
+  payload["result"] = success ? "success" : "error";
+  payload["error_code"] = success ? "" : errorCode;
+  payload["message"] = message;
+  bool quality = false;
+  const String stamp = timestampUtc(quality);
+  transmit(createFrame("RESPONSE", payload.as<JsonVariantConst>(), stamp), target, false);
 }
-bool wasCommandHandled(const char* id){
-  for(uint8_t i=0;i<8;++i)
-    if(handledCommandIds[i][0]&&strcmp(handledCommandIds[i],id)==0)return true;
+
+bool wasCommandHandled(const char* id) {
+  for (uint8_t i = 0; i < 8; ++i)
+    if (handledCommandIds[i][0] && strcmp(handledCommandIds[i], id) == 0) return true;
   return false;
 }
-void rememberCommand(const char* id){
-  strncpy(handledCommandIds[handledCommandIndex],id,64);
-  handledCommandIds[handledCommandIndex][64]='\0';
-  handledCommandIndex=static_cast<uint8_t>((handledCommandIndex+1)%8);
+
+void rememberCommand(const char* id) {
+  strncpy(handledCommandIds[handledCommandIndex], id, 64);
+  handledCommandIds[handledCommandIndex][64] = '\0';
+  handledCommandIndex = static_cast<uint8_t>((handledCommandIndex + 1) % 8);
 }
-void handleCommand(DynamicJsonDocument& decoded,InputTransport source){
-  const char* messageId=decoded["id"]|"";
-  const char* command=decoded["payload"]["command"]|"";
-  const String requestId(messageId);
-  if(!messageId[0]||!command[0]){
-    sendResponse(requestId,false,"INVALID_COMMAND","Не указаны ID сообщения или команда.",source);return;
+
+bool sendGatewayCommand(const char* command, JsonVariantConst extraPayload,
+                        const String& requestId) {
+  StaticJsonDocument<256> payload;
+  payload["command"] = command;
+  payload["request_id"] = requestId;
+  if (!extraPayload.isNull()) {
+    for (JsonPairConst item : extraPayload.as<JsonObjectConst>()) {
+      payload[item.key()] = item.value();
+    }
   }
-  if(wasCommandHandled(messageId)){
-    sendResponse(requestId,false,"DUPLICATE_REQUEST","Повторная команда не выполнялась.",source);return;
+
+  bool quality = false;
+  const String stamp = timestampUtc(quality);
+  const String frame = ProtocolV1::encode(
+    "COMMAND", "esp8266-gateway", gatewayRequestSequence++, stamp,
+    payload.as<JsonVariantConst>());
+  return gatewayUart.send(frame);
+}
+
+void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
+  const char* messageId = decoded["id"] | "";
+  const char* command = decoded["payload"]["command"] | "";
+  const String requestId(messageId);
+
+  if (!messageId[0] || !command[0]) {
+    sendResponse(requestId, false, "INVALID_COMMAND",
+                 "Не указаны ID сообщения или команда.", source);
+    return;
+  }
+  if (wasCommandHandled(messageId)) {
+    sendResponse(requestId, false, "DUPLICATE_REQUEST",
+                 "Повторная команда не выполнялась.", source);
+    return;
   }
   rememberCommand(messageId);
-  if(strcmp(command,"RTC_SET")==0){
-    const char* utc=decoded["payload"]["utc"]|"";
-    if(!utc[0]){
-      sendResponse(requestId,false,"INVALID_VALUE","Для RTC_SET требуется поле utc в формате ISO-8601 UTC.",source);return;
+
+  if (strcmp(command, "RTC_SET") == 0) {
+    const char* utc = decoded["payload"]["utc"] | "";
+    if (!utc[0]) {
+      sendResponse(requestId, false, "INVALID_VALUE",
+                   "Для RTC_SET требуется поле utc в формате ISO-8601 UTC.", source);
+      return;
     }
-    if(!rtc.writeUtc(String(utc))){
-      sendResponse(requestId,false,"RTC_WRITE_FAILED","DS3231 не принял время или проверка записи завершилась ошибкой.",source);return;
+    if (!rtc.writeUtc(String(utc))) {
+      sendResponse(requestId, false, "RTC_WRITE_FAILED",
+                   "DS3231 не принял время или проверка записи завершилась ошибкой.", source);
+      return;
     }
-    sendResponse(requestId,true,"","Дата и время записаны в DS3231 и проверены повторным чтением.",source);
-    sendTime();return;
+    sendResponse(requestId, true, "", "Дата и время записаны в DS3231 и проверены повторным чтением.", source);
+    sendTime();
+    return;
   }
-  sendResponse(requestId,false,"UNSUPPORTED_COMMAND","Эта команда пока не поддерживается прошивкой.",source);
+
+  if (strcmp(command, "SENSOR_OTA") == 0) {
+    const int sensorId = decoded["payload"]["sensor_id"] | 0;
+    if (sensorId < 1 || sensorId > 2) {
+      sendResponse(requestId, false, "INVALID_SENSOR_ID", "Допустимы ID датчиков 1 и 2.", source);
+      return;
+    }
+    StaticJsonDocument<64> extra;
+    extra["sensor_id"] = sensorId;
+    if (!sendGatewayCommand("SENSOR_OTA", extra.as<JsonVariantConst>(), requestId)) {
+      sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source);
+      return;
+    }
+    sendResponse(requestId, true, "", "Команда OTA передана шлюзу. Результат отправки датчику придёт отдельно.", source);
+    return;
+  }
+
+  if (strcmp(command, "SENSOR_CALIBRATION") == 0) {
+    const int sensorId = decoded["payload"]["sensor_id"] | 0;
+    const float currentFactor = decoded["payload"]["current_factor"] | NAN;
+    const float voltageFactor = decoded["payload"]["voltage_factor"] | NAN;
+    if (sensorId < 1 || sensorId > 2 || !isfinite(currentFactor) ||
+        !isfinite(voltageFactor) || currentFactor <= 0.0f || voltageFactor <= 0.0f) {
+      sendResponse(requestId, false, "INVALID_CALIBRATION",
+                   "Укажите ID датчика 1 или 2 и положительные коэффициенты калибровки.", source);
+      return;
+    }
+    StaticJsonDocument<128> extra;
+    extra["sensor_id"] = sensorId;
+    extra["current_factor"] = currentFactor;
+    extra["voltage_factor"] = voltageFactor;
+    if (!sendGatewayCommand("SENSOR_CALIBRATION", extra.as<JsonVariantConst>(), requestId)) {
+      sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source);
+      return;
+    }
+    sendResponse(requestId, true, "", "Команда калибровки передана шлюзу.", source);
+    return;
+  }
+
+  sendResponse(requestId, false, "UNSUPPORTED_COMMAND",
+               "Эта команда пока не поддерживается прошивкой.", source);
 }
-void handleIncoming(const String& line,InputTransport source){
-  DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);String type;
-  if(!ProtocolV1::decode(line,decoded,type))return;
-  const char* target=decoded["device"]|"";
-  if(strcmp(target,"broadcast")!=0&&strcmp(target,deviceId.c_str())!=0)return;
-  if(type=="IDENTIFY"){sendIdentification(source);return;}
-  if(type=="COMMAND")handleCommand(decoded,source);
+
+void handleIncoming(const String& line, InputTransport source) {
+  DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);
+  String type;
+  if (!ProtocolV1::decode(line, decoded, type)) return;
+  const char* target = decoded["device"] | "";
+  if (strcmp(target, "broadcast") != 0 && strcmp(target, deviceId.c_str()) != 0) return;
+  if (type == "IDENTIFY") { sendIdentification(source); return; }
+  if (type == "COMMAND") handleCommand(decoded, source);
 }
-void handleGatewayFrame(const String& line){
-  DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);String type;
-  if(!ProtocolV1::decode(line,decoded,type)||type!="TELEMETRY")return;
-  if(!decoded["payload"]["measurements"].is<JsonArrayConst>())return;
-  DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
-  payload.set(decoded["payload"]);
-  bool quality=false;const String stamp=timestampUtc(quality);
-  // Gateway has no authoritative timestamp for each ESP-NOW sample.
-  // Stamp every relayed measurement from the commutator's own DS3231.
-  JsonArray measurements=payload["measurements"].as<JsonArray>();
-  for(JsonObject measurement:measurements)
-    measurement["timestamp_utc"]=quality?stamp:SPP_RTC_INVALID_TIMESTAMP;
-  transmit(createFrame("TELEMETRY",payload.as<JsonVariantConst>(),stamp),InputTransport::Usb,true);
+
+void handleGatewayFrame(const String& line) {
+  DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);
+  String type;
+  if (!ProtocolV1::decode(line, decoded, type)) return;
+
+  const char* sourceDevice = decoded["device"] | "";
+  if (strcmp(sourceDevice, "esp8266-gateway") != 0) return;
+
+  bool quality = false;
+  const String stamp = timestampUtc(quality);
+
+  if (type == "TELEMETRY") {
+    if (!decoded["payload"]["measurements"].is<JsonArrayConst>()) return;
+
+    DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
+    payload.set(decoded["payload"]);
+    JsonArray measurements = payload["measurements"].as<JsonArray>();
+    for (JsonObject measurement : measurements) {
+      measurement["timestamp_utc"] = quality ? stamp : SPP_RTC_INVALID_TIMESTAMP;
+    }
+
+    transmit(createFrame("TELEMETRY", payload.as<JsonVariantConst>(), stamp),
+             InputTransport::Usb, true);
+    return;
+  }
+
+  if (type == "RESPONSE") {
+    DynamicJsonDocument payload(512);
+    payload.set(decoded["payload"]);
+    transmit(createFrame("GATEWAY_RESPONSE", payload.as<JsonVariantConst>(), stamp),
+             InputTransport::Usb, true);
+  }
 }
-void sendTime(){
-  String reading;bool quality=false;
-  const bool readable=rtc.readUtc(reading,quality);
-  const String stamp=readable&&quality?reading:SPP_RTC_INVALID_TIMESTAMP;
+
+void sendGatewayTelemetryRequest() {
+  StaticJsonDocument<96> payload;
+  payload["command"] = "GET_TELEMETRY";
+  bool quality = false;
+  const String stamp = timestampUtc(quality);
+  const String frame = ProtocolV1::encode(
+    "REQUEST", "esp8266-gateway", gatewayRequestSequence++, stamp,
+    payload.as<JsonVariantConst>());
+  gatewayUart.send(frame);
+}
+
+void sendTime() {
+  String reading;
+  bool quality = false;
+  const bool readable = rtc.readUtc(reading, quality);
+  const String stamp = readable && quality ? reading : SPP_RTC_INVALID_TIMESTAMP;
   StaticJsonDocument<256> payload;
-  payload["source"]="DS3231";payload["quality"]=readable&&quality?"valid":"invalid";
-  if(readable){payload["rtc_reading_utc"]=reading;if(quality)payload["rtc_utc"]=reading;}
-  transmit(createFrame("TIME",payload.as<JsonVariantConst>(),stamp),InputTransport::Usb,true);
+  payload["source"] = "DS3231";
+  payload["quality"] = readable && quality ? "valid" : "invalid";
+  if (readable) {
+    payload["rtc_reading_utc"] = reading;
+    if (quality) payload["rtc_utc"] = reading;
+  }
+  transmit(createFrame("TIME", payload.as<JsonVariantConst>(), stamp),
+           InputTransport::Usb, true);
 }
-void sendStatus(){
-  bool quality=false;const String stamp=timestampUtc(quality);
+
+void sendStatus() {
+  bool quality = false;
+  const String stamp = timestampUtc(quality);
   StaticJsonDocument<512> payload;
-  payload["uptime_seconds"]=millis()/1000;
-  payload["wifi_mode"]=wifiMode();
-  payload["wifi_state"]=wifiMode()=="AP"?"connected":(router.isConnected()?"connected":"disconnected");
-  payload["rtc_state"]=rtc.isAvailable()?(quality?"valid":"unverified"):"unavailable";
-  payload["gateway_uart_state"]=gatewayUart.isStarted()?"listening":"unavailable";
-  payload["ip"]=currentIp();payload.createNestedArray("sensor_states");
-  transmit(createFrame("DEVICE_STATUS",payload.as<JsonVariantConst>(),stamp),InputTransport::Usb,true);
+  payload["uptime_seconds"] = millis() / 1000;
+  payload["wifi_mode"] = wifiMode();
+  payload["wifi_state"] = wifiMode() == "AP" ? "connected" :
+    (router.isConnected() ? "connected" : "disconnected");
+  payload["rtc_state"] = rtc.isAvailable() ? (quality ? "valid" : "unverified") : "unavailable";
+  payload["gateway_uart_state"] = !gatewayUart.isStarted() ? "unavailable" :
+    (gatewayUart.hasRecentData(3000UL) ? "connected" : "waiting");
+  payload["gateway_received_frames"] = gatewayUart.receivedFrameCount();
+  payload["ip"] = currentIp();
+  payload.createNestedArray("sensor_states");
+  transmit(createFrame("DEVICE_STATUS", payload.as<JsonVariantConst>(), stamp),
+           InputTransport::Usb, true);
 }
-void pollNetwork(){
-  if(wifiMode()=="STA")router.poll();
-  discovery.poll(deviceId.c_str(),SPP_DEVICE_MODEL,SPP_FIRMWARE_VERSION,SPP_TCP_PORT,SPP_WIFI_MODE);
-  tcp.poll([](const String& line){handleIncoming(line,InputTransport::Tcp);});
+
+void pollNetwork() {
+  if (wifiMode() == "STA") router.poll();
+  discovery.poll(deviceId.c_str(), SPP_DEVICE_MODEL, SPP_FIRMWARE_VERSION,
+                 SPP_TCP_PORT, SPP_WIFI_MODE);
+  tcp.poll([](const String& line) { handleIncoming(line, InputTransport::Tcp); });
 }
-void pollUsb(){usb.poll([](const String& line){handleIncoming(line,InputTransport::Usb);});}
-void pollGateway(){gatewayUart.poll([](const String& line){handleGatewayFrame(line);});}
+
+void pollUsb() {
+  usb.poll([](const String& line) { handleIncoming(line, InputTransport::Usb); });
 }
-void appSetup(){
+
+void pollGateway() {
+  gatewayUart.poll([](const String& line) { handleGatewayFrame(line); });
+}
+}
+
+void appSetup() {
   usb.begin(SPP_USB_BAUD_RATE);
-  deviceId=String("spp-")+String(ESP.getChipId(),HEX);
+  deviceId = String("spp-") + String(ESP.getChipId(), HEX);
   rtc.begin();
   gatewayUart.begin();
-  WiFi.persistent(false);WiFi.setAutoReconnect(true);
-  if(wifiMode()=="AP")
-    networkStarted=accessPoint.begin(SPP_AP_PASSWORD,String(ESP.getChipId(),HEX));
-  else if(wifiMode()=="STA")
-    networkStarted=router.begin(SPP_WIFI_SSID,SPP_WIFI_PASSWORD);
-  if(networkStarted){discovery.begin(SPP_UDP_DISCOVERY_PORT);tcp.begin();}
-  const uint32_t now=millis();lastTimeFrame=now-1000;lastStatusFrame=now-5000;
+
+  WiFi.persistent(false);
+  WiFi.setAutoReconnect(true);
+  if (wifiMode() == "AP") {
+    networkStarted = accessPoint.begin(SPP_AP_PASSWORD, String(ESP.getChipId(), HEX));
+  } else if (wifiMode() == "STA") {
+    networkStarted = router.begin(SPP_WIFI_SSID, SPP_WIFI_PASSWORD);
+  }
+  if (networkStarted) {
+    discovery.begin(SPP_UDP_DISCOVERY_PORT);
+    tcp.begin();
+  }
+
+  const uint32_t now = millis();
+  lastTimeFrame = now - 1000UL;
+  lastStatusFrame = now - 5000UL;
+  lastGatewayRequest = now - 1000UL;
 }
-void appLoop(){
-  pollUsb();pollGateway();
-  if(networkStarted)pollNetwork();
-  const uint32_t now=millis();
-  if(now-lastTimeFrame>=1000){lastTimeFrame=now;sendTime();}
-  if(now-lastStatusFrame>=5000){lastStatusFrame=now;sendStatus();}
+
+void appLoop() {
+  pollUsb();
+  pollGateway();
+  if (networkStarted) pollNetwork();
+
+  const uint32_t now = millis();
+  if (now - lastGatewayRequest >= 1000UL) {
+    lastGatewayRequest = now;
+    sendGatewayTelemetryRequest();
+  }
+  if (now - lastTimeFrame >= 1000UL) {
+    lastTimeFrame = now;
+    sendTime();
+  }
+  if (now - lastStatusFrame >= 5000UL) {
+    lastStatusFrame = now;
+    sendStatus();
+  }
   yield();
 }
