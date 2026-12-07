@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,32 +11,34 @@ namespace SolarPowerPlant.Connections;
 
 public sealed class MeasurementCorrectionWindow : Window
 {
+    private const int TimeIndex = 0;
+    private const int DateIndex = 1;
+    private const int String1VoltageIndex = 2;
+    private const int String1CurrentIndex = 3;
+    private const int String2VoltageIndex = 4;
+    private const int String2CurrentIndex = 5;
+
     private readonly ConnectionWindow _connection;
     private readonly ComboBox _source;
+    private readonly TextBlock _currentLabel;
     private readonly TextBlock _currentValue;
+    private readonly TextBlock _targetLabel;
     private readonly TextBox _targetValue;
     private readonly TextBlock _status;
     private readonly Button _applyButton;
-    private readonly ComboBox _sensor;
-    private readonly TextBlock _voltageCurrent;
-    private readonly TextBlock _currentCurrent;
-    private readonly TextBox _voltageTarget;
-    private readonly TextBox _currentTarget;
-    private readonly TextBlock _calibrationStatus;
-    private readonly Button _calibrateButton;
     private readonly DispatcherTimer _refreshTimer;
     private TaskCompletionSource<ProtocolFrame>? _pendingResponse;
     private string? _pendingRequestId;
     private TaskCompletionSource<ProtocolFrame>? _pendingCalibrationResponse;
     private string? _pendingCalibrationRequestId;
-    private bool _calibrationPending;
+    private bool _operationPending;
 
     public MeasurementCorrectionWindow(ConnectionWindow connection)
     {
         _connection = connection;
         Title = "Коррекция показаний";
-        Width = 560;
-        MinWidth = 520;
+        Width = 480;
+        MinWidth = 440;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -47,24 +48,33 @@ public sealed class MeasurementCorrectionWindow : Window
         _source = new ComboBox
         {
             MinHeight = 30,
-            Margin = new Thickness(0, 5, 0, 12),
-            ItemsSource = new[] { "Время DS3231", "Дата DS3231" },
-            SelectedIndex = 0
+            Margin = new Thickness(0, 5, 0, 14),
+            ItemsSource = new[]
+            {
+                "Время",
+                "Дата",
+                "Стринг 1 — напряжение",
+                "Стринг 1 — ток",
+                "Стринг 2 — напряжение",
+                "Стринг 2 — ток"
+            },
+            SelectedIndex = TimeIndex
         };
-        _source.SelectionChanged += (_, _) => SetTargetFromCurrent();
+        _source.SelectionChanged += (_, _) => SelectionChanged();
 
+        _currentLabel = new TextBlock { Text = "Текущее значение" };
         _currentValue = new TextBlock
         {
             Text = "--",
-            Margin = new Thickness(0, 5, 0, 12),
+            Margin = new Thickness(0, 5, 0, 14),
             FontSize = 16,
             FontWeight = FontWeights.SemiBold
         };
+        _targetLabel = new TextBlock { Text = "Правильное значение" };
         _targetValue = new TextBox
         {
             MinHeight = 32,
-            Padding = new Thickness(7, 5, 7, 5),
-            ToolTip = "Для времени: ЧЧ:ММ:СС. Для даты: ДД.ММ.ГГГГ."
+            Padding = new Thickness(7, 5, 7, 5)
         };
         _status = new TextBlock
         {
@@ -74,106 +84,39 @@ public sealed class MeasurementCorrectionWindow : Window
         };
         _applyButton = new Button
         {
-            Content = "Применить дату и время",
-            MinWidth = 170,
+            Content = "Применить коррекцию",
+            MinWidth = 180,
             Padding = new Thickness(12, 6, 12, 6),
             Margin = new Thickness(0, 12, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Right
         };
         _applyButton.Click += Apply_Click;
 
-        _sensor = new ComboBox
-        {
-            MinHeight = 30,
-            Margin = new Thickness(0, 5, 0, 12),
-            ItemsSource = new[] { "Датчик 1", "Датчик 2" },
-            SelectedIndex = 0
-        };
-        _sensor.SelectionChanged += (_, _) =>
-        {
-            SetCalibrationTargetsFromCurrent();
-            RefreshCalibrationValues();
-        };
-        _voltageCurrent = new TextBlock { Text = "--", VerticalAlignment = VerticalAlignment.Center };
-        _currentCurrent = new TextBlock { Text = "--", VerticalAlignment = VerticalAlignment.Center };
-        _voltageTarget = new TextBox
-        {
-            MinHeight = 30,
-            Padding = new Thickness(7, 4, 7, 4),
-            ToolTip = "Введите точное эталонное напряжение в вольтах"
-        };
-        _currentTarget = new TextBox
-        {
-            MinHeight = 30,
-            Padding = new Thickness(7, 4, 7, 4),
-            ToolTip = "Введите точный эталонный ток в амперах"
-        };
-        _calibrationStatus = new TextBlock
-        {
-            Text = "Ожидаю показания и коэффициенты выбранного датчика.",
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 10, 0, 0),
-            Opacity = 0.9
-        };
-        _calibrateButton = new Button
-        {
-            Content = "Сохранить калибровку датчика",
-            MinWidth = 220,
-            Padding = new Thickness(12, 6, 12, 6),
-            Margin = new Thickness(0, 12, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            IsEnabled = false
-        };
-        _calibrateButton.Click += ApplyCalibration_Click;
-
         var content = new StackPanel { Margin = new Thickness(20) };
         content.Children.Add(new TextBlock
         {
-            Text = "Коррекция часов DS3231",
+            Text = "Что требуется скорректировать",
             FontWeight = FontWeights.SemiBold,
-            FontSize = 15,
-            Margin = new Thickness(0, 0, 0, 8)
+            Margin = new Thickness(0, 0, 0, 5)
         });
-        content.Children.Add(new TextBlock { Text = "Выберите, что требуется исправить" });
         content.Children.Add(_source);
-        content.Children.Add(new TextBlock { Text = "Текущее значение от DS3231" });
+        content.Children.Add(_currentLabel);
         content.Children.Add(_currentValue);
-        content.Children.Add(new TextBlock { Text = "Правильное значение" });
+        content.Children.Add(_targetLabel);
         content.Children.Add(_targetValue);
         content.Children.Add(_status);
         content.Children.Add(_applyButton);
-
-        content.Children.Add(new Separator { Margin = new Thickness(0, 18, 0, 14) });
-        content.Children.Add(new TextBlock
-        {
-            Text = "Калибровка измерительного датчика",
-            FontWeight = FontWeights.SemiBold,
-            FontSize = 15,
-            Margin = new Thickness(0, 0, 0, 8)
-        });
-        content.Children.Add(new TextBlock { Text = "Выберите датчик" });
-        content.Children.Add(_sensor);
-        content.Children.Add(CreateCalibrationRow("Напряжение сейчас, В", _voltageCurrent, "Эталонное напряжение, В", _voltageTarget));
-        content.Children.Add(CreateCalibrationRow("Ток сейчас, А", _currentCurrent, "Эталонный ток, А", _currentTarget));
-        content.Children.Add(_calibrationStatus);
-        content.Children.Add(_calibrateButton);
         Content = content;
 
         _connection.ProtocolFrameObserved += OnProtocolFrame;
         _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _refreshTimer.Tick += (_, _) =>
-        {
-            RefreshCurrentValue();
-            RefreshCalibrationValues();
-        };
+        _refreshTimer.Tick += (_, _) => RefreshCurrentValue();
         _refreshTimer.Start();
 
         Loaded += (_, _) =>
         {
             RefreshCurrentValue();
             SetTargetFromCurrent();
-            RefreshCalibrationValues();
-            SetCalibrationTargetsFromCurrent();
         };
         Closed += (_, _) =>
         {
@@ -184,91 +127,113 @@ public sealed class MeasurementCorrectionWindow : Window
         };
     }
 
-    private static UIElement CreateCalibrationRow(
-        string currentLabel, TextBlock currentValue, string targetLabel, TextBox targetValue)
+    private int SelectedIndex => _source.SelectedIndex;
+
+    private bool IsClockSelection => SelectedIndex is TimeIndex or DateIndex;
+
+    private bool IsVoltageSelection => SelectedIndex is String1VoltageIndex or String2VoltageIndex;
+
+    private int SelectedSensorId => SelectedIndex is String1VoltageIndex or String1CurrentIndex ? 1 : 2;
+
+    private string SelectedMeasurementKind => IsVoltageSelection ? "voltage" : "current";
+
+    private string SelectedMeasurementUnit => IsVoltageSelection ? "В" : "А";
+
+    private string SelectedMeasurementSourceKey =>
+        $"sensor.{SelectedSensorId.ToString(CultureInfo.InvariantCulture)}.{SelectedMeasurementKind}";
+
+    private void SelectionChanged()
     {
-        var grid = new Grid { Margin = new Thickness(0, 5, 0, 8) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var left = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
-        left.Children.Add(new TextBlock { Text = currentLabel, Margin = new Thickness(0, 0, 0, 4) });
-        left.Children.Add(currentValue);
-        var right = new StackPanel();
-        right.Children.Add(new TextBlock { Text = targetLabel, Margin = new Thickness(0, 0, 0, 4) });
-        right.Children.Add(targetValue);
-        Grid.SetColumn(left, 0);
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(left);
-        grid.Children.Add(right);
-        return grid;
+        _status.Text = string.Empty;
+        UpdateLabels();
+        RefreshCurrentValue();
+        SetTargetFromCurrent();
     }
 
-    private int SelectedSensorId => _sensor.SelectedIndex + 1;
+    private void UpdateLabels()
+    {
+        if (SelectedIndex == TimeIndex)
+        {
+            _currentLabel.Text = "Текущее время DS3231";
+            _targetLabel.Text = "Правильное время (ЧЧ:ММ:СС)";
+            _targetValue.ToolTip = "Введите время в формате ЧЧ:ММ:СС.";
+        }
+        else if (SelectedIndex == DateIndex)
+        {
+            _currentLabel.Text = "Текущая дата DS3231";
+            _targetLabel.Text = "Правильная дата (ДД.ММ.ГГГГ)";
+            _targetValue.ToolTip = "Введите дату в формате ДД.ММ.ГГГГ.";
+        }
+        else
+        {
+            _currentLabel.Text = "Текущее показание (" + SelectedMeasurementUnit + ")";
+            _targetLabel.Text = "Эталонное значение (" + SelectedMeasurementUnit + ")";
+            _targetValue.ToolTip = "Введите точное эталонное значение в " + SelectedMeasurementUnit + ".";
+        }
+    }
 
     private void RefreshCurrentValue()
     {
-        if (ConnectionStatus.TryGetDeviceTime(out var current, out var qualityValid))
+        if (IsClockSelection)
         {
-            _currentValue.Text = _source.SelectedIndex == 1
-                ? current.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + (qualityValid ? "" : " *")
-                : current.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + (qualityValid ? "" : " *");
-            if (!qualityValid)
-                _status.Text = "Время RTC доступно, но его качество не подтверждено. Установка нового значения может исправить флаг OSF.";
+            if (ConnectionStatus.TryGetDeviceTime(out var current, out var qualityValid))
+            {
+                _currentValue.Text = SelectedIndex == DateIndex
+                    ? current.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + (qualityValid ? "" : " *")
+                    : current.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + (qualityValid ? "" : " *");
+
+                if (!qualityValid)
+                    _status.Text = "Время RTC доступно, но его качество не подтверждено. Коррекция может исправить флаг OSF.";
+                else if (_status.Text.StartsWith("Нет свежего", StringComparison.Ordinal))
+                    _status.Text = string.Empty;
+                _applyButton.IsEnabled = !_operationPending && ConnectionStatus.DeviceIdentified;
+            }
+            else
+            {
+                _currentValue.Text = "--";
+                _status.Text = "Нет свежего показания DS3231. Подключите контроллер через меню «Проект → Подключения».";
+                _applyButton.IsEnabled = false;
+            }
+            return;
+        }
+
+        if (ConnectionStatus.TryGetMeasurement(SelectedMeasurementSourceKey, out var measurement))
+        {
+            _currentValue.Text = measurement.ToString("0.######", CultureInfo.CurrentCulture) + " " + SelectedMeasurementUnit;
+            if (_status.Text.StartsWith("Нет свежего", StringComparison.Ordinal)
+                || _status.Text.StartsWith("Ожидаю", StringComparison.Ordinal))
+                _status.Text = string.Empty;
+
+            var hasFactors = ConnectionStatus.TryGetSensorCalibration(
+                SelectedSensorId, out _, out _);
+            _applyButton.IsEnabled = !_operationPending
+                && ConnectionStatus.DeviceIdentified && hasFactors;
         }
         else
         {
             _currentValue.Text = "--";
-            _status.Text = "Нет свежего показания DS3231. Подключите контроллер через меню «Проект → Подключения».";
+            _status.Text = "Ожидаю свежие показания выбранного измерения от контроллера.";
+            _applyButton.IsEnabled = false;
         }
-        _applyButton.IsEnabled = ConnectionStatus.DeviceIdentified;
     }
 
     private void SetTargetFromCurrent()
     {
-        if (!ConnectionStatus.TryGetDeviceTime(out var current, out _))
+        if (IsClockSelection)
+        {
+            if (!ConnectionStatus.TryGetDeviceTime(out var current, out _))
+                return;
+
+            _targetValue.Text = SelectedIndex == DateIndex
+                ? current.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+                : current.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
             return;
-        _targetValue.Text = _source.SelectedIndex == 1
-            ? current.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
-            : current.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-    }
+        }
 
-    private void RefreshCalibrationValues()
-    {
-        var sensorId = SelectedSensorId;
-        var prefix = "sensor." + sensorId.ToString(CultureInfo.InvariantCulture) + ".";
-        var hasVoltage = ConnectionStatus.TryGetMeasurement(prefix + "voltage", out var voltage);
-        var hasCurrent = ConnectionStatus.TryGetMeasurement(prefix + "current", out var current);
-        _voltageCurrent.Text = hasVoltage ? voltage.ToString("0.######", CultureInfo.CurrentCulture) : "--";
-        _currentCurrent.Text = hasCurrent ? current.ToString("0.######", CultureInfo.CurrentCulture) : "--";
-
-        var hasFactors = ConnectionStatus.TryGetSensorCalibration(sensorId, out _, out _);
-        _calibrateButton.IsEnabled = !_calibrationPending
-            && ConnectionStatus.DeviceIdentified && hasFactors
-            && ((hasVoltage && voltage > 0) || (hasCurrent && current > 0));
-
-        if (!ConnectionStatus.DeviceIdentified)
-            _calibrationStatus.Text = "Сначала подключите контроллер и дождитесь идентификации.";
-        else if (!hasVoltage && !hasCurrent)
-            _calibrationStatus.Text = "Ожидаю свежие показания выбранного датчика. Для калибровки достаточно одного измерения — напряжения или тока.";
-        else if (!hasFactors)
-            _calibrationStatus.Text = "Показания получены. Ожидаю действующие коэффициенты калибровки от датчика.";
-        else if (string.IsNullOrWhiteSpace(_calibrationStatus.Text)
-            || _calibrationStatus.Text.StartsWith("Ожидаю", StringComparison.Ordinal))
-            _calibrationStatus.Text = "Введите эталонные значения. Новые коэффициенты будут рассчитаны с учётом уже действующей калибровки.";
-    }
-
-    private void SetCalibrationTargetsFromCurrent()
-    {
-        var prefix = "sensor." + SelectedSensorId.ToString(CultureInfo.InvariantCulture) + ".";
-        if (ConnectionStatus.TryGetMeasurement(prefix + "voltage", out var voltage) && voltage > 0)
-            _voltageTarget.Text = voltage.ToString("0.######", CultureInfo.CurrentCulture);
+        if (ConnectionStatus.TryGetMeasurement(SelectedMeasurementSourceKey, out var measurement))
+            _targetValue.Text = measurement.ToString("0.######", CultureInfo.CurrentCulture);
         else
-            _voltageTarget.Clear();
-
-        if (ConnectionStatus.TryGetMeasurement(prefix + "current", out var current) && current > 0)
-            _currentTarget.Text = current.ToString("0.######", CultureInfo.CurrentCulture);
-        else
-            _currentTarget.Clear();
+            _targetValue.Clear();
     }
 
     private static bool TryParsePositive(string value, out double parsed)
@@ -278,140 +243,35 @@ public sealed class MeasurementCorrectionWindow : Window
             && double.IsFinite(parsed) && parsed > 0;
     }
 
-    private async void ApplyCalibration_Click(object sender, RoutedEventArgs e)
-    {
-        if (!ConnectionStatus.DeviceIdentified)
-        {
-            _calibrationStatus.Text = "Сначала подключите контроллер.";
-            return;
-        }
-        var prefix = "sensor." + SelectedSensorId.ToString(CultureInfo.InvariantCulture) + ".";
-        var hasVoltage = ConnectionStatus.TryGetMeasurement(prefix + "voltage", out var measuredVoltage);
-        var hasCurrent = ConnectionStatus.TryGetMeasurement(prefix + "current", out var measuredCurrent);
-        if (!ConnectionStatus.TryGetSensorCalibration(SelectedSensorId, out var oldCurrentFactor, out var oldVoltageFactor))
-        {
-            _calibrationStatus.Text = "Не получены действующие коэффициенты выбранного датчика.";
-            return;
-        }
-
-        var calibrateVoltage = !string.IsNullOrWhiteSpace(_voltageTarget.Text);
-        var calibrateCurrent = !string.IsNullOrWhiteSpace(_currentTarget.Text);
-        if (!calibrateVoltage && !calibrateCurrent)
-        {
-            _calibrationStatus.Text = "Введите хотя бы одно эталонное значение — напряжение или ток.";
-            return;
-        }
-
-        var newVoltageFactor = oldVoltageFactor;
-        var newCurrentFactor = oldCurrentFactor;
-        if (calibrateVoltage)
-        {
-            if (!hasVoltage || measuredVoltage <= 0
-                || !TryParsePositive(_voltageTarget.Text, out var referenceVoltage))
-            {
-                _calibrationStatus.Text = "Для коррекции напряжения требуется свежее показание и положительное эталонное значение.";
-                return;
-            }
-            newVoltageFactor = oldVoltageFactor * referenceVoltage / measuredVoltage;
-        }
-        if (calibrateCurrent)
-        {
-            if (!hasCurrent || measuredCurrent <= 0
-                || !TryParsePositive(_currentTarget.Text, out var referenceCurrent))
-            {
-                _calibrationStatus.Text = "Для коррекции тока требуется свежее показание и положительное эталонное значение.";
-                return;
-            }
-            newCurrentFactor = oldCurrentFactor * referenceCurrent / measuredCurrent;
-        }
-        if (!double.IsFinite(newVoltageFactor) || !double.IsFinite(newCurrentFactor)
-            || newVoltageFactor is < 0.001 or > 99.999
-            || newCurrentFactor is < 0.001 or > 99.999)
-        {
-            _calibrationStatus.Text = "Расчётный коэффициент выходит за допустимый диапазон датчика (0,001–99,999). Проверьте эталонные значения.";
-            return;
-        }
-
-        try
-        {
-            _calibrationPending = true;
-            _calibrateButton.IsEnabled = false;
-            _calibrationStatus.Text = "Отправляю новые коэффициенты через коммутатор и шлюз. Жду подтверждение датчика о записи и проверке EEPROM...";
-            var frame = _connection.CreateSensorCalibrationFrame(
-                SelectedSensorId, newCurrentFactor, newVoltageFactor);
-            _pendingCalibrationRequestId = frame.MessageId;
-            _pendingCalibrationResponse = new TaskCompletionSource<ProtocolFrame>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-
-            await _connection.SendProtocolFrameAsync(frame);
-            var response = await _pendingCalibrationResponse.Task.WaitAsync(TimeSpan.FromSeconds(15));
-            var success = response.Payload.TryGetProperty("result", out var resultValue)
-                && resultValue.ValueKind == JsonValueKind.String
-                && resultValue.GetString() == "success";
-            var message = response.Payload.TryGetProperty("message", out var messageValue)
-                ? messageValue.GetString()
-                : null;
-
-            if (success)
-            {
-                if (response.Payload.TryGetProperty("sensor_id", out var idValue)
-                    && idValue.TryGetInt32(out var sensorId)
-                    && response.Payload.TryGetProperty("current_factor", out var currentFactorValue)
-                    && currentFactorValue.TryGetDouble(out var confirmedCurrentFactor)
-                    && response.Payload.TryGetProperty("voltage_factor", out var voltageFactorValue)
-                    && voltageFactorValue.TryGetDouble(out var confirmedVoltageFactor))
-                {
-                    ConnectionStatus.SetSensorCalibration(sensorId, confirmedCurrentFactor, confirmedVoltageFactor);
-                }
-                _calibrationStatus.Text = "Датчик подтвердил запись коэффициентов в EEPROM и проверку повторным чтением. " +
-                    (message ?? "Калибровка сохранена.");
-            }
-            else
-            {
-                _calibrationStatus.Text = "Датчик не подтвердил сохранение калибровки: " +
-                    (message ?? "неизвестная ошибка");
-            }
-        }
-        catch (TimeoutException)
-        {
-            _calibrationStatus.Text = "За 15 секунд не получено подтверждение датчика. Нельзя считать калибровку сохранённой.";
-        }
-        catch (Exception exception)
-        {
-            _calibrationStatus.Text = "Не удалось выполнить калибровку: " + exception.Message;
-        }
-        finally
-        {
-            _pendingCalibrationResponse = null;
-            _pendingCalibrationRequestId = null;
-            _calibrationPending = false;
-            RefreshCalibrationValues();
-        }
-    }
-
     private async void Apply_Click(object sender, RoutedEventArgs e)
     {
         if (!ConnectionStatus.DeviceIdentified)
         {
-            SystemDialog.Show(this, "Сначала подключите ESP8266 через меню «Проект → Подключения».",
-                Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            _status.Text = "Сначала подключите ESP8266 через меню «Проект → Подключения».";
             return;
         }
+
+        if (IsClockSelection)
+            await ApplyClockCorrectionAsync();
+        else
+            await ApplyMeasurementCorrectionAsync();
+    }
+
+    private async Task ApplyClockCorrectionAsync()
+    {
         if (!ConnectionStatus.TryGetDeviceTime(out var current, out _))
         {
-            SystemDialog.Show(this, "Нельзя выполнить коррекцию: актуальное показание DS3231 не получено.",
-                Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            _status.Text = "Нельзя выполнить коррекцию: актуальное показание DS3231 не получено.";
             return;
         }
 
         DateTime localDateTime;
-        if (_source.SelectedIndex == 1)
+        if (SelectedIndex == DateIndex)
         {
             if (!DateOnly.TryParseExact(_targetValue.Text.Trim(), "dd.MM.yyyy",
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             {
-                SystemDialog.Show(this, "Введите дату в формате ДД.ММ.ГГГГ.",
-                    Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                _status.Text = "Введите дату в формате ДД.ММ.ГГГГ.";
                 return;
             }
             localDateTime = date.ToDateTime(TimeOnly.FromDateTime(current.DateTime));
@@ -421,8 +281,7 @@ public sealed class MeasurementCorrectionWindow : Window
             if (!TimeOnly.TryParseExact(_targetValue.Text.Trim(), "HH:mm:ss",
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
             {
-                SystemDialog.Show(this, "Введите время в формате ЧЧ:ММ:СС.",
-                    Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                _status.Text = "Введите время в формате ЧЧ:ММ:СС.";
                 return;
             }
             localDateTime = current.Date.Add(time.ToTimeSpan());
@@ -430,8 +289,7 @@ public sealed class MeasurementCorrectionWindow : Window
 
         if (TimeZoneInfo.Local.IsInvalidTime(localDateTime))
         {
-            SystemDialog.Show(this, "Это местное время не существует из-за перехода на летнее время. Укажите другое время.",
-                Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            _status.Text = "Это местное время не существует из-за перехода на летнее время. Укажите другое время.";
             return;
         }
 
@@ -440,6 +298,7 @@ public sealed class MeasurementCorrectionWindow : Window
 
         try
         {
+            _operationPending = true;
             _applyButton.IsEnabled = false;
             _status.Text = "Отправляю команду на ESP8266 и ожидаю подтверждение от DS3231...";
             var frame = _connection.CreateRtcSetFrame(utc);
@@ -450,7 +309,7 @@ public sealed class MeasurementCorrectionWindow : Window
             await _connection.SendProtocolFrameAsync(frame);
             var response = await _pendingResponse.Task.WaitAsync(TimeSpan.FromSeconds(6));
             var success = response.Payload.TryGetProperty("result", out var result)
-                && result.ValueKind == JsonValueKind.String
+                && result.ValueKind == System.Text.Json.JsonValueKind.String
                 && result.GetString() == "success";
             var message = response.Payload.TryGetProperty("message", out var messageValue)
                 ? messageValue.GetString()
@@ -472,6 +331,101 @@ public sealed class MeasurementCorrectionWindow : Window
         {
             _pendingResponse = null;
             _pendingRequestId = null;
+            _operationPending = false;
+            RefreshCurrentValue();
+        }
+    }
+
+    private async Task ApplyMeasurementCorrectionAsync()
+    {
+        if (!ConnectionStatus.TryGetMeasurement(SelectedMeasurementSourceKey, out var measuredValue)
+            || measuredValue <= 0)
+        {
+            _status.Text = "Нет свежего положительного показания выбранного датчика.";
+            return;
+        }
+
+        if (!TryParsePositive(_targetValue.Text, out var referenceValue))
+        {
+            _status.Text = "Введите положительное эталонное значение.";
+            return;
+        }
+
+        if (!ConnectionStatus.TryGetSensorCalibration(
+                SelectedSensorId, out var oldCurrentFactor, out var oldVoltageFactor))
+        {
+            _status.Text = "Не получены действующие коэффициенты выбранного датчика.";
+            return;
+        }
+
+        var newCurrentFactor = oldCurrentFactor;
+        var newVoltageFactor = oldVoltageFactor;
+        if (IsVoltageSelection)
+            newVoltageFactor = oldVoltageFactor * referenceValue / measuredValue;
+        else
+            newCurrentFactor = oldCurrentFactor * referenceValue / measuredValue;
+
+        if (!double.IsFinite(newVoltageFactor) || !double.IsFinite(newCurrentFactor)
+            || newVoltageFactor is < 0.001 or > 99.999
+            || newCurrentFactor is < 0.001 or > 99.999)
+        {
+            _status.Text = "Расчётный коэффициент выходит за допустимый диапазон датчика (0,001–99,999). Проверьте эталонное значение.";
+            return;
+        }
+
+        try
+        {
+            _operationPending = true;
+            _applyButton.IsEnabled = false;
+            _status.Text = "Отправляю коррекцию через коммутатор и шлюз. Жду подтверждение датчика о записи и проверке EEPROM...";
+            var frame = _connection.CreateSensorCalibrationFrame(
+                SelectedSensorId, newCurrentFactor, newVoltageFactor);
+            _pendingCalibrationRequestId = frame.MessageId;
+            _pendingCalibrationResponse = new TaskCompletionSource<ProtocolFrame>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+            await _connection.SendProtocolFrameAsync(frame);
+            var response = await _pendingCalibrationResponse.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            var success = response.Payload.TryGetProperty("result", out var resultValue)
+                && resultValue.ValueKind == System.Text.Json.JsonValueKind.String
+                && resultValue.GetString() == "success";
+            var message = response.Payload.TryGetProperty("message", out var messageValue)
+                ? messageValue.GetString()
+                : null;
+
+            if (success)
+            {
+                if (response.Payload.TryGetProperty("sensor_id", out var idValue)
+                    && idValue.TryGetInt32(out var sensorId)
+                    && response.Payload.TryGetProperty("current_factor", out var currentFactorValue)
+                    && currentFactorValue.TryGetDouble(out var confirmedCurrentFactor)
+                    && response.Payload.TryGetProperty("voltage_factor", out var voltageFactorValue)
+                    && voltageFactorValue.TryGetDouble(out var confirmedVoltageFactor))
+                {
+                    ConnectionStatus.SetSensorCalibration(sensorId, confirmedCurrentFactor, confirmedVoltageFactor);
+                }
+                _status.Text = "Датчик подтвердил запись коэффициентов в EEPROM и проверку повторным чтением. " +
+                    (message ?? "Коррекция сохранена.");
+            }
+            else
+            {
+                _status.Text = "Датчик не подтвердил сохранение коррекции: " +
+                    (message ?? "неизвестная ошибка");
+            }
+        }
+        catch (TimeoutException)
+        {
+            _status.Text = "За 15 секунд не получено подтверждение датчика. Нельзя считать коррекцию сохранённой.";
+        }
+        catch (Exception exception)
+        {
+            _status.Text = "Не удалось выполнить коррекцию: " + exception.Message;
+        }
+        finally
+        {
+            _pendingCalibrationResponse = null;
+            _pendingCalibrationRequestId = null;
+            _operationPending = false;
             RefreshCurrentValue();
         }
     }
@@ -507,7 +461,7 @@ public sealed class MeasurementCorrectionWindow : Window
     private static bool TryMatchRequest(ProtocolFrame frame, string requestId)
     {
         return frame.Payload.TryGetProperty("request_id", out var requestIdValue)
-            && requestIdValue.ValueKind == JsonValueKind.String
+            && requestIdValue.ValueKind == System.Text.Json.JsonValueKind.String
             && string.Equals(requestIdValue.GetString(), requestId, StringComparison.Ordinal);
     }
 }
