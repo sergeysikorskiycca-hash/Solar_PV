@@ -49,7 +49,7 @@ internal sealed class UserObjectService
     private static readonly HashSet<string> AllowedBackgroundModes = new(StringComparer.Ordinal)
         { "theme", "transparent" };
     private static readonly HashSet<string> AllowedMeasurementSources = new(StringComparer.Ordinal)
-        { MeasurementSourceCatalog.Manual, MeasurementSourceCatalog.RtcTime, MeasurementSourceCatalog.RtcDate };
+        (MeasurementSourceCatalog.Sources.Select(source => source.Key));
 
     private readonly string _objectsRoot;
     private readonly string _metadataRoot;
@@ -105,13 +105,13 @@ internal sealed class UserObjectService
         {
             Id = id,
             Type = "Voltmeter",
-            Name = "Новый вольтметр",
-            Text = "Напряжение",
+            Name = "Новый показатель",
+            Text = "Напряжение — датчик 1",
             Value = "0",
             Unit = "В",
             Measurements = new List<MeasurementDefinition>
             {
-                new() { Value = "0", Unit = "", SourceKey = MeasurementSourceCatalog.RtcTime }
+                new() { Value = "0", Unit = "В", SourceKey = MeasurementSourceCatalog.Sensor1Voltage }
             },
             X = 100,
             Y = 100
@@ -295,8 +295,10 @@ internal sealed class UserObjectService
             var resolvedValue = valueResolver?.Invoke(measurement)
                 ?? (measurement.SourceKey == MeasurementSourceCatalog.Manual ? measurement.Value : "—");
             var value = SecurityElement.Escape(resolvedValue ?? "") ?? "";
-            var unit = SecurityElement.Escape(
-                measurement.SourceKey == MeasurementSourceCatalog.Manual ? measurement.Unit ?? "" : "") ?? "";
+            var displayUnit = MeasurementSourceCatalog.IsManual(measurement.SourceKey)
+                ? measurement.Unit ?? ""
+                : MeasurementSourceCatalog.GetDisplayUnit(measurement.SourceKey);
+            var unit = SecurityElement.Escape(displayUnit) ?? "";
             var readingY = FormatSvgNumber(firstRowTop + lineHeight * (index + 0.72f));
             var unitX = FormatSvgNumber(item.Width - 12);
             body.Append($@"<text x=""12"" y=""{readingY}"" fill=""{foreground}"" font-family=""Segoe UI"" font-size=""{valueFontSize}"" font-weight=""700"">{value}</text>");
