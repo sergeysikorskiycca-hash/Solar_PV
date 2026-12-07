@@ -60,6 +60,16 @@ struct ESPNowOtaCommand {
 struct __attribute__((packed)) ESPNowCalibrationCommand {
   uint8_t command;
   uint8_t sensorId;
+  uint32_t requestToken;
+  float currentFactor;
+  float voltageFactor;
+};
+
+struct __attribute__((packed)) ESPNowCalibrationResponse {
+  uint8_t command;
+  uint8_t sensorId;
+  uint32_t requestToken;
+  uint8_t success;
   float currentFactor;
   float voltageFactor;
 };
@@ -95,6 +105,11 @@ static uint8_t lastOtaCommandSequence = 0xFF;
 static bool calibrationDispatchPending = false;
 static ESPNowCalibrationCommand calibrationDispatch = {};
 static uint8_t lastCalibrationCommandSequence = 0xFF;
+static bool calibrationAwaitingSensorAck = false;
+static uint32_t calibrationRequestReceivedMs = 0;
+static uint32_t calibrationAckDeadlineMs = 0;
+static char calibrationRequestId[65] = {};
+static uint32_t calibrationRequestToken = 0;
 
 static uint32_t protocolCrc32(const uint8_t* bytes, size_t length) {
   uint32_t crc = 0xFFFFFFFFUL;
@@ -242,6 +257,16 @@ static void sendTelemetry(const char* requestId) {
     return;
   }
 
+  JsonArray calibrations = payload.createNestedArray("sensor_calibrations");
+  for (uint8_t i = 0; i < MAX_SENSORS; ++i) {
+    const SensorSlot& sensor = sensors[i];
+    if (!sensorIsFresh(sensor, now)) continue;
+    JsonObject item = calibrations.createNestedObject();
+    item["sensor_id"] = sensor.sensorId;
+    item["current_factor"] = sensor.currentCalibrationX600 / 600.0f;
+    item["voltage_factor"] = sensor.voltageCalibrationX600 / 600.0f;
+  }
+
   payload["request_id"] = requestId ? requestId : "";
   sendProtocolFrame("TELEMETRY", payload.as<JsonVariantConst>());
   ++telemetryFramesSent;
@@ -288,9 +313,24 @@ static void processOtaDispatch() {
 }
 
 static void processCalibrationDispatch() {
-  if (!calibrationDispatchPending || !espNowReady) return;
-
+  if (!espNowReady) return;
   const uint32_t now = millis();
+
+  if (calibrationAwaitingSensorAck && static_cast<int32_t>(now - calibrationAckDeadlineMs) >= 0) {
+    calibrationAwaitingSensorAck = false;
+    sendGatewayResponse(calibrationRequestId, "error", "SENSOR_CALIBRATION_TIMEOUT",
+                        "The sensor did not confirm EEPROM save and verification.");
+    calibrationRequestId[0] = '\0';
+  }
+
+  if (!calibrationDispatchPending) return;
+  if (now - calibrationRequestReceivedMs > 10000UL) {
+    calibrationDispatchPending = false;
+    sendGatewayResponse(calibrationRequestId, "error", "SENSOR_NOT_AVAILABLE",
+                        "The selected sensor did not send fresh telemetry.");
+    calibrationRequestId[0] = '\0';
+    return;
+  }
   if (now - lastCalibrationDispatchMs < 250UL) return;
   lastCalibrationDispatchMs = now;
 
@@ -309,9 +349,10 @@ static void processCalibrationDispatch() {
 
   if (result == 0) {
     calibrationDispatchPending = false;
-    Serial.printf("Calibration command queued to sensor %u (I=%.3f U=%.3f).\n",
-                  sensorId, calibrationDispatch.currentFactor,
-                  calibrationDispatch.voltageFactor);
+    calibrationAwaitingSensorAck = true;
+    calibrationAckDeadlineMs = now + 10000UL;
+    Serial.printf("Calibration command sent to sensor %u; waiting for EEPROM verification.\n",
+                  sensorId);
   } else {
     Serial.printf("Calibration ESP-NOW send error %d; retry pending.\n", result);
   }
@@ -368,14 +409,25 @@ static void handleUartCommand(const char* line) {
       return;
     }
 
+    if (calibrationDispatchPending || calibrationAwaitingSensorAck) {
+      sendGatewayResponse(requestId, "error", "CALIBRATION_BUSY",
+                          "Another sensor calibration is still in progress.");
+      return;
+    }
+
     calibrationDispatch.command = 0x02;
     calibrationDispatch.sensorId = static_cast<uint8_t>(sensorId);
+    calibrationRequestToken = protocolCrc32(
+      reinterpret_cast<const uint8_t*>(requestId), strlen(requestId));
+    if (calibrationRequestToken == 0) calibrationRequestToken = 1;
+    calibrationDispatch.requestToken = calibrationRequestToken;
     calibrationDispatch.currentFactor = currentFactor;
     calibrationDispatch.voltageFactor = voltageFactor;
+    strncpy(calibrationRequestId, requestId, sizeof(calibrationRequestId) - 1);
+    calibrationRequestId[sizeof(calibrationRequestId) - 1] = '\0';
+    calibrationRequestReceivedMs = millis();
     calibrationDispatchPending = true;
     lastCalibrationDispatchMs = 0;
-    sendGatewayResponse(requestId, "success", "",
-                        "Calibration command queued for the selected sensor.");
     return;
   }
 
@@ -417,6 +469,36 @@ static void pollUart() {
 }
 
 static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
+  if (length == sizeof(ESPNowCalibrationResponse)) {
+    ESPNowCalibrationResponse response = {};
+    memcpy(&response, data, sizeof(response));
+    if (response.command != 0x82 || response.sensorId < 1 ||
+        response.sensorId > MAX_SENSORS || !calibrationAwaitingSensorAck ||
+        response.requestToken != calibrationRequestToken ||
+        response.sensorId != calibrationDispatch.sensorId)
+      return;
+
+    calibrationAwaitingSensorAck = false;
+    StaticJsonDocument<512> payload;
+    payload["request_id"] = calibrationRequestId;
+    payload["sensor_id"] = response.sensorId;
+    payload["current_factor"] = response.currentFactor;
+    payload["voltage_factor"] = response.voltageFactor;
+    if (response.success && isfinite(response.currentFactor) &&
+        isfinite(response.voltageFactor)) {
+      payload["result"] = "success";
+      payload["error_code"] = "";
+      payload["message"] = "Sensor confirmed EEPROM save and read-back verification.";
+    } else {
+      payload["result"] = "error";
+      payload["error_code"] = "EEPROM_SAVE_FAILED";
+      payload["message"] = "Sensor failed to save or verify calibration in EEPROM.";
+    }
+    sendProtocolFrame("RESPONSE", payload.as<JsonVariantConst>());
+    calibrationRequestId[0] = '\0';
+    return;
+  }
+
   if (length != sizeof(SensorPacket)) return;
 
   SensorPacket incoming;
