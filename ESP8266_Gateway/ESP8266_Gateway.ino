@@ -311,7 +311,7 @@ static void handleUartCommand(const char* line) {
 
   const char* type = document["type"] | "";
   const char* target = document["device"] | "";
-  const char* requestId = document["id"] | "";
+  const char* requestId = document["payload"]["request_id"] | (document["id"] | "");
   const char* command = document["payload"]["command"] | "";
 
   if (strcmp(target, "esp8266-gateway") != 0 &&
