@@ -33,9 +33,9 @@ static const uint32_t RTC_INTERVAL_MS = 1000;  // DS3231 changes once per second
 static const uint8_t MAX_SENSORS = 2;
 
 // UART link to PC_Communication Wemos D1 mini.
-// Gateway D5/GPIO14 = TX, D6/GPIO12 = RX; 3.3 V logic, common GND.
-static const uint8_t UART_RX_PIN = 12;
-static const uint8_t UART_TX_PIN = 14;
+// Gateway D5/GPIO14 = RX, D6/GPIO12 = TX; crossed TX/RX wiring, 3.3 V logic, common GND.
+static const uint8_t UART_RX_PIN = 14;
+static const uint8_t UART_TX_PIN = 12;
 static const uint32_t UART_BAUD = 19200;
 static const uint32_t UART_FRAME_INTERVAL_MS = 100;
 static const char* PROTOCOL_INVALID_TIMESTAMP = "1970-01-01T00:00:00.0000000Z";
@@ -573,7 +573,7 @@ void setup() {
   Serial.println();
   Serial.println(F("Solar_PV ESP8266 Gateway — ESP-NOW + I2C + UART"));
   pcLink.begin(UART_BAUD);
-  Serial.println(F("UART telemetry link ready: 19200 baud, TX=D5, RX=D6."));
+  Serial.println(F("UART telemetry link ready: 19200 baud, TX=D6, RX=D5."));
 
   Wire.begin(SDA_PIN, SCL_PIN);
   Wire.setClock(50000);
