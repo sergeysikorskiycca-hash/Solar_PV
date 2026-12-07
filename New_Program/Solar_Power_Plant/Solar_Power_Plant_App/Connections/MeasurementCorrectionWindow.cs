@@ -208,6 +208,8 @@ public sealed class MeasurementCorrectionWindow : Window
                 SelectedSensorId, out _, out _);
             _applyButton.IsEnabled = !_operationPending
                 && ConnectionStatus.DeviceIdentified && hasFactors;
+            if (!hasFactors)
+                _status.Text = "Получены показания, но ещё не получены коэффициенты калибровки датчика. Ожидаю телеметрию с коэффициентами из EEPROM.";
         }
         else
         {
