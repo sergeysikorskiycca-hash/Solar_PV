@@ -134,6 +134,11 @@ void handleGatewayFrame(const String& line){
   DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
   payload.set(decoded["payload"]);
   bool quality=false;const String stamp=timestampUtc(quality);
+  // Gateway has no authoritative timestamp for each ESP-NOW sample.
+  // Stamp every relayed measurement from the commutator's own DS3231.
+  JsonArray measurements=payload["measurements"].as<JsonArray>();
+  for(JsonObject measurement:measurements)
+    measurement["timestamp_utc"]=quality?stamp:SPP_RTC_INVALID_TIMESTAMP;
   transmit(createFrame("TELEMETRY",payload.as<JsonVariantConst>(),stamp),InputTransport::Usb,true);
 }
 void sendTime(){
