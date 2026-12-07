@@ -25,7 +25,7 @@ IDENTIFY, IDENTIFICATION_RESPONSE, TIME, DEVICE_STATUS, TELEMETRY, HEARTBEAT, EV
 - IDENTIFY: payload может быть пустым.
 - IDENTIFICATION_RESPONSE: model, firmware_version, protocol_version, capabilities[].
 - TIME: source=DS3231, quality=valid|invalid. При доступном календарном показании передаётся rtc_reading_utc. Только при достоверном времени дополнительно передаётся rtc_utc. Switchboard отправляет TIME не реже раза в секунду. Windows считает показание устаревшим при отсутствии обновлений более 10 секунд.
-- TELEMETRY: measurements[]; каждый элемент содержит sensor_id, kind, value, unit, timestamp_utc, quality, status. Будущие типы измерений не требуют нового типа кадра.
+- TELEMETRY: measurements[]; каждый элемент содержит sensor_id, kind, value, unit, timestamp_utc, quality, status. Для текущих двух датчиков Windows использует kind=voltage (В), current (А) и power (Вт); shunt_voltage (mV) остаётся диагностическим измерением. Будущие типы измерений не требуют нового типа кадра.
 - DEVICE_STATUS: uptime_seconds, wifi_mode, wifi_state, rtc_state, gateway_uart_state, gateway_received_frames, ip, sensor_states[].
 - RESPONSE: request_id, result=success|error|no_data, error_code, message.
 - GATEWAY_RESPONSE: ответ Gateway, переданный Switchboard в Windows; содержит request_id, result, error_code и message.
