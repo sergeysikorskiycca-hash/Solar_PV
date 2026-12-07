@@ -156,7 +156,7 @@ public sealed class MeasurementCorrectionWindow : Window
                     Title, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            localDateTime = date.ToDateTime(TimeOnly.FromDateTime(current));
+            localDateTime = date.ToDateTime(TimeOnly.FromDateTime(current.DateTime));
         }
         else
         {
