@@ -248,8 +248,8 @@ public sealed class MeasurementCorrectionWindow : Window
 
         if (!ConnectionStatus.DeviceIdentified)
             _calibrationStatus.Text = "Сначала подключите контроллер и дождитесь идентификации.";
-        else if (!hasVoltage || !hasCurrent)
-            _calibrationStatus.Text = "Ожидаю свежие показания напряжения и тока выбранного датчика.";
+        else if (!hasVoltage && !hasCurrent)
+            _calibrationStatus.Text = "Ожидаю свежие показания выбранного датчика. Для калибровки достаточно одного измерения — напряжения или тока.";
         else if (!hasFactors)
             _calibrationStatus.Text = "Показания получены. Ожидаю действующие коэффициенты калибровки от датчика.";
         else if (string.IsNullOrWhiteSpace(_calibrationStatus.Text)
