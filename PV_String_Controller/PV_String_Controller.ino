@@ -416,7 +416,7 @@ void loop()
         }
         const uint8_t sendResult = esp_now_send(receiverMac,
             reinterpret_cast<uint8_t*>(&response), sizeof(response));
-        Serial.printf("Calibration result response sent: save=%s, esp_now=%u\\n",
+        Serial.printf("Calibration result response sent: save=%s, esp_now=%u\n",
             saved ? "verified" : "failed", sendResult);
     }
 
