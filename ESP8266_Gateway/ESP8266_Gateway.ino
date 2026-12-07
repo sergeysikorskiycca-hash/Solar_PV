@@ -248,10 +248,15 @@ static void sendTelemetry(const char* requestId) {
 }
 
 static bool addSensorPeer(const SensorSlot& sensor) {
-  if (esp_now_is_peer_exist(sensor.mac)) return true;
-  const int result = esp_now_add_peer(sensor.mac, ESP_NOW_ROLE_COMBO,
+  // ESP8266 Core 3.1.1 exposes the legacy ESP-NOW API with mutable u8*.
+  // Use a local MAC copy: the stored sensor address remains unchanged.
+  uint8_t peerMac[6];
+  memcpy(peerMac, sensor.mac, sizeof(peerMac));
+
+  if (esp_now_is_peer_exist(peerMac)) return true;
+  const int result = esp_now_add_peer(peerMac, ESP_NOW_ROLE_COMBO,
                                       ESP_NOW_CHANNEL, nullptr, 0);
-  return result == 0 || esp_now_is_peer_exist(sensor.mac);
+  return result == 0 || esp_now_is_peer_exist(peerMac);
 }
 
 static void processOtaDispatch() {
