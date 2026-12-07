@@ -205,7 +205,7 @@ static void sendTelemetryUart() {
   json += String(checksum);
   json += '}';
   pcLink.print(json);
-  pcLink.write((uint8_t)'\\n');
+  pcLink.write((uint8_t)'\n');
 }
 
 static uint8_t toBcd(uint8_t value) { return (uint8_t)(((value / 10) << 4) | (value % 10)); }
