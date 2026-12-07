@@ -32,7 +32,7 @@ static const uint32_t FRAME_INTERVAL_MS = 100; // 10 Hz
 static const uint32_t RTC_INTERVAL_MS = 1000;  // DS3231 changes once per second
 static const uint8_t MAX_SENSORS = 2;
 
-// UART link to PC_Communication Wemos D1 mini.
+// UART link to Switchboard Wemos D1 mini.
 // Gateway D5/GPIO14 = RX, D6/GPIO12 = TX; crossed TX/RX wiring, 3.3 V logic, common GND.
 static const uint8_t UART_RX_PIN = 14;
 static const uint8_t UART_TX_PIN = 12;
