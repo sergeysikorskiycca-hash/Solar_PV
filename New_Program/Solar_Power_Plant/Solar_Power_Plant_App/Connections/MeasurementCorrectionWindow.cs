@@ -232,14 +232,6 @@ public sealed class MeasurementCorrectionWindow : Window
             : current.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
     }
 
-    private bool TryGetSelectedMeasurements(out double voltage, out double current)
-    {
-        var prefix = "sensor." + SelectedSensorId.ToString(CultureInfo.InvariantCulture) + ".";
-        var hasVoltage = ConnectionStatus.TryGetMeasurement(prefix + "voltage", out voltage);
-        var hasCurrent = ConnectionStatus.TryGetMeasurement(prefix + "current", out current);
-        return hasVoltage && hasCurrent;
-    }
-
     private void RefreshCalibrationValues()
     {
         var sensorId = SelectedSensorId;
@@ -251,8 +243,8 @@ public sealed class MeasurementCorrectionWindow : Window
 
         var hasFactors = ConnectionStatus.TryGetSensorCalibration(sensorId, out _, out _);
         _calibrateButton.IsEnabled = !_calibrationPending
-            && ConnectionStatus.DeviceIdentified && hasVoltage && hasCurrent && hasFactors
-            && voltage > 0 && current > 0;
+            && ConnectionStatus.DeviceIdentified && hasFactors
+            && ((hasVoltage && voltage > 0) || (hasCurrent && current > 0));
 
         if (!ConnectionStatus.DeviceIdentified)
             _calibrationStatus.Text = "Сначала подключите контроллер и дождитесь идентификации.";
@@ -268,12 +260,12 @@ public sealed class MeasurementCorrectionWindow : Window
     private void SetCalibrationTargetsFromCurrent()
     {
         var prefix = "sensor." + SelectedSensorId.ToString(CultureInfo.InvariantCulture) + ".";
-        if (ConnectionStatus.TryGetMeasurement(prefix + "voltage", out var voltage))
+        if (ConnectionStatus.TryGetMeasurement(prefix + "voltage", out var voltage) && voltage > 0)
             _voltageTarget.Text = voltage.ToString("0.######", CultureInfo.CurrentCulture);
         else
             _voltageTarget.Clear();
 
-        if (ConnectionStatus.TryGetMeasurement(prefix + "current", out var current))
+        if (ConnectionStatus.TryGetMeasurement(prefix + "current", out var current) && current > 0)
             _currentTarget.Text = current.ToString("0.######", CultureInfo.CurrentCulture);
         else
             _currentTarget.Clear();
@@ -293,21 +285,45 @@ public sealed class MeasurementCorrectionWindow : Window
             _calibrationStatus.Text = "Сначала подключите контроллер.";
             return;
         }
-        if (!TryGetSelectedMeasurements(out var measuredVoltage, out var measuredCurrent)
-            || !ConnectionStatus.TryGetSensorCalibration(SelectedSensorId, out var oldCurrentFactor, out var oldVoltageFactor))
+        var prefix = "sensor." + SelectedSensorId.ToString(CultureInfo.InvariantCulture) + ".";
+        var hasVoltage = ConnectionStatus.TryGetMeasurement(prefix + "voltage", out var measuredVoltage);
+        var hasCurrent = ConnectionStatus.TryGetMeasurement(prefix + "current", out var measuredCurrent);
+        if (!ConnectionStatus.TryGetSensorCalibration(SelectedSensorId, out var oldCurrentFactor, out var oldVoltageFactor))
         {
-            _calibrationStatus.Text = "Нет свежих измерений или действующих коэффициентов выбранного датчика.";
-            return;
-        }
-        if (!TryParsePositive(_voltageTarget.Text, out var referenceVoltage)
-            || !TryParsePositive(_currentTarget.Text, out var referenceCurrent))
-        {
-            _calibrationStatus.Text = "Введите положительные эталонные значения напряжения и тока.";
+            _calibrationStatus.Text = "Не получены действующие коэффициенты выбранного датчика.";
             return;
         }
 
-        var newVoltageFactor = oldVoltageFactor * referenceVoltage / measuredVoltage;
-        var newCurrentFactor = oldCurrentFactor * referenceCurrent / measuredCurrent;
+        var calibrateVoltage = !string.IsNullOrWhiteSpace(_voltageTarget.Text);
+        var calibrateCurrent = !string.IsNullOrWhiteSpace(_currentTarget.Text);
+        if (!calibrateVoltage && !calibrateCurrent)
+        {
+            _calibrationStatus.Text = "Введите хотя бы одно эталонное значение — напряжение или ток.";
+            return;
+        }
+
+        var newVoltageFactor = oldVoltageFactor;
+        var newCurrentFactor = oldCurrentFactor;
+        if (calibrateVoltage)
+        {
+            if (!hasVoltage || measuredVoltage <= 0
+                || !TryParsePositive(_voltageTarget.Text, out var referenceVoltage))
+            {
+                _calibrationStatus.Text = "Для коррекции напряжения требуется свежее показание и положительное эталонное значение.";
+                return;
+            }
+            newVoltageFactor = oldVoltageFactor * referenceVoltage / measuredVoltage;
+        }
+        if (calibrateCurrent)
+        {
+            if (!hasCurrent || measuredCurrent <= 0
+                || !TryParsePositive(_currentTarget.Text, out var referenceCurrent))
+            {
+                _calibrationStatus.Text = "Для коррекции тока требуется свежее показание и положительное эталонное значение.";
+                return;
+            }
+            newCurrentFactor = oldCurrentFactor * referenceCurrent / measuredCurrent;
+        }
         if (!double.IsFinite(newVoltageFactor) || !double.IsFinite(newCurrentFactor)
             || newVoltageFactor is < 0.001 or > 99.999
             || newCurrentFactor is < 0.001 or > 99.999)
