@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private SKColor _resizeHandleColor;
     private SceneObjectState? _selectedObject;
     private ConnectionWindow? _connectionWindow;
+    private ConnectionDiagnosticsWindow? _diagnosticsWindow;
     private readonly DispatcherTimer _deviceClockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public MainWindow()
@@ -50,7 +51,11 @@ public partial class MainWindow : Window
             RefreshLiveMeasurementObjects();
         };
         _deviceClockTimer.Start();
-        Closing += (_, _) => _connectionWindow?.Shutdown();
+        Closing += (_, _) =>
+        {
+            _diagnosticsWindow?.Close();
+            _connectionWindow?.Shutdown();
+        };
         Closed += (_, _) =>
         {
             ConnectionStatus.Changed -= ConnectionStatus_Changed;
@@ -805,7 +810,7 @@ public partial class MainWindow : Window
         SystemDialog.Show(this, _projectRoot, "Папка проекта", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private async void ConnectionStatusButton_Click(object sender, RoutedEventArgs e)
+    private ConnectionWindow EnsureConnectionWindow()
     {
         if (_connectionWindow is null)
         {
@@ -813,34 +818,50 @@ public partial class MainWindow : Window
             _connectionWindow.Closed += (_, _) => _connectionWindow = null;
         }
 
+        return _connectionWindow;
+    }
+
+    private async void ConnectionStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        var connection = EnsureConnectionWindow();
+
         // Кнопка индикатора только переключает соединение.
-        // Окно настроек подключений открывается отдельно через меню.
-        await _connectionWindow.ToggleConnectionAsync();
+        // Настройки подключения открываются отдельно через меню или панель диагностики.
+        await connection.ToggleConnectionAsync();
         UpdateConnectionIndicator();
     }
 
     private void Connections_Click(object sender, RoutedEventArgs e)
     {
-        if (_connectionWindow is null)
+        var connection = EnsureConnectionWindow();
+        if (!connection.IsVisible)
+            connection.Show();
+        connection.Activate();
+    }
+
+    private void OpenDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        var connection = EnsureConnectionWindow();
+        if (_diagnosticsWindow is null)
         {
-            _connectionWindow = new ConnectionWindow { Owner = this };
-            _connectionWindow.Closed += (_, _) => _connectionWindow = null;
+            _diagnosticsWindow = new ConnectionDiagnosticsWindow(connection, () =>
+            {
+                if (!connection.IsVisible)
+                    connection.Show();
+                connection.Activate();
+            }) { Owner = this };
+            _diagnosticsWindow.Closed += (_, _) => _diagnosticsWindow = null;
         }
 
-        if (!_connectionWindow.IsVisible)
-            _connectionWindow.Show();
-        _connectionWindow.Activate();
+        if (!_diagnosticsWindow.IsVisible)
+            _diagnosticsWindow.Show();
+        _diagnosticsWindow.Activate();
     }
 
     private void CorrectReadings_Click(object sender, RoutedEventArgs e)
     {
-        if (_connectionWindow is null)
-        {
-            _connectionWindow = new ConnectionWindow { Owner = this };
-            _connectionWindow.Closed += (_, _) => _connectionWindow = null;
-        }
-
-        var window = new MeasurementCorrectionWindow(_connectionWindow) { Owner = this };
+        var connection = EnsureConnectionWindow();
+        var window = new MeasurementCorrectionWindow(connection) { Owner = this };
         window.ShowDialog();
     }
 
