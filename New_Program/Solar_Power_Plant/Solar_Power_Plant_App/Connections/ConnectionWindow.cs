@@ -682,6 +682,7 @@ public sealed class ConnectionWindow : Window
             && !string.Equals(frame.DeviceId, _expectedDeviceId, StringComparison.Ordinal))
         {
             _status.Text = "Получен кадр от другого контроллера; данные проигнорированы.";
+            DiagnosticObserved?.Invoke("Получен кадр от другого контроллера; кадр проигнорирован.");
             return;
         }
 
