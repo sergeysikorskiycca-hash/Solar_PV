@@ -210,7 +210,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
     private void OnFrameReceived(ProtocolFrame frame)
     {
         AddFrameEntry("↓ ПОЛУЧЕНО", frame, outgoing: false);
-        if (frame.Type is "GATEWAY_RESPONSE" or "RESPONSE"
+        if ((frame.Type is "GATEWAY_RESPONSE" or "RESPONSE")
             && _pendingPingResponse is not null
             && _pendingPingRequestId is not null
             && frame.Payload.TryGetProperty("request_id", out var requestIdValue)
