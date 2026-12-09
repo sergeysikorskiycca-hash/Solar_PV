@@ -213,6 +213,17 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
     return;
   }
 
+  if (strcmp(command, "PING") == 0) {
+    StaticJsonDocument<16> extra;
+    if (!sendGatewayCommand("PING", extra.as<JsonVariantConst>(), requestId)) {
+      sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE",
+                   "Не удалось передать запрос PING шлюзу по UART.", source);
+      return;
+    }
+    sendResponse(requestId, true, "", "Запрос PING передан шлюзу. Ожидается ответ Gateway.", source);
+    return;
+  }
+
   sendResponse(requestId, false, "UNSUPPORTED_COMMAND",
                "Эта команда пока не поддерживается прошивкой.", source);
 }
