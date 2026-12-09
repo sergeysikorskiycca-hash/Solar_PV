@@ -20,9 +20,9 @@ public sealed class ConnectionWindow : Window
     private readonly RadioButton _automaticMode;
     private readonly RadioButton _manualMode;
     private readonly ComboBox _portList;
-    private readonly TextBlock _status;
-    private readonly TextBlock _deviceDetails;
-    private readonly TextBlock _connectionState;
+    private readonly TextBox _status;
+    private readonly TextBox _deviceDetails;
+    private readonly TextBox _connectionState;
     private readonly Ellipse _connectionLamp;
     private readonly Button _connectButton;
     private readonly Button _disconnectButton;
@@ -106,12 +106,9 @@ public sealed class ConnectionWindow : Window
             _wifiConnectButton.IsEnabled = _wifiDeviceList.SelectedItem is WifiDeviceAdvertisement;
         _wifiConnectButton.Click += async (_, _) => await ConnectSelectedWifiDeviceAsync();
 
-        _deviceDetails = new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 2, 0, 8),
-            Opacity = 0.85
-        };
+        _deviceDetails = CreateCopyableTextBox();
+        _deviceDetails.Margin = new Thickness(0, 2, 0, 8);
+        _deviceDetails.Opacity = 0.85;
         _connectionLamp = new Ellipse
         {
             Width = 14,
@@ -122,11 +119,9 @@ public sealed class ConnectionWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0)
         };
-        _connectionState = new TextBlock
-        {
-            Text = "Порт не открыт",
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        _connectionState = CreateCopyableTextBox("Порт не открыт");
+        _connectionState.VerticalAlignment = VerticalAlignment.Center;
+        _connectionState.Margin = new Thickness(0, 0, 0, 0);
         var connectionIndicator = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -135,11 +130,9 @@ public sealed class ConnectionWindow : Window
         connectionIndicator.Children.Add(_connectionLamp);
         connectionIndicator.Children.Add(_connectionState);
 
-        _status = new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 6, 0, 0)
-        };
+        _status = CreateCopyableTextBox();
+        _status.Margin = new Thickness(0, 6, 0, 0);
+        _status.MinHeight = 38;
 
         _connectButton = new Button
         {
@@ -243,6 +236,40 @@ public sealed class ConnectionWindow : Window
     {
         _allowClose = true;
         Close();
+    }
+
+    private static TextBox CreateCopyableTextBox(string text = "")
+    {
+        var textBox = new TextBox
+        {
+            Text = text,
+            IsReadOnly = true,
+            IsReadOnlyCaretVisible = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            IsTabStop = true,
+            Focusable = true,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+
+        var menu = new ContextMenu();
+        var copyItem = new MenuItem { Header = "Копировать" };
+        copyItem.Click += (_, _) =>
+        {
+            if (textBox.SelectionLength == 0)
+                textBox.SelectAll();
+            textBox.Copy();
+        };
+        var selectAllItem = new MenuItem { Header = "Выделить всё" };
+        selectAllItem.Click += (_, _) => textBox.SelectAll();
+        menu.Items.Add(copyItem);
+        menu.Items.Add(selectAllItem);
+        textBox.ContextMenu = menu;
+        return textBox;
     }
 
     public ProtocolFrame CreateGatewayPingFrame()
