@@ -14,7 +14,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
     private readonly ComboBox _deviceFilter;
     private readonly Button _sendPingButton;
     private readonly TextBlock _connectionSummary;
-    private readonly ListBox _logList;
+    private readonly TextBox _logTextBox;
     private readonly CheckBox _autoScrollCheckBox;
     private readonly List<LogEntry> _entries = [];
     private readonly DispatcherTimer _refreshTimer;
@@ -109,7 +109,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
         clearLogButton.Click += (_, _) =>
         {
             _entries.Clear();
-            _logList.Items.Clear();
+            _logTextBox.Clear();
         };
 
         var controls = new WrapPanel
@@ -125,23 +125,40 @@ public sealed class ConnectionDiagnosticsView : UserControl
         controls.Children.Add(_autoScrollCheckBox);
         controls.Children.Add(clearLogButton);
 
-        _logList = new ListBox
+        _logTextBox = new TextBox
         {
+            IsReadOnly = true,
+            IsReadOnlyCaretVisible = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
             Background = (System.Windows.Media.Brush)Application.Current.FindResource("SystemSurfaceBackground"),
             Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("SystemSurfaceText"),
-            BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("SystemBorderBrush"),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(7)
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(7),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            AcceptsTab = true
         };
-        ScrollViewer.SetVerticalScrollBarVisibility(_logList, ScrollBarVisibility.Auto);
-        ScrollViewer.SetHorizontalScrollBarVisibility(_logList, ScrollBarVisibility.Disabled);
+        var logContextMenu = new ContextMenu();
+        var copyLogItem = new MenuItem { Header = "Копировать" };
+        copyLogItem.Click += (_, _) =>
+        {
+            if (_logTextBox.SelectionLength == 0)
+                _logTextBox.SelectAll();
+            _logTextBox.Copy();
+        };
+        var selectAllLogItem = new MenuItem { Header = "Выделить всё" };
+        selectAllLogItem.Click += (_, _) => _logTextBox.SelectAll();
+        logContextMenu.Items.Add(copyLogItem);
+        logContextMenu.Items.Add(selectAllLogItem);
+        _logTextBox.ContextMenu = logContextMenu;
 
         var logBorder = new Border
         {
             BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("SystemBorderBrush"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(1),
-            Child = _logList
+            Child = _logTextBox
         };
 
         var content = new DockPanel { Margin = new Thickness(16) };
@@ -312,30 +329,26 @@ public sealed class ConnectionDiagnosticsView : UserControl
 
     private void RefreshLog()
     {
-        if (_logList is null)
+        if (_logTextBox is null)
             return;
 
         var previousOffset = 0d;
+        var previousSelectionStart = _logTextBox.SelectionStart;
+        var previousSelectionLength = _logTextBox.SelectionLength;
         if (_autoScrollCheckBox?.IsChecked != true
-            && FindVisualChild<ScrollViewer>(_logList) is { } currentScrollViewer)
+            && FindVisualChild<ScrollViewer>(_logTextBox) is { } currentScrollViewer)
         {
             previousOffset = currentScrollViewer.VerticalOffset;
         }
 
-        _logList.Items.Clear();
         var filter = _deviceFilter.SelectedItem as string ?? "Все сообщения";
-        foreach (var entry in _entries.Where(item => MatchesFilter(item, filter)))
-        {
-            _logList.Items.Add(new TextBlock
-            {
-                Text = entry.Text,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(2, 3, 2, 7)
-            });
-        }
+        _logTextBox.Text = string.Join(
+            Environment.NewLine + Environment.NewLine,
+            _entries.Where(item => MatchesFilter(item, filter)).Select(item => item.Text));
 
-        if (_logList.Items.Count == 0)
-            return;
+        var selectionStart = Math.Min(previousSelectionStart, _logTextBox.Text.Length);
+        var selectionLength = Math.Min(previousSelectionLength, _logTextBox.Text.Length - selectionStart);
+        _logTextBox.Select(selectionStart, selectionLength);
 
         if (_autoScrollCheckBox?.IsChecked == true)
         {
@@ -345,7 +358,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
-                if (FindVisualChild<ScrollViewer>(_logList) is { } scrollViewer)
+                if (FindVisualChild<ScrollViewer>(_logTextBox) is { } scrollViewer)
                     scrollViewer.ScrollToVerticalOffset(previousOffset);
             }));
         }
@@ -353,8 +366,8 @@ public sealed class ConnectionDiagnosticsView : UserControl
 
     private void ScrollLogToEnd()
     {
-        if (_logList.Items.Count > 0)
-            _logList.ScrollIntoView(_logList.Items[_logList.Items.Count - 1]);
+        _logTextBox.CaretIndex = _logTextBox.Text.Length;
+        _logTextBox.ScrollToEnd();
     }
 
     private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
