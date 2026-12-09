@@ -151,6 +151,7 @@ public sealed class ConnectionDiagnosticsWindow : Window
 
         Closed += (_, _) =>
         {
+            _pendingPingResponse?.TrySetCanceled();
             _refreshTimer.Stop();
             _connection.ProtocolFrameSent -= OnFrameSent;
             _connection.ProtocolFrameObserved -= OnFrameReceived;
@@ -189,6 +190,9 @@ public sealed class ConnectionDiagnosticsWindow : Window
         catch (TimeoutException)
         {
             AddSystemEntry("Тайм-аут PING: коммутатор принял команду, но за 5 секунд ответ Gateway не поступил.");
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception exception)
         {
@@ -252,7 +256,7 @@ public sealed class ConnectionDiagnosticsWindow : Window
 
         var filter = _deviceFilter.SelectedItem as string;
         _sendPingButton.IsEnabled = ConnectionStatus.DeviceIdentified
-            && filter is "Все сообщения" or "Gateway";
+            && (filter is "Все сообщения" or "Gateway");
     }
 
     private void AddFrameEntry(string direction, ProtocolFrame frame, bool outgoing)
@@ -316,7 +320,7 @@ public sealed class ConnectionDiagnosticsWindow : Window
                 || (frame.Type == "COMMAND" && command == "RTC_SET"),
             "Gateway" =>
                 frame.Type is "GATEWAY_RESPONSE" or "RESPONSE"
-                || (frame.Type == "COMMAND" && command is "PING" or "SENSOR_OTA" or "SENSOR_CALIBRATION"),
+                || (frame.Type == "COMMAND" && (command is "PING" or "SENSOR_OTA" or "SENSOR_CALIBRATION")),
             "Датчик 1" => MatchesSensor(frame, 1),
             "Датчик 2" => MatchesSensor(frame, 2),
             _ => true
@@ -335,7 +339,8 @@ public sealed class ConnectionDiagnosticsWindow : Window
         {
             foreach (var measurement in measurements.EnumerateArray())
             {
-                if (measurement.TryGetProperty("sensor_id", out var measurementId)
+                if (measurement.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && measurement.TryGetProperty("sensor_id", out var measurementId)
                     && measurementId.TryGetInt32(out var measurementSensorId)
                     && measurementSensorId == sensorId)
                     return true;
