@@ -29,6 +29,7 @@ public sealed class ConnectionManager : IAsyncDisposable
     public string? DeviceId { get; private set; }
 
     public event Action<ProtocolFrame>? FrameReceived;
+    public event Action<ProtocolFrame>? FrameSent;
     public event Action<string>? Diagnostic;
     public event Action<Exception>? ConnectionFaulted;
 
@@ -53,8 +54,11 @@ public sealed class ConnectionManager : IAsyncDisposable
         }
     }
 
-    public Task SendFrameAsync(ProtocolFrame frame, CancellationToken cancellationToken = default)
-        => _transport.SendAsync(ProtocolFrameCodec.Encode(frame), cancellationToken);
+    public async Task SendFrameAsync(ProtocolFrame frame, CancellationToken cancellationToken = default)
+    {
+        await _transport.SendAsync(ProtocolFrameCodec.Encode(frame), cancellationToken);
+        FrameSent?.Invoke(frame);
+    }
 
     public ProtocolFrame CreateCommandFrame(JsonElement payload)
     {
