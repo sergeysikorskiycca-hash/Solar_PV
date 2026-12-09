@@ -105,10 +105,10 @@ public sealed class ConnectionDiagnosticsView : UserControl
             Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("SystemSurfaceText"),
             BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("SystemBorderBrush"),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(7),
-            ScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            ScrollViewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            Padding = new Thickness(7)
         };
+        ScrollViewer.SetVerticalScrollBarVisibility(_logList, ScrollBarVisibility.Auto);
+        ScrollViewer.SetHorizontalScrollBarVisibility(_logList, ScrollBarVisibility.Disabled);
 
         var logBorder = new Border
         {
