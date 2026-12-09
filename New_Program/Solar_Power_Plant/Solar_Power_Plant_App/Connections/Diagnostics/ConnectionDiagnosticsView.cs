@@ -322,7 +322,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
                 frame.Type is "IDENTIFICATION_RESPONSE" or "TIME" or "DEVICE_STATUS" or "RESPONSE"
                 || (frame.Type == "COMMAND" && command == "RTC_SET"),
             "Gateway" =>
-                frame.Type is "GATEWAY_RESPONSE" or "RESPONSE"
+                frame.Type is "GATEWAY_RESPONSE" or "RESPONSE" or "TELEMETRY"
                 || (frame.Type == "COMMAND" && (command is "PING" or "SENSOR_OTA" or "SENSOR_CALIBRATION")),
             "Датчик 1" => MatchesSensor(frame, 1),
             "Датчик 2" => MatchesSensor(frame, 2),
