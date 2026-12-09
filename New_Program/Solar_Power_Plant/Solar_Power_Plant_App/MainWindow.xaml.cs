@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     private SKColor _resizeHandleColor;
     private SceneObjectState? _selectedObject;
     private ConnectionWindow? _connectionWindow;
-    private ConnectionDiagnosticsWindow? _diagnosticsWindow;
+    private ConnectionDiagnosticsView? _diagnosticsView;
     private readonly DispatcherTimer _deviceClockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public MainWindow()
@@ -53,7 +53,7 @@ public partial class MainWindow : Window
         _deviceClockTimer.Start();
         Closing += (_, _) =>
         {
-            _diagnosticsWindow?.Close();
+            _diagnosticsView?.Dispose();
             _connectionWindow?.Shutdown();
         };
         Closed += (_, _) =>
@@ -842,20 +842,34 @@ public partial class MainWindow : Window
     private void OpenDiagnostics_Click(object sender, RoutedEventArgs e)
     {
         var connection = EnsureConnectionWindow();
-        if (_diagnosticsWindow is null)
+        _diagnosticsView ??= new ConnectionDiagnosticsView(connection, () =>
         {
-            _diagnosticsWindow = new ConnectionDiagnosticsWindow(connection, () =>
-            {
-                if (!connection.IsVisible)
-                    connection.Show();
-                connection.Activate();
-            }) { Owner = this };
-            _diagnosticsWindow.Closed += (_, _) => _diagnosticsWindow = null;
-        }
+            if (!connection.IsVisible)
+                connection.Show();
+            connection.Activate();
+        });
 
-        if (!_diagnosticsWindow.IsVisible)
-            _diagnosticsWindow.Show();
-        _diagnosticsWindow.Activate();
+        ConnectionDiagnosticsHost.Content = _diagnosticsView;
+        SceneCanvas.Visibility = Visibility.Collapsed;
+        ConnectionDiagnosticsHost.Visibility = Visibility.Visible;
+        SceneNavigationPanel.Visibility = Visibility.Collapsed;
+        SceneDivider.Visibility = Visibility.Collapsed;
+        MainContentGrid.ColumnDefinitions[0].Width = new GridLength(0);
+        MainContentGrid.ColumnDefinitions[1].Width = new GridLength(0);
+        MainContentGrid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
+        StatusText.Text = "Связь с устройствами — журнал обмена и диагностика";
+    }
+
+    private void ShowEnergyScheme_Click(object sender, RoutedEventArgs e)
+    {
+        ConnectionDiagnosticsHost.Visibility = Visibility.Collapsed;
+        SceneCanvas.Visibility = Visibility.Visible;
+        SceneNavigationPanel.Visibility = Visibility.Visible;
+        SceneDivider.Visibility = Visibility.Visible;
+        MainContentGrid.ColumnDefinitions[0].Width = new GridLength(260);
+        MainContentGrid.ColumnDefinitions[1].Width = new GridLength(5);
+        MainContentGrid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
+        StatusText.Text = $"Энергетическая схема  |  Объектов: {_sceneObjects.Count}";
     }
 
     private void CorrectReadings_Click(object sender, RoutedEventArgs e)
