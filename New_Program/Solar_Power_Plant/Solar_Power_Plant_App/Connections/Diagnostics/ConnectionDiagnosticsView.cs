@@ -19,7 +19,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
     private TaskCompletionSource<ProtocolFrame>? _pendingPingResponse;
     private string? _pendingPingRequestId;
 
-    public ConnectionDiagnosticsWindow(ConnectionWindow connection, Action openConnectionSettings)
+    public ConnectionDiagnosticsView(ConnectionWindow connection, Action openConnectionSettings)
     {
         _connection = connection;
         _openConnectionSettings = openConnectionSettings;
