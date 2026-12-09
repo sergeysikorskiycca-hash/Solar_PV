@@ -818,7 +818,15 @@ public partial class MainWindow : Window
             _connectionWindow.Closed += (_, _) => _connectionWindow = null;
         }
 
-        return _connectionWindow;
+        var connection = _connectionWindow;
+        _diagnosticsView ??= new ConnectionDiagnosticsView(connection, () =>
+        {
+            if (!connection.IsVisible)
+                connection.Show();
+            connection.Activate();
+        });
+
+        return connection;
     }
 
     private async void ConnectionStatusButton_Click(object sender, RoutedEventArgs e)
@@ -841,14 +849,7 @@ public partial class MainWindow : Window
 
     private void OpenDiagnostics_Click(object sender, RoutedEventArgs e)
     {
-        var connection = EnsureConnectionWindow();
-        _diagnosticsView ??= new ConnectionDiagnosticsView(connection, () =>
-        {
-            if (!connection.IsVisible)
-                connection.Show();
-            connection.Activate();
-        });
-
+        EnsureConnectionWindow();
         ConnectionDiagnosticsHost.Content = _diagnosticsView;
         SceneCanvas.Visibility = Visibility.Collapsed;
         ConnectionDiagnosticsHost.Visibility = Visibility.Visible;
