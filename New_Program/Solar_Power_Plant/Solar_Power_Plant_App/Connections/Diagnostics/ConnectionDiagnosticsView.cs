@@ -178,9 +178,13 @@ public sealed class ConnectionDiagnosticsView : UserControl
             var message = response.Payload.TryGetProperty("message", out var messageValue)
                 ? messageValue.GetString()
                 : null;
-            AddSystemEntry(success
-                ? "Gateway подтвердил связь. " + (message ?? string.Empty)
-                : "Gateway вернул ошибку: " + (message ?? "причина не указана"));
+
+            if (response.Type == "RESPONSE")
+                AddSystemEntry("Коммутатор отклонил PING: " + (message ?? "причина не указана"));
+            else
+                AddSystemEntry(success
+                    ? "Gateway подтвердил связь. " + (message ?? string.Empty)
+                    : "Gateway вернул ошибку: " + (message ?? "причина не указана"));
         }
         catch (TimeoutException)
         {
@@ -206,14 +210,18 @@ public sealed class ConnectionDiagnosticsView : UserControl
     private void OnFrameReceived(ProtocolFrame frame)
     {
         AddFrameEntry("↓ ПОЛУЧЕНО", frame, outgoing: false);
-        if (frame.Type == "GATEWAY_RESPONSE"
+        if (frame.Type is "GATEWAY_RESPONSE" or "RESPONSE"
             && _pendingPingResponse is not null
             && _pendingPingRequestId is not null
             && frame.Payload.TryGetProperty("request_id", out var requestIdValue)
             && requestIdValue.ValueKind == System.Text.Json.JsonValueKind.String
             && string.Equals(requestIdValue.GetString(), _pendingPingRequestId, StringComparison.Ordinal))
         {
-            _pendingPingResponse.TrySetResult(frame);
+            var result = frame.Payload.TryGetProperty("result", out var resultValue)
+                ? resultValue.GetString()
+                : null;
+            if (frame.Type == "GATEWAY_RESPONSE" || result != "success")
+                _pendingPingResponse.TrySetResult(frame);
         }
     }
 
@@ -258,7 +266,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
     {
         var shortId = frame.MessageId.Length > 12 ? frame.MessageId[..12] : frame.MessageId;
         var text = $"{DateTime.Now:HH:mm:ss.fff}  {direction}  {frame.Type}  |  " +
-                   $"устройство: {frame.DeviceId}  |  ID: {shortId}{Environment.NewLine}" +
+                   $"устройство: {frame.DeviceId}  |  seq: {frame.Sequence}  |  ID: {shortId}{Environment.NewLine}" +
                    frame.Payload.GetRawText();
         AddEntry(new LogEntry(text, frame, outgoing));
     }
