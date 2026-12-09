@@ -16,6 +16,8 @@ public sealed class ConnectionDiagnosticsWindow : Window
     private readonly ListBox _logList;
     private readonly List<LogEntry> _entries = [];
     private readonly DispatcherTimer _refreshTimer;
+    private TaskCompletionSource<ProtocolFrame>? _pendingPingResponse;
+    private string? _pendingPingRequestId;
 
     public ConnectionDiagnosticsWindow(ConnectionWindow connection, Action openConnectionSettings)
     {
@@ -159,20 +161,62 @@ public sealed class ConnectionDiagnosticsWindow : Window
 
     private async void SendPing_Click(object sender, RoutedEventArgs e)
     {
+        if (_pendingPingResponse is not null)
+            return;
+
         try
         {
-            await _connection.SendGatewayPingAsync();
-            AddSystemEntry("Запрос PING отправлен через коммутатор. Ожидается ответ Gateway.");
+            var frame = _connection.CreateGatewayPingFrame();
+            _pendingPingRequestId = frame.MessageId;
+            _pendingPingResponse = new TaskCompletionSource<ProtocolFrame>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+            _sendPingButton.IsEnabled = false;
+            await _connection.SendProtocolFrameAsync(frame);
+            AddSystemEntry("Запрос PING отправлен через коммутатор. Ожидаю подтверждение Gateway...");
+
+            var response = await _pendingPingResponse.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var success = response.Payload.TryGetProperty("result", out var resultValue)
+                && resultValue.ValueKind == System.Text.Json.JsonValueKind.String
+                && resultValue.GetString() == "success";
+            var message = response.Payload.TryGetProperty("message", out var messageValue)
+                ? messageValue.GetString()
+                : null;
+            AddSystemEntry(success
+                ? "Gateway подтвердил связь. " + (message ?? string.Empty)
+                : "Gateway вернул ошибку: " + (message ?? "причина не указана"));
+        }
+        catch (TimeoutException)
+        {
+            AddSystemEntry("Тайм-аут PING: коммутатор принял команду, но за 5 секунд ответ Gateway не поступил.");
         }
         catch (Exception exception)
         {
             AddSystemEntry("Не удалось отправить PING: " + exception.Message);
         }
+        finally
+        {
+            _pendingPingResponse = null;
+            _pendingPingRequestId = null;
+            RefreshConnectionSummary();
+        }
     }
 
     private void OnFrameSent(ProtocolFrame frame) => AddFrameEntry("↑ ОТПРАВЛЕНО", frame, outgoing: true);
 
-    private void OnFrameReceived(ProtocolFrame frame) => AddFrameEntry("↓ ПОЛУЧЕНО", frame, outgoing: false);
+    private void OnFrameReceived(ProtocolFrame frame)
+    {
+        AddFrameEntry("↓ ПОЛУЧЕНО", frame, outgoing: false);
+        if (frame.Type == "GATEWAY_RESPONSE"
+            && _pendingPingResponse is not null
+            && _pendingPingRequestId is not null
+            && frame.Payload.TryGetProperty("request_id", out var requestIdValue)
+            && requestIdValue.ValueKind == System.Text.Json.JsonValueKind.String
+            && string.Equals(requestIdValue.GetString(), _pendingPingRequestId, StringComparison.Ordinal))
+        {
+            _pendingPingResponse.TrySetResult(frame);
+        }
+    }
 
     private void OnDiagnostic(string message) => AddSystemEntry(message);
 
