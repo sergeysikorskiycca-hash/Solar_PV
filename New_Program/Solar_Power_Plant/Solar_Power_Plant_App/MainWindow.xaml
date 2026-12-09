@@ -76,10 +76,14 @@
             <DockPanel>
                 <TextBlock Text="Адрес:" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Solar Power Plant  ›  Энергетическая схема  ›"
+                    <TextBlock Text="Solar Power Plant  ›"
                                VerticalAlignment="Center"
                                Margin="5,0,8,0"
                                Foreground="{DynamicResource SystemNavigationText}"/>
+                    <Button Content="Энергетическая схема"
+                            Click="ShowEnergyScheme_Click"
+                            Padding="8,3"/>
+                    <TextBlock Text="›" VerticalAlignment="Center" Margin="4,0"/>
                     <Button Content="Связь с устройствами"
                             Click="OpenDiagnostics_Click"
                             Padding="8,3"
@@ -96,14 +100,15 @@
             </StatusBarItem>
         </StatusBar>
 
-        <Grid>
+        <Grid x:Name="MainContentGrid">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="260"/>
                 <ColumnDefinition Width="5"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0"
+            <Border x:Name="SceneNavigationPanel"
+                    Grid.Column="0"
                     Background="{DynamicResource SystemNavigationBackground}"
                     BorderBrush="{DynamicResource SystemBorderBrush}"
                     BorderThickness="0,0,1,0"
@@ -163,18 +168,23 @@
                 </DockPanel>
             </Border>
 
-            <Border Grid.Column="1" Background="{DynamicResource SystemBorderBrush}"/>
+            <Border x:Name="SceneDivider" Grid.Column="1" Background="{DynamicResource SystemBorderBrush}"/>
 
             <Border Grid.Column="2"
                     Background="{DynamicResource SystemWorkspaceBackground}"
                     ClipToBounds="True">
-                <skia:SKElement x:Name="SceneCanvas"
-                                PaintSurface="SceneCanvas_PaintSurface"
-                                MouseLeftButtonDown="SceneCanvas_MouseLeftButtonDown"
-                                MouseMove="SceneCanvas_MouseMove"
-                                MouseLeftButtonUp="SceneCanvas_MouseLeftButtonUp"
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Stretch"/>
+                <Grid>
+                    <skia:SKElement x:Name="SceneCanvas"
+                                    PaintSurface="SceneCanvas_PaintSurface"
+                                    MouseLeftButtonDown="SceneCanvas_MouseLeftButtonDown"
+                                    MouseMove="SceneCanvas_MouseMove"
+                                    MouseLeftButtonUp="SceneCanvas_MouseLeftButtonUp"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"/>
+                    <ContentControl x:Name="ConnectionDiagnosticsHost"
+                                    Visibility="Collapsed"
+                                    Background="{DynamicResource SystemWindowBackground}"/>
+                </Grid>
             </Border>
         </Grid>
     </DockPanel>
