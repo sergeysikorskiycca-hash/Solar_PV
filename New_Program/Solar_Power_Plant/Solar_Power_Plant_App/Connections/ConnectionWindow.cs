@@ -245,14 +245,13 @@ public sealed class ConnectionWindow : Window
         Close();
     }
 
-    public async Task SendGatewayPingAsync()
+    public ProtocolFrame CreateGatewayPingFrame()
     {
         if (_connectionManager is null || !ConnectionStatus.DeviceIdentified)
             throw new InvalidOperationException("Сначала подключитесь и дождитесь идентификации коммутатора.");
 
         var payload = JsonSerializer.SerializeToElement(new { command = "PING" });
-        var frame = _connectionManager.CreateCommandFrame(payload);
-        await SendProtocolFrameAsync(frame);
+        return _connectionManager.CreateCommandFrame(payload);
     }
 
     public void ReportDiagnostic(string message)
