@@ -75,13 +75,16 @@
                 Padding="7,5">
             <DockPanel>
                 <TextBlock Text="Адрес:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBox Text="Solar Power Plant  ›  Энергетическая схема"
-                         IsReadOnly="True"
-                         BorderThickness="1"
-                         Padding="5,3"
-                         Background="{DynamicResource SystemNavigationBackground}"
-                         Foreground="{DynamicResource SystemNavigationText}"
-                         BorderBrush="{DynamicResource SystemBorderBrush}"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Solar Power Plant  ›  Энергетическая схема  ›"
+                               VerticalAlignment="Center"
+                               Margin="5,0,8,0"
+                               Foreground="{DynamicResource SystemNavigationText}"/>
+                    <Button Content="Связь с устройствами"
+                            Click="OpenDiagnostics_Click"
+                            Padding="8,3"
+                            ToolTip="Открыть журнал обмена с коммутатором, Gateway и измерительными датчиками"/>
+                </StackPanel>
             </DockPanel>
         </Border>
 
