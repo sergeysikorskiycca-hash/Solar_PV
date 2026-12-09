@@ -54,6 +54,25 @@ struct SensorPacket {
   uint32_t packetNumber;
 };
 
+// Previous sensor firmware packet (before full-precision factors were added).
+// Keep this layout unchanged so existing sensor boards remain compatible.
+struct LegacySensorPacket {
+  char name[20];
+  uint8_t sensorId;
+  float voltage;
+  float current;
+  float power;
+  float shuntVoltage;
+  uint16_t currentCalibrationX600;
+  uint16_t voltageCalibrationX600;
+  uint32_t packetNumber;
+};
+
+static_assert(sizeof(LegacySensorPacket) == 48,
+              "Legacy ESP-NOW sensor packet layout changed");
+static_assert(sizeof(SensorPacket) == 56,
+              "Current ESP-NOW sensor packet layout changed");
+
 struct ESPNowOtaCommand {
   uint8_t command;
   uint8_t sensorId;
@@ -520,10 +539,28 @@ static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
     return;
   }
 
-  if (length != sizeof(SensorPacket)) return;
-
-  SensorPacket incoming;
-  memcpy(&incoming, data, sizeof(incoming));
+  SensorPacket incoming = {};
+  if (length == sizeof(SensorPacket)) {
+    // Current sensor firmware: full-precision calibration factors.
+    memcpy(&incoming, data, sizeof(incoming));
+  } else if (length == sizeof(LegacySensorPacket)) {
+    // Older sensor firmware: calibration factors are stored as factor * 600.
+    LegacySensorPacket legacy = {};
+    memcpy(&legacy, data, sizeof(legacy));
+    memcpy(incoming.name, legacy.name, sizeof(incoming.name));
+    incoming.sensorId = legacy.sensorId;
+    incoming.voltage = legacy.voltage;
+    incoming.current = legacy.current;
+    incoming.power = legacy.power;
+    incoming.shuntVoltage = legacy.shuntVoltage;
+    incoming.currentCalibrationX600 = legacy.currentCalibrationX600;
+    incoming.voltageCalibrationX600 = legacy.voltageCalibrationX600;
+    incoming.currentCalibration = legacy.currentCalibrationX600 / 600.0f;
+    incoming.voltageCalibration = legacy.voltageCalibrationX600 / 600.0f;
+    incoming.packetNumber = legacy.packetNumber;
+  } else {
+    return;
+  }
 
   if (incoming.sensorId < 1 || incoming.sensorId > MAX_SENSORS ||
       !isfinite(incoming.voltage) || !isfinite(incoming.current) ||
