@@ -327,10 +327,12 @@ public sealed class MeasurementCorrectionWindow : Window
         catch (TimeoutException)
         {
             _status.Text = "Ответ ESP8266 не получен за 6 секунд. Проверьте соединение и RTC.";
+            _connection.ReportDiagnostic("Тайм-аут RTC_SET: за 6 секунд не получено подтверждение записи и повторного чтения DS3231.");
         }
         catch (Exception exception)
         {
             _status.Text = "Не удалось отправить команду: " + exception.Message;
+            _connection.ReportDiagnostic("Ошибка RTC_SET: " + exception.Message);
         }
         finally
         {
