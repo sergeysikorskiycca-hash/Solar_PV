@@ -52,7 +52,7 @@ Gateway проверяет размер, JSON, версию, адрес назн
 
 Дополнительные команды через тот же UART:
 
-- `PING` — проверка доступности Gateway.
+- `PING` — проверка доступности Gateway. Windows может отправить `COMMAND/PING` коммутатору; коммутатор передаёт запрос Gateway по UART и возвращает в Windows промежуточный `RESPONSE` о передаче, затем итоговый `GATEWAY_RESPONSE` с ответом шлюза.
 - `SENSOR_OTA` — payload: sensor_id (1 или 2); Gateway передаёт OTA-команду выбранному датчику по ESP-NOW.
 - `SENSOR_CALIBRATION` — payload: sensor_id, current_factor, voltage_factor; Gateway передаёт коэффициенты выбранному датчику по ESP-NOW. Команда содержит внутренний request token; датчик отвечает только после EEPROM commit и повторного чтения. Gateway возвращает итоговый RESPONSE с исходным request_id и фактическими коэффициентами. До этого подтверждение Switchboard означает только передачу команды шлюзу.
 
