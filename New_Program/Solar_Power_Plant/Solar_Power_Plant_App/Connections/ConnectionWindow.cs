@@ -43,6 +43,8 @@ public sealed class ConnectionWindow : Window
     private TaskCompletionSource<bool>? _identificationCompletion;
 
     public event Action<ProtocolFrame>? ProtocolFrameObserved;
+    public event Action<ProtocolFrame>? ProtocolFrameSent;
+    public event Action<string>? DiagnosticObserved;
 
     public ConnectionWindow()
     {
@@ -241,6 +243,27 @@ public sealed class ConnectionWindow : Window
     {
         _allowClose = true;
         Close();
+    }
+
+    public async Task SendGatewayPingAsync()
+    {
+        if (_connectionManager is null || !ConnectionStatus.DeviceIdentified)
+            throw new InvalidOperationException("Сначала подключитесь и дождитесь идентификации коммутатора.");
+
+        var payload = JsonSerializer.SerializeToElement(new { command = "PING" });
+        var frame = _connectionManager.CreateCommandFrame(payload);
+        await SendProtocolFrameAsync(frame);
+    }
+
+    public void ReportDiagnostic(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+
+        if (Dispatcher.CheckAccess())
+            DiagnosticObserved?.Invoke(message);
+        else
+            Dispatcher.BeginInvoke(new Action(() => DiagnosticObserved?.Invoke(message)));
     }
 
     public ProtocolFrame CreateRtcSetFrame(DateTimeOffset utcTime)
@@ -537,10 +560,17 @@ public sealed class ConnectionWindow : Window
         var connection = new UsbSerialConnection(selected.PortName);
         var manager = new ConnectionManager(connection);
         manager.FrameReceived += frame => Dispatcher.BeginInvoke(new Action(() => ProcessProtocolFrame(frame)));
+        manager.FrameSent += frame => Dispatcher.BeginInvoke(new Action(() => ProtocolFrameSent?.Invoke(frame)));
         manager.Diagnostic += message => Dispatcher.BeginInvoke(new Action(() =>
-            _status.Text = $"Отклонён кадр протокола: {message}"));
+        {
+            _status.Text = $"Отклонён кадр протокола: {message}";
+            DiagnosticObserved?.Invoke("Ошибка протокола: " + message);
+        }));
         manager.ConnectionFaulted += exception => Dispatcher.BeginInvoke(new Action(() =>
-            _ = DisconnectAsync($"Ошибка USB транспорта: {exception.Message}", failed: true)));
+        {
+            DiagnosticObserved?.Invoke("Ошибка USB транспорта: " + exception.Message);
+            _ = DisconnectAsync($"Ошибка USB транспорта: {exception.Message}", failed: true);
+        }));
 
         _connection = connection;
         _connectionManager = manager;
@@ -607,10 +637,17 @@ public sealed class ConnectionWindow : Window
         var connection = new WifiTcpConnection(selected.Address, selected.TcpPort);
         var manager = new ConnectionManager(connection);
         manager.FrameReceived += frame => Dispatcher.BeginInvoke(new Action(() => ProcessProtocolFrame(frame)));
+        manager.FrameSent += frame => Dispatcher.BeginInvoke(new Action(() => ProtocolFrameSent?.Invoke(frame)));
         manager.Diagnostic += message => Dispatcher.BeginInvoke(new Action(() =>
-            _status.Text = $"Отклонён кадр протокола: {message}"));
+        {
+            _status.Text = $"Отклонён кадр протокола: {message}";
+            DiagnosticObserved?.Invoke("Ошибка протокола: " + message);
+        }));
         manager.ConnectionFaulted += exception => Dispatcher.BeginInvoke(new Action(() =>
-            _ = DisconnectAsync($"Потеряно Wi-Fi соединение: {exception.Message}", failed: true)));
+        {
+            DiagnosticObserved?.Invoke("Потеряно Wi-Fi соединение: " + exception.Message);
+            _ = DisconnectAsync($"Потеряно Wi-Fi соединение: {exception.Message}", failed: true);
+        }));
 
         _connectionManager = manager;
         _activeEndpoint = selected.Address.ToString();
