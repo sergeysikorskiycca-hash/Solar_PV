@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using System.Windows.Media;
 using SolarPowerPlant.Connections.Core;
 using SolarPowerPlant.Connections.Protocol;
 
@@ -14,6 +15,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
     private readonly Button _sendPingButton;
     private readonly TextBlock _connectionSummary;
     private readonly ListBox _logList;
+    private readonly CheckBox _autoScrollCheckBox;
     private readonly List<LogEntry> _entries = [];
     private readonly DispatcherTimer _refreshTimer;
     private TaskCompletionSource<ProtocolFrame>? _pendingPingResponse;
@@ -88,6 +90,28 @@ public sealed class ConnectionDiagnosticsView : UserControl
         };
         _sendPingButton.Click += SendPing_Click;
 
+        _autoScrollCheckBox = new CheckBox
+        {
+            Content = "Автопрокрутка",
+            IsChecked = true,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(14, 0, 12, 0)
+        };
+        _autoScrollCheckBox.Checked += (_, _) => ScrollLogToEnd();
+
+        var clearLogButton = new Button
+        {
+            Content = "Очистить журнал",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(0, 0, 10, 0),
+            ToolTip = "Удалить все текущие записи из журнала диагностики"
+        };
+        clearLogButton.Click += (_, _) =>
+        {
+            _entries.Clear();
+            _logList.Items.Clear();
+        };
+
         var controls = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
@@ -98,6 +122,8 @@ public sealed class ConnectionDiagnosticsView : UserControl
         controls.Children.Add(commandLabel);
         controls.Children.Add(commandList);
         controls.Children.Add(_sendPingButton);
+        controls.Children.Add(_autoScrollCheckBox);
+        controls.Children.Add(clearLogButton);
 
         _logList = new ListBox
         {
@@ -289,6 +315,13 @@ public sealed class ConnectionDiagnosticsView : UserControl
         if (_logList is null)
             return;
 
+        var previousOffset = 0d;
+        if (_autoScrollCheckBox?.IsChecked != true
+            && FindVisualChild<ScrollViewer>(_logList) is { } currentScrollViewer)
+        {
+            previousOffset = currentScrollViewer.VerticalOffset;
+        }
+
         _logList.Items.Clear();
         var filter = _deviceFilter.SelectedItem as string ?? "Все сообщения";
         foreach (var entry in _entries.Where(item => MatchesFilter(item, filter)))
@@ -301,8 +334,43 @@ public sealed class ConnectionDiagnosticsView : UserControl
             });
         }
 
+        if (_logList.Items.Count == 0)
+            return;
+
+        if (_autoScrollCheckBox?.IsChecked == true)
+        {
+            ScrollLogToEnd();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                if (FindVisualChild<ScrollViewer>(_logList) is { } scrollViewer)
+                    scrollViewer.ScrollToVerticalOffset(previousOffset);
+            }));
+        }
+    }
+
+    private void ScrollLogToEnd()
+    {
         if (_logList.Items.Count > 0)
             _logList.ScrollIntoView(_logList.Items[_logList.Items.Count - 1]);
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        var childCount = VisualTreeHelper.GetChildrenCount(parent);
+        for (var index = 0; index < childCount; index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T result)
+                return result;
+
+            if (FindVisualChild<T>(child) is { } descendant)
+                return descendant;
+        }
+
+        return null;
     }
 
     private static bool MatchesFilter(LogEntry entry, string filter)
