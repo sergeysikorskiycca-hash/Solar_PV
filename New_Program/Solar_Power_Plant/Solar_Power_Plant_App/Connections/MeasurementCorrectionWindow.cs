@@ -421,10 +421,14 @@ public sealed class MeasurementCorrectionWindow : Window
         catch (TimeoutException)
         {
             _status.Text = "За 15 секунд не получено подтверждение датчика. Нельзя считать коррекцию сохранённой.";
+            _connection.ReportDiagnostic(
+                $"Тайм-аут SENSOR_CALIBRATION: датчик {SelectedSensorId}, запрос {_pendingCalibrationRequestId}. " +
+                "За 15 секунд не получено сквозное подтверждение записи EEPROM.");
         }
         catch (Exception exception)
         {
             _status.Text = "Не удалось выполнить коррекцию: " + exception.Message;
+            _connection.ReportDiagnostic("Ошибка SENSOR_CALIBRATION: " + exception.Message);
         }
         finally
         {
