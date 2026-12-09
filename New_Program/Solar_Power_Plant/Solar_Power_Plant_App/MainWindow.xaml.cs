@@ -818,7 +818,7 @@ public partial class MainWindow : Window
             _connectionWindow.Closed += (_, _) => _connectionWindow = null;
         }
 
-        var connection = _connectionWindow;
+        var connection = _connectionWindow!;
         _diagnosticsView ??= new ConnectionDiagnosticsView(connection, () =>
         {
             if (!connection.IsVisible)
@@ -850,7 +850,7 @@ public partial class MainWindow : Window
     private void OpenDiagnostics_Click(object sender, RoutedEventArgs e)
     {
         EnsureConnectionWindow();
-        ConnectionDiagnosticsHost.Content = _diagnosticsView;
+        ConnectionDiagnosticsHost.Content = _diagnosticsView!;
         SceneCanvas.Visibility = Visibility.Collapsed;
         ConnectionDiagnosticsHost.Visibility = Visibility.Visible;
         SceneNavigationPanel.Visibility = Visibility.Collapsed;
