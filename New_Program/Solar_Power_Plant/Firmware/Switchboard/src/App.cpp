@@ -151,12 +151,16 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
                  "Не указаны ID сообщения или команда.", source);
     return;
   }
-  if (wasCommandHandled(messageId)) {
+  const bool repeatedRequest = wasCommandHandled(messageId);
+  // SENSOR_CALIBRATION retries deliberately reuse the original request ID.
+  // Forward them to Gateway so the sensor can return its persisted result
+  // without applying the same calibration twice.
+  if (repeatedRequest && strcmp(command, "SENSOR_CALIBRATION") != 0) {
     sendResponse(requestId, false, "DUPLICATE_REQUEST",
                  "Повторная команда не выполнялась.", source);
     return;
   }
-  rememberCommand(messageId);
+  if (!repeatedRequest) rememberCommand(messageId);
 
   if (strcmp(command, "RTC_SET") == 0) {
     const char* utc = decoded["payload"]["utc"] | "";
