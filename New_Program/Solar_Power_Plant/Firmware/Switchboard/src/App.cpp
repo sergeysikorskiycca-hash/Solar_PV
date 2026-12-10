@@ -373,6 +373,7 @@ void sendStatus() {
   payload["wifi_state"] = wifiMode() == "AP" ? "connected" :
     (router.isConnected() ? "connected" : "disconnected");
   payload["rtc_state"] = rtc.isAvailable() ? (quality ? "valid" : "unverified") : "unavailable";
+  payload["gateway_enabled"] = gatewayCommunicationEnabled;
   payload["gateway_uart_state"] = !gatewayCommunicationEnabled ? "disabled" :
     (!gatewayUart.isStarted() ? "unavailable" :
       (gatewayUart.hasRecentData(3000UL) ? "connected" : "waiting"));
