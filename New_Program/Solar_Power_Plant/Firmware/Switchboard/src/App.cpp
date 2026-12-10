@@ -295,6 +295,7 @@ void handleGatewayFrame(const String& line) {
 
   const char* sourceDevice = decoded["device"] | "";
   if (strcmp(sourceDevice, "esp8266-gateway") != 0) return;
+  gatewayUart.markValidFrame();
 
   bool quality = false;
   const String stamp = timestampUtc(quality);
