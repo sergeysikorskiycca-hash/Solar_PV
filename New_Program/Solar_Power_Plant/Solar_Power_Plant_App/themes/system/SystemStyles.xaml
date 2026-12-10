@@ -194,7 +194,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource SystemSurfaceBorder}"/>
     </Style>
     <Style TargetType="{x:Type StatusBar}">
-        <Setter Property="Background" Value="{DynamicResource SystemStatusBackground}"/>
+        <Setter Property="Background" Value="{DynamicResource SystemSurfaceBackground}"/>
         <Setter Property="Foreground" Value="{DynamicResource SystemWindowText}"/>
     </Style>
     <Style TargetType="{x:Type ScrollBar}">
