@@ -10,6 +10,7 @@ public:
   bool send(const String& frame);
   bool isStarted() const;
   bool hasRecentData(uint32_t timeoutMs) const;
+  void markValidFrame();
   uint32_t receivedFrameCount() const;
   uint32_t overflowCount() const;
   uint32_t rejectedFrameCount() const;
@@ -23,6 +24,8 @@ private:
   int8_t _txPin;
   String _line;
   uint32_t _lastRxMs = 0;
+  uint32_t _lastValidFrameMs = 0;
+  uint32_t _validFrames = 0;
   uint32_t _receivedFrames = 0;
   uint32_t _overflowCount = 0;
   uint32_t _rejectedFrames = 0;
