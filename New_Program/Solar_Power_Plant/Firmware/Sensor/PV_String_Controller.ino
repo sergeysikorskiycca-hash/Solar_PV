@@ -28,6 +28,9 @@ extern "C" {
 
 #define ESPNOW_CMD_OTA 0x01
 #define ESPNOW_CMD_CALIBRATION 0x02
+#define ESPNOW_CMD_LINK_CONTROL 0x03
+#define ESPNOW_CMD_LINK_STATUS 0x84
+#define ESPNOW_CMD_LINK_RESPONSE 0x83
 #define EEPROM_MAGIC_V2 0x53484332UL
 #define EEPROM_MAGIC_V3 0x53484333UL
 #define EEPROM_MAGIC 0x53484334UL
@@ -83,17 +86,29 @@ struct SensorData
 struct ESPNowCommand { uint8_t command; uint8_t sensorId; };
 struct __attribute__((packed)) ESPNowCalibrationCommand { uint8_t command; uint8_t sensorId; uint32_t requestToken; float currentFactor; float voltageFactor; };
 struct __attribute__((packed)) ESPNowCalibrationResponse { uint8_t command; uint8_t sensorId; uint32_t requestToken; uint8_t success; float currentFactor; float voltageFactor; };
+struct __attribute__((packed)) ESPNowLinkControlCommand {
+    uint8_t command; uint8_t sensorId; uint32_t requestToken; uint8_t enabled;
+};
+struct __attribute__((packed)) ESPNowLinkControlResponse {
+    uint8_t command; uint8_t sensorId; uint32_t requestToken; uint8_t enabled; uint8_t success;
+};
+struct __attribute__((packed)) ESPNowSensorLinkStatus {
+    uint8_t command; uint8_t sensorId; uint8_t enabled;
+};
 
 SensorData sensorData[SENSOR_COUNT];
 uint32_t packetCounter[SENSOR_COUNT] = {0, 0};
 
 uint32_t lastSensorSendMs = 0;
 uint8_t nextSensorIndex = 0;
+bool sensorTelemetryEnabled[SENSOR_COUNT] = {true, true};
 
 volatile bool otaRequested = false;
 bool otaMode = false;
 static volatile bool calibrationCommandPending = false;
 static ESPNowCalibrationCommand pendingCalibrationCommand = {};
+static volatile bool linkControlCommandPending = false;
+static ESPNowLinkControlCommand pendingLinkControlCommand = {};
 
 
 // Сохраняет коэффициенты обоих каналов в EEPROM.
@@ -347,6 +362,18 @@ void sendSensorData(uint8_t index)
     Serial.print("K="); Serial.print(currentCalibration[index], 3); Serial.print(" KU="); Serial.print(voltageCalibration[index], 3); Serial.print("  Packet=");
     Serial.println(data.packetNumber);
 
+    if (!sensorTelemetryEnabled[index]) {
+        ESPNowSensorLinkStatus status = {};
+        status.command = ESPNOW_CMD_LINK_STATUS;
+        status.sensorId = data.sensorId;
+        status.enabled = 0;
+        const uint8_t sendResult = esp_now_send(receiverMac,
+            reinterpret_cast<uint8_t*>(&status), sizeof(status));
+        Serial.printf("%s telemetry paused; link status sent, ESP-NOW result=%u\n",
+            data.name, sendResult);
+        return;
+    }
+
     uint8_t sendResult = esp_now_send(receiverMac, (uint8_t *)&data, sizeof(data));
     Serial.printf("ESP-NOW SEND RESULT = %d\n", sendResult);
 }
@@ -374,6 +401,17 @@ void receiveCallback(
     uint8_t len
 )
 {
+    if (len == sizeof(ESPNowLinkControlCommand)) {
+        ESPNowLinkControlCommand linkCommand = {};
+        memcpy(&linkCommand, incomingData, sizeof(linkCommand));
+        if (linkCommand.command == ESPNOW_CMD_LINK_CONTROL
+            && linkCommand.sensorId >= 1 && linkCommand.sensorId <= SENSOR_COUNT
+            && linkCommand.requestToken != 0 && linkCommand.enabled <= 1) {
+            pendingLinkControlCommand = linkCommand;
+            linkControlCommandPending = true;
+            return;
+        }
+    }
     if (len == sizeof(ESPNowCalibrationCommand)) {
         ESPNowCalibrationCommand calibration = {};
         memcpy(&calibration, incomingData, sizeof(calibration));
@@ -490,6 +528,30 @@ void setup()
 
 void loop()
 {
+    if (linkControlCommandPending) {
+        ESPNowLinkControlCommand command = {};
+        noInterrupts();
+        command = pendingLinkControlCommand;
+        linkControlCommandPending = false;
+        interrupts();
+
+        const bool valid = command.sensorId >= 1 && command.sensorId <= SENSOR_COUNT
+            && command.requestToken != 0 && command.enabled <= 1;
+        if (valid) sensorTelemetryEnabled[command.sensorId - 1] = command.enabled != 0;
+
+        ESPNowLinkControlResponse response = {};
+        response.command = ESPNOW_CMD_LINK_RESPONSE;
+        response.sensorId = command.sensorId;
+        response.requestToken = command.requestToken;
+        response.enabled = valid ? command.enabled : 0;
+        response.success = valid ? 1 : 0;
+        const uint8_t sendResult = esp_now_send(receiverMac,
+            reinterpret_cast<uint8_t*>(&response), sizeof(response));
+        Serial.printf("Sensor %u telemetry %s; link-control ack=%u, send=%u\n",
+            command.sensorId, valid && command.enabled ? "enabled" :
+            valid ? "disabled" : "rejected", response.success, sendResult);
+    }
+
     if (calibrationCommandPending) {
         ESPNowCalibrationCommand command;
         noInterrupts();
