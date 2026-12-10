@@ -49,6 +49,10 @@ uint32_t lastTimeFrame = 0;
 uint32_t lastStatusFrame = 0;
 uint32_t lastGatewayRequest = 0;
 bool networkStarted = false;
+bool gatewayCommunicationEnabled = true;
+char cachedSensorStates[2][16] = {"unknown", "unknown"};
+bool cachedSensorEnabled[2] = {true, true};
+bool cachedSensorStateKnown[2] = {false, false};
 char handledCommandIds[8][65] = {};
 uint8_t handledCommandIndex = 0;
 
@@ -124,6 +128,7 @@ void rememberCommand(const char* id) {
 
 bool sendGatewayCommand(const char* command, JsonVariantConst extraPayload,
                         const String& requestId) {
+  if (!gatewayCommunicationEnabled) return false;
   StaticJsonDocument<256> payload;
   payload["command"] = command;
   payload["request_id"] = requestId;
@@ -161,6 +166,46 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
     return;
   }
   if (!repeatedRequest) rememberCommand(messageId);
+
+  if (strcmp(command, "GATEWAY_LINK_CONTROL") == 0) {
+    if (!decoded["payload"]["enabled"].is<bool>()) {
+      sendResponse(requestId, false, "INVALID_GATEWAY_LINK_CONTROL",
+                   "Для управления связью Gateway требуется логическое поле enabled.", source);
+      return;
+    }
+    gatewayCommunicationEnabled = decoded["payload"]["enabled"].as<bool>();
+    if (gatewayCommunicationEnabled) {
+      lastGatewayRequest = millis() - 1000UL;
+    }
+    sendResponse(requestId, true, "",
+        gatewayCommunicationEnabled
+            ? "Обмен с Gateway разрешён. Ожидается подтверждённый ответ шлюза."
+            : "Обмен Switchboard ↔ Gateway приостановлен по команде Windows.",
+        source);
+    return;
+  }
+
+  if (strcmp(command, "SENSOR_LINK_CONTROL") == 0) {
+    const int sensorId = decoded["payload"]["sensor_id"] | 0;
+    if (sensorId < 1 || sensorId > 2 ||
+        !decoded["payload"]["enabled"].is<bool>()) {
+      sendResponse(requestId, false, "INVALID_SENSOR_LINK_CONTROL",
+                   "Укажите ID датчика 1 или 2 и логическое поле enabled.", source);
+      return;
+    }
+    StaticJsonDocument<64> extra;
+    extra["sensor_id"] = sensorId;
+    extra["enabled"] = decoded["payload"]["enabled"].as<bool>();
+    if (!sendGatewayCommand("SENSOR_LINK_CONTROL", extra.as<JsonVariantConst>(), requestId)) {
+      sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE",
+                   "Не удалось передать команду управления датчиком шлюзу.", source);
+      return;
+    }
+    sendResponse(requestId, true, "",
+                 "Команда передана шлюзу. Ожидается подтверждение выбранного датчика.",
+                 source);
+    return;
+  }
 
   if (strcmp(command, "RTC_SET") == 0) {
     const char* utc = decoded["payload"]["utc"] | "";
@@ -243,6 +288,7 @@ void handleIncoming(const String& line, InputTransport source) {
 }
 
 void handleGatewayFrame(const String& line) {
+  if (!gatewayCommunicationEnabled) return;
   DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);
   String type;
   if (!ProtocolV1::decode(line, decoded, type)) return;
@@ -258,6 +304,20 @@ void handleGatewayFrame(const String& line) {
 
     DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
     payload.set(decoded["payload"]);
+
+    if (payload["sensor_states"].is<JsonArray>()) {
+      for (JsonObject state : payload["sensor_states"].as<JsonArray>()) {
+        const int sensorId = state["sensor_id"] | 0;
+        const char* stateText = state["state"] | "unknown";
+        if (sensorId < 1 || sensorId > 2) continue;
+        strncpy(cachedSensorStates[sensorId - 1], stateText,
+                sizeof(cachedSensorStates[sensorId - 1]) - 1);
+        cachedSensorStates[sensorId - 1][sizeof(cachedSensorStates[sensorId - 1]) - 1] = '\0';
+        cachedSensorEnabled[sensorId - 1] = state["enabled"] | false;
+        cachedSensorStateKnown[sensorId - 1] = true;
+      }
+    }
+
     JsonArray measurements = payload["measurements"].as<JsonArray>();
     for (JsonObject measurement : measurements) {
       measurement["timestamp_utc"] = quality ? stamp : SPP_RTC_INVALID_TIMESTAMP;
@@ -277,6 +337,7 @@ void handleGatewayFrame(const String& line) {
 }
 
 void sendGatewayTelemetryRequest() {
+  if (!gatewayCommunicationEnabled) return;
   StaticJsonDocument<96> payload;
   payload["command"] = "GET_TELEMETRY";
   bool quality = false;
@@ -312,15 +373,22 @@ void sendStatus() {
   payload["wifi_state"] = wifiMode() == "AP" ? "connected" :
     (router.isConnected() ? "connected" : "disconnected");
   payload["rtc_state"] = rtc.isAvailable() ? (quality ? "valid" : "unverified") : "unavailable";
-  payload["gateway_uart_state"] = !gatewayUart.isStarted() ? "unavailable" :
-    (gatewayUart.hasRecentData(3000UL) ? "connected" : "waiting");
+  payload["gateway_uart_state"] = !gatewayCommunicationEnabled ? "disabled" :
+    (!gatewayUart.isStarted() ? "unavailable" :
+      (gatewayUart.hasRecentData(3000UL) ? "connected" : "waiting"));
   payload["gateway_received_frames"] = gatewayUart.receivedFrameCount();
   payload["gateway_uart_rx_overflows"] = gatewayUart.overflowCount();
   payload["gateway_uart_rejected_frames"] = gatewayUart.rejectedFrameCount();
   payload["gateway_uart_tx_frames"] = gatewayUart.sentFrameCount();
   payload["gateway_uart_tx_failures"] = gatewayUart.sendFailureCount();
   payload["ip"] = currentIp();
-  payload.createNestedArray("sensor_states");
+  JsonArray sensorStates = payload.createNestedArray("sensor_states");
+  for (uint8_t i = 0; i < 2; ++i) {
+    JsonObject state = sensorStates.createNestedObject();
+    state["sensor_id"] = i + 1;
+    state["state"] = cachedSensorStateKnown[i] ? cachedSensorStates[i] : "unknown";
+    state["enabled"] = cachedSensorEnabled[i];
+  }
   transmit(createFrame("DEVICE_STATUS", payload.as<JsonVariantConst>(), stamp),
            InputTransport::Usb, true);
 }
