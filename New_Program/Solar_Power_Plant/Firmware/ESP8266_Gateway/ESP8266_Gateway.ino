@@ -125,7 +125,6 @@ static uint32_t uartRejectedFrameCount = 0;
 static uint32_t uartTxFrameCount = 0;
 static uint32_t uartTxByteCount = 0;
 static uint32_t lastOtaDispatchMs = 0;
-static uint32_t lastCalibrationDispatchMs = 0;
 
 static bool otaDispatchPending = false;
 static uint8_t otaTargetSensorId = 1;
@@ -406,9 +405,6 @@ static void processCalibrationDispatch() {
     calibrationRequestId[0] = '\0';
     return;
   }
-  if (now - lastCalibrationDispatchMs < 250UL) return;
-  lastCalibrationDispatchMs = now;
-
   const uint8_t sensorId = calibrationDispatch.sensorId;
   if (sensorId < 1 || sensorId > MAX_SENSORS) {
     calibrationDispatchPending = false;
@@ -429,7 +425,11 @@ static void processCalibrationDispatch() {
     Serial.printf("Calibration command sent to sensor %u; waiting for EEPROM verification.\n",
                   sensorId);
   } else {
-    Serial.printf("Calibration ESP-NOW send error %d; retry pending.\n", result);
+    calibrationDispatchPending = false;
+    sendGatewayResponse(calibrationRequestId, "error", "ESPNOW_SEND_FAILED",
+                        "Gateway could not submit the calibration command to ESP-NOW.");
+    calibrationRequestId[0] = '\0';
+    Serial.printf("Calibration ESP-NOW send failed once: %d.\\n", result);
   }
 }
 
@@ -503,7 +503,6 @@ static void handleUartCommand(const char* line) {
     calibrationRequestId[sizeof(calibrationRequestId) - 1] = '\0';
     calibrationRequestReceivedMs = millis();
     calibrationDispatchPending = true;
-    lastCalibrationDispatchMs = 0;
     return;
   }
 
