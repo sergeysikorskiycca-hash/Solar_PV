@@ -31,6 +31,9 @@ public sealed class MeasurementCorrectionWindow : Window
     private string? _pendingRequestId;
     private TaskCompletionSource<ProtocolFrame>? _pendingCalibrationResponse;
     private string? _pendingCalibrationRequestId;
+    private ProtocolFrame? _retryCalibrationFrame;
+    private int _retryCalibrationSensorId;
+    private readonly Button _retryCalibrationButton;
     private bool _operationPending;
 
     public MeasurementCorrectionWindow(ConnectionWindow connection)
@@ -91,6 +94,17 @@ public sealed class MeasurementCorrectionWindow : Window
             HorizontalAlignment = HorizontalAlignment.Right
         };
         _applyButton.Click += Apply_Click;
+        _retryCalibrationButton = new Button
+        {
+            Content = "Отправить команду повторно",
+            MinWidth = 210,
+            Padding = new Thickness(12, 6, 12, 6),
+            Margin = new Thickness(0, 8, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Visibility = Visibility.Collapsed,
+            IsEnabled = false
+        };
+        _retryCalibrationButton.Click += RetryCalibration_Click;
 
         var content = new StackPanel { Margin = new Thickness(20) };
         content.Children.Add(new TextBlock
@@ -106,6 +120,7 @@ public sealed class MeasurementCorrectionWindow : Window
         content.Children.Add(_targetValue);
         content.Children.Add(_status);
         content.Children.Add(_applyButton);
+        content.Children.Add(_retryCalibrationButton);
         Content = content;
 
         _connection.ProtocolFrameObserved += OnProtocolFrame;
@@ -350,6 +365,12 @@ public sealed class MeasurementCorrectionWindow : Window
 
     private async Task ApplyMeasurementCorrectionAsync()
     {
+        if (_retryCalibrationFrame is not null)
+        {
+            _status.Text = "Сначала завершите предыдущую операцию: для неё доступна повторная отправка с тем же request_id.";
+            return;
+        }
+
         if (!ConnectionStatus.TryGetMeasurement(SelectedMeasurementSourceKey, out var measuredValue)
             || !double.IsFinite(measuredValue) || measuredValue == 0)
         {
@@ -398,21 +419,60 @@ public sealed class MeasurementCorrectionWindow : Window
 
         try
         {
+            _retryCalibrationSensorId = SelectedSensorId;
+            _retryCalibrationFrame = _connection.CreateSensorCalibrationFrame(
+                _retryCalibrationSensorId, newCurrentFactor, newVoltageFactor);
+            await SendCalibrationFrameAsync(isRetry: false);
+        }
+        catch (Exception exception)
+        {
+            _status.Text = "Не удалось подготовить команду коррекции: " + exception.Message;
+            _connection.ReportDiagnostic("Ошибка подготовки SENSOR_CALIBRATION: " + exception.Message);
+            _retryCalibrationFrame = null;
+            UpdateRetryCalibrationButton();
+        }
+    }
+
+    private async void RetryCalibration_Click(object sender, RoutedEventArgs e)
+    {
+        if (_retryCalibrationFrame is null || _operationPending)
+            return;
+
+        if (!ConnectionStatus.DeviceIdentified)
+        {
+            _status.Text = "Для повторной отправки сначала восстановите соединение с коммутатором.";
+            return;
+        }
+
+        await SendCalibrationFrameAsync(isRetry: true);
+    }
+
+    private async Task SendCalibrationFrameAsync(bool isRetry)
+    {
+        if (_retryCalibrationFrame is null)
+            return;
+
+        try
+        {
             _operationPending = true;
             _applyButton.IsEnabled = false;
-            _status.Text = "Отправляю коррекцию через коммутатор и шлюз. Жду подтверждение датчика о записи и проверке EEPROM...";
-            var frame = _connection.CreateSensorCalibrationFrame(
-                SelectedSensorId, newCurrentFactor, newVoltageFactor);
-            _pendingCalibrationRequestId = frame.MessageId;
+            _retryCalibrationButton.IsEnabled = false;
+            _retryCalibrationButton.Visibility = Visibility.Collapsed;
+            _status.Text = isRetry
+                ? "Повторно отправляю ту же команду с прежним request_id. Датчик проверит, не была ли эта коррекция уже сохранена..."
+                : "Отправляю коррекцию через коммутатор и шлюз. Жду подтверждение датчика о записи и проверке EEPROM...";
+
+            _pendingCalibrationRequestId = _retryCalibrationFrame.MessageId;
             _pendingCalibrationResponse = new TaskCompletionSource<ProtocolFrame>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
 
-            await _connection.SendProtocolFrameAsync(frame);
+            await _connection.SendProtocolFrameAsync(_retryCalibrationFrame);
             var response = await _pendingCalibrationResponse.Task.WaitAsync(TimeSpan.FromSeconds(15));
             var success = response.Payload.TryGetProperty("result", out var resultValue)
                 && resultValue.ValueKind == System.Text.Json.JsonValueKind.String
                 && resultValue.GetString() == "success";
             var message = response.Payload.TryGetProperty("message", out var messageValue)
+                && messageValue.ValueKind == System.Text.Json.JsonValueKind.String
                 ? messageValue.GetString()
                 : null;
 
@@ -427,34 +487,68 @@ public sealed class MeasurementCorrectionWindow : Window
                 {
                     ConnectionStatus.SetSensorCalibration(sensorId, confirmedCurrentFactor, confirmedVoltageFactor);
                 }
-                _status.Text = "Датчик подтвердил запись коэффициентов в EEPROM и проверку повторным чтением. " +
-                    (message ?? "Коррекция сохранена.");
+
+                _status.Text = "Датчик подтвердил запись коэффициентов в EEPROM и проверку повторным чтением. "
+                    + (message ?? "Коррекция сохранена.");
+                _retryCalibrationFrame = null;
+                _retryCalibrationButton.Visibility = Visibility.Collapsed;
+                _connection.ReportDiagnostic(
+                    $"SENSOR_CALIBRATION успешно завершена для датчика {_retryCalibrationSensorId}; request_id={_pendingCalibrationRequestId}.");
             }
             else
             {
-                _status.Text = "Датчик не подтвердил сохранение коррекции: " +
-                    (message ?? "неизвестная ошибка");
+                var errorCode = response.Payload.TryGetProperty("error_code", out var errorValue)
+                    && errorValue.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? errorValue.GetString()
+                    : null;
+                _status.Text = "Датчик не подтвердил сохранение коррекции: "
+                    + (message ?? errorCode ?? "неизвестная ошибка")
+                    + " Можно отправить ту же команду повторно.";
+                _retryCalibrationButton.Content =
+                    $"Отправить команду повторно (датчик {_retryCalibrationSensorId})";
+                _retryCalibrationButton.Visibility = Visibility.Visible;
+                _connection.ReportDiagnostic(
+                    $"SENSOR_CALIBRATION не подтверждена для датчика {_retryCalibrationSensorId}; request_id={_pendingCalibrationRequestId}; error={errorCode ?? "unknown"}.");
             }
         }
         catch (TimeoutException)
         {
-            _status.Text = "За 15 секунд не получено подтверждение датчика. Нельзя считать коррекцию сохранённой.";
+            _status.Text = "За 15 секунд не получено подтверждение датчика. Нельзя считать коррекцию сохранённой. "
+                + "Можно отправить ту же команду повторно.";
+            _retryCalibrationButton.Content =
+                $"Отправить команду повторно (датчик {_retryCalibrationSensorId})";
+            _retryCalibrationButton.Visibility = Visibility.Visible;
             _connection.ReportDiagnostic(
-                $"Тайм-аут SENSOR_CALIBRATION: датчик {SelectedSensorId}, запрос {_pendingCalibrationRequestId}. " +
-                "За 15 секунд не получено сквозное подтверждение записи EEPROM.");
+                $"Тайм-аут SENSOR_CALIBRATION: датчик {_retryCalibrationSensorId}, запрос {_pendingCalibrationRequestId}. "
+                + "Сквозное подтверждение EEPROM не получено; доступна ручная повторная отправка с тем же request_id.");
         }
         catch (Exception exception)
         {
-            _status.Text = "Не удалось выполнить коррекцию: " + exception.Message;
-            _connection.ReportDiagnostic("Ошибка SENSOR_CALIBRATION: " + exception.Message);
+            _status.Text = "Не удалось выполнить коррекцию: " + exception.Message
+                + " Можно отправить ту же команду повторно.";
+            _retryCalibrationButton.Content =
+                $"Отправить команду повторно (датчик {_retryCalibrationSensorId})";
+            _retryCalibrationButton.Visibility = Visibility.Visible;
+            _connection.ReportDiagnostic(
+                $"Ошибка SENSOR_CALIBRATION: датчик {_retryCalibrationSensorId}, request_id={_pendingCalibrationRequestId}: {exception.Message}");
         }
         finally
         {
             _pendingCalibrationResponse = null;
             _pendingCalibrationRequestId = null;
             _operationPending = false;
+            UpdateRetryCalibrationButton();
             RefreshCurrentValue();
         }
+    }
+
+    private void UpdateRetryCalibrationButton()
+    {
+        _retryCalibrationButton.IsEnabled = !_operationPending
+            && _retryCalibrationFrame is not null
+            && ConnectionStatus.DeviceIdentified;
+        if (_retryCalibrationFrame is null)
+            _retryCalibrationButton.Visibility = Visibility.Collapsed;
     }
 
     private void OnProtocolFrame(ProtocolFrame frame)
