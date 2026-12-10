@@ -874,6 +874,20 @@ public sealed class ConnectionWindow : Window
             }
             _status.Text = $"Получена телеметрия коммутатора: {accepted} измерений.";
         }
+        else if (frame.Type == "GATEWAY_RESPONSE")
+        {
+            if (ConnectionStatus.GatewayCommunicationEnabled != false)
+                ConnectionStatus.SetGatewayLinkState(DeviceLinkState.Connected);
+            var result = frame.Payload.TryGetProperty("result", out var gatewayResultValue)
+                ? gatewayResultValue.GetString()
+                : null;
+            var message = frame.Payload.TryGetProperty("message", out var gatewayMessageValue)
+                ? gatewayMessageValue.GetString()
+                : null;
+            _status.Text = result == "success"
+                ? message ?? "Получен ответ Gateway."
+                : message ?? "Gateway вернул ошибку.";
+        }
         else if (frame.Type == "RESPONSE")
         {
             var result = frame.Payload.TryGetProperty("result", out var resultValue)
