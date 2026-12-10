@@ -303,11 +303,8 @@ void handleGatewayFrame(const String& line) {
     DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
     payload.set(decoded["payload"]);
 
-    JsonArray measurements = payload["measurements"].as<JsonArray>();
-    for (JsonObject measurement : measurements) {
-      measurement["timestamp_utc"] = quality ? stamp : SPP_RTC_INVALID_TIMESTAMP;
-    }
-
+    // The frame timestamp is authoritative for every measurement.
+    // Windows supports this compact representation and legacy per-item timestamps.
     transmit(createFrame("TELEMETRY", payload.as<JsonVariantConst>(), stamp),
              InputTransport::Usb, true);
     return;
