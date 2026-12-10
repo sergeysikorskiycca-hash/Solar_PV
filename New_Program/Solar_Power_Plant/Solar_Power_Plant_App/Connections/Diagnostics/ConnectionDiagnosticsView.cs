@@ -18,6 +18,9 @@ public sealed class ConnectionDiagnosticsView : UserControl
     private readonly CheckBox _autoScrollCheckBox;
     private readonly List<LogEntry> _entries = [];
     private readonly DispatcherTimer _refreshTimer;
+    private readonly DispatcherTimer _logRefreshTimer;
+    private bool _logRefreshPending;
+    private const int MaxLogEntries = 100;
     private TaskCompletionSource<ProtocolFrame>? _pendingPingResponse;
     private string? _pendingPingRequestId;
 
@@ -109,6 +112,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
         clearLogButton.Click += (_, _) =>
         {
             _entries.Clear();
+            _logRefreshPending = false;
             _logTextBox.Clear();
         };
 
@@ -180,6 +184,18 @@ public sealed class ConnectionDiagnosticsView : UserControl
         _refreshTimer.Tick += (_, _) => RefreshConnectionSummary();
         _refreshTimer.Start();
 
+        // Batch log rendering so a burst of incoming frames does not redraw the TextBox per frame.
+        _logRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _logRefreshTimer.Tick += (_, _) =>
+        {
+            if (!_logRefreshPending)
+                return;
+
+            _logRefreshPending = false;
+            RefreshLog();
+        };
+        _logRefreshTimer.Start();
+
         Loaded += (_, _) =>
         {
             RefreshConnectionSummary();
@@ -192,6 +208,7 @@ public sealed class ConnectionDiagnosticsView : UserControl
     {
         _pendingPingResponse?.TrySetCanceled();
         _refreshTimer.Stop();
+        _logRefreshTimer.Stop();
         _connection.ProtocolFrameSent -= OnFrameSent;
         _connection.ProtocolFrameObserved -= OnFrameReceived;
         _connection.DiagnosticObserved -= OnDiagnostic;
@@ -322,15 +339,19 @@ public sealed class ConnectionDiagnosticsView : UserControl
     private void AddEntry(LogEntry entry)
     {
         _entries.Add(entry);
-        if (_entries.Count > 500)
+        if (_entries.Count > MaxLogEntries)
             _entries.RemoveAt(0);
-        RefreshLog();
+
+        // Keep receiving and retaining frames immediately; update the visible log in batches.
+        _logRefreshPending = true;
     }
 
     private void RefreshLog()
     {
         if (_logTextBox is null)
             return;
+
+        _logRefreshPending = false;
 
         var previousOffset = 0d;
         var previousSelectionStart = _logTextBox.SelectionStart;
