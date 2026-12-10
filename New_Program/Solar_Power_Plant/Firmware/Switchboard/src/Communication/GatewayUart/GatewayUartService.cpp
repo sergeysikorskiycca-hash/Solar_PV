@@ -21,7 +21,6 @@ void GatewayUartService::poll(void (*lineHandler)(const String& line)) {
 
     if (c == '\n') {
       if (!_discarding && _line.length()) {
-        _lastRxMs = millis();
         ++_receivedFrames;
         if (lineHandler) lineHandler(_line);
       }
