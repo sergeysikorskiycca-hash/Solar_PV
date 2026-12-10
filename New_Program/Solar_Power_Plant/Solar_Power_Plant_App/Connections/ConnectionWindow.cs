@@ -286,6 +286,7 @@ public sealed class ConnectionWindow : Window
         var response = await SendCommandAndWaitAsync(frame, "RESPONSE", TimeSpan.FromSeconds(5));
         EnsureCommandSucceeded(response, "Коммутатор не подтвердил переключение связи с Gateway.");
 
+        ConnectionStatus.SetGatewayCommunicationEnabled(enabled);
         ConnectionStatus.SetGatewayLinkState(enabled ? DeviceLinkState.Waiting : DeviceLinkState.Disabled);
     }
 
@@ -887,6 +888,13 @@ public sealed class ConnectionWindow : Window
         }
         else if (frame.Type == "DEVICE_STATUS")
         {
+            if (frame.Payload.TryGetProperty("gateway_enabled", out var gatewayEnabledValue)
+                && (gatewayEnabledValue.ValueKind == JsonValueKind.True
+                    || gatewayEnabledValue.ValueKind == JsonValueKind.False))
+            {
+                ConnectionStatus.SetGatewayCommunicationEnabled(gatewayEnabledValue.GetBoolean());
+            }
+
             if (frame.Payload.TryGetProperty("gateway_uart_state", out var gatewayStateValue)
                 && gatewayStateValue.ValueKind == JsonValueKind.String)
             {
