@@ -196,13 +196,17 @@ public partial class MainWindow : Window
         Sensor2StatusButton.ToolTip = GetSensorToolTip(2, ConnectionStatus.GetSensorLinkState(2));
     }
 
-    private static System.Windows.Media.Brush GetDeviceLinkBrush(DeviceLinkState state) => state switch
+    private static System.Windows.Media.Brush GetDeviceLinkBrush(DeviceLinkState state)
     {
-        DeviceLinkState.Connected => System.Windows.Media.Brushes.LimeGreen,
-        DeviceLinkState.Waiting => System.Windows.Media.Brushes.Goldenrod,
-        DeviceLinkState.Disconnected or DeviceLinkState.Failed => System.Windows.Media.Brushes.Firebrick,
-        _ => System.Windows.Media.Brushes.Gray
-    };
+        var resourceKey = state switch
+        {
+            DeviceLinkState.Connected => "SystemStatusBackground",
+            DeviceLinkState.Waiting => "SystemSelectionBackground",
+            DeviceLinkState.Disconnected or DeviceLinkState.Failed => "SystemWindowText",
+            _ => "SystemSurfaceBorder"
+        };
+        return (System.Windows.Media.Brush)Application.Current.FindResource(resourceKey);
+    }
 
     private static string GetGatewayToolTip(DeviceLinkState state) => state switch
     {
