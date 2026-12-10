@@ -429,7 +429,7 @@ static void processCalibrationDispatch() {
     sendGatewayResponse(calibrationRequestId, "error", "ESPNOW_SEND_FAILED",
                         "Gateway could not submit the calibration command to ESP-NOW.");
     calibrationRequestId[0] = '\0';
-    Serial.printf("Calibration ESP-NOW send failed once: %d.\\n", result);
+    Serial.printf("Calibration ESP-NOW send failed once: %d.\n", result);
   }
 }
 
