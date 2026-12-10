@@ -47,6 +47,7 @@ public static class ConnectionStatus
     private static long? _gatewayLastSeenTimestamp;
     private static readonly DeviceLinkState[] _sensorLinkStates =
         [DeviceLinkState.Unknown, DeviceLinkState.Unknown];
+    private static readonly long?[] _sensorLinkReceivedTimestamps = [null, null];
 
     public static event EventHandler? Changed;
     public static string? SelectedPortName => _selectedPortName;
@@ -84,6 +85,8 @@ public static class ConnectionStatus
             _gatewayLastSeenTimestamp = null;
             _sensorLinkStates[0] = DeviceLinkState.Unknown;
             _sensorLinkStates[1] = DeviceLinkState.Unknown;
+            _sensorLinkReceivedTimestamps[0] = null;
+            _sensorLinkReceivedTimestamps[1] = null;
             _measurements.Clear();
             _sensorCalibrations.Clear();
         }
@@ -97,9 +100,17 @@ public static class ConnectionStatus
 
     public static DeviceLinkState GetSensorLinkState(int sensorId)
     {
-        if (sensorId is < 1 or > 2 || _gatewayCommunicationEnabled != true || GatewayLinkState != DeviceLinkState.Connected)
+        if (sensorId is < 1 or > 2 || _gatewayCommunicationEnabled != true
+            || GatewayLinkState != DeviceLinkState.Connected)
             return DeviceLinkState.Unknown;
-        return _sensorLinkStates[sensorId - 1];
+
+        var index = sensorId - 1;
+        var state = _sensorLinkStates[index];
+        if ((state is DeviceLinkState.Connected or DeviceLinkState.Disabled)
+            && _sensorLinkReceivedTimestamps[index] is long receivedAt
+            && Stopwatch.GetElapsedTime(receivedAt) > TimeSpan.FromSeconds(3))
+            return DeviceLinkState.Disconnected;
+        return state;
     }
 
     public static void SetGatewayLinkState(DeviceLinkState state)
@@ -116,6 +127,8 @@ public static class ConnectionStatus
         {
             _sensorLinkStates[0] = DeviceLinkState.Unknown;
             _sensorLinkStates[1] = DeviceLinkState.Unknown;
+            _sensorLinkReceivedTimestamps[0] = null;
+            _sensorLinkReceivedTimestamps[1] = null;
             _measurements.Clear();
             _sensorCalibrations.Clear();
         }
@@ -128,6 +141,7 @@ public static class ConnectionStatus
         if (sensorId is < 1 or > 2)
             return;
         var index = sensorId - 1;
+        _sensorLinkReceivedTimestamps[index] = Stopwatch.GetTimestamp();
         if (_sensorLinkStates[index] == state)
             return;
         _sensorLinkStates[index] = state;
@@ -174,6 +188,8 @@ public static class ConnectionStatus
         _gatewayLastSeenTimestamp = null;
         _sensorLinkStates[0] = DeviceLinkState.Unknown;
         _sensorLinkStates[1] = DeviceLinkState.Unknown;
+        _sensorLinkReceivedTimestamps[0] = null;
+        _sensorLinkReceivedTimestamps[1] = null;
         _state = ConnectionIndicatorState.Connected;
         Changed?.Invoke(null, EventArgs.Empty);
     }
@@ -309,6 +325,8 @@ public static class ConnectionStatus
         _gatewayLastSeenTimestamp = null;
         _sensorLinkStates[0] = DeviceLinkState.Unknown;
         _sensorLinkStates[1] = DeviceLinkState.Unknown;
+        _sensorLinkReceivedTimestamps[0] = null;
+        _sensorLinkReceivedTimestamps[1] = null;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -331,6 +349,8 @@ public static class ConnectionStatus
         _gatewayLastSeenTimestamp = null;
         _sensorLinkStates[0] = DeviceLinkState.Unknown;
         _sensorLinkStates[1] = DeviceLinkState.Unknown;
+        _sensorLinkReceivedTimestamps[0] = null;
+        _sensorLinkReceivedTimestamps[1] = null;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 }
