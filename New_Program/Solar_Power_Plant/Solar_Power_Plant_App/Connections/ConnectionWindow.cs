@@ -885,6 +885,13 @@ public sealed class ConnectionWindow : Window
             var message = frame.Payload.TryGetProperty("message", out var gatewayMessageValue)
                 ? gatewayMessageValue.GetString()
                 : null;
+            if (result == "success"
+                && frame.Payload.TryGetProperty("sensor_id", out var sensorIdValue)
+                && sensorIdValue.TryGetInt32(out var sensorId)
+                && sensorId is >= 1 and <= 2)
+            {
+                ConnectionStatus.SetSensorLinkState(sensorId, DeviceLinkState.Connected);
+            }
             _status.Text = result == "success"
                 ? message ?? "Получен ответ Gateway."
                 : message ?? "Gateway вернул ошибку.";
