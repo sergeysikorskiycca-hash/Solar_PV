@@ -25,7 +25,6 @@
                         Padding="4,3"
                         Margin="0,0,4,0"
                         BorderThickness="0"
-                        Background="Transparent"
                         ToolTip="Нажмите, чтобы подключить или отключить коммутатор">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="ConnectionStatusLamp"
@@ -44,7 +43,6 @@
                         Padding="4,3"
                         Margin="0,0,4,0"
                         BorderThickness="0"
-                        Background="Transparent"
                         ToolTip="Нажмите, чтобы приостановить или восстановить обмен с Gateway">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="GatewayStatusLamp"
@@ -62,7 +60,6 @@
                         Padding="4,3"
                         Margin="0,0,4,0"
                         BorderThickness="0"
-                        Background="Transparent"
                         ToolTip="Нажмите, чтобы отключить или восстановить телеметрию датчика 1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="Sensor1StatusLamp"
@@ -80,7 +77,6 @@
                         Padding="4,3"
                         Margin="0,0,4,0"
                         BorderThickness="0"
-                        Background="Transparent"
                         ToolTip="Нажмите, чтобы отключить или восстановить телеметрию датчика 2">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="Sensor2StatusLamp"
