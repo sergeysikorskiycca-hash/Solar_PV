@@ -842,7 +842,7 @@ public sealed class ConnectionWindow : Window
         else if (frame.Type == "TELEMETRY"
             && ConnectionStatus.DeviceIdentified
             && ConnectionStatus.GatewayCommunicationEnabled != false
-            && TryReadMeasurements(frame.Payload, out var measurements))
+            && TryReadMeasurements(frame.Payload, frame.TimestampUtc, out var measurements))
         {
             ConnectionStatus.SetGatewayLinkState(DeviceLinkState.Connected);
             if (TryReadSensorLinkStates(frame.Payload, out var sensorStates))
@@ -969,7 +969,8 @@ public sealed class ConnectionWindow : Window
         string Quality, string Status, DateTimeOffset TimestampUtc);
 
     private static bool TryReadMeasurements(
-        JsonElement payload, out IReadOnlyList<TelemetryMeasurement> measurements)
+        JsonElement payload, DateTimeOffset frameTimestampUtc,
+        out IReadOnlyList<TelemetryMeasurement> measurements)
     {
         measurements = [];
         if (!payload.TryGetProperty("measurements", out var items)
@@ -993,21 +994,28 @@ public sealed class ConnectionWindow : Window
                 || !item.TryGetProperty("quality", out var qualityValue)
                 || qualityValue.ValueKind != JsonValueKind.String
                 || !item.TryGetProperty("status", out var statusValue)
-                || statusValue.ValueKind != JsonValueKind.String
-                || !item.TryGetProperty("timestamp_utc", out var timestampValue)
-                || timestampValue.ValueKind != JsonValueKind.String)
+                || statusValue.ValueKind != JsonValueKind.String)
                 return false;
 
             var kind = kindValue.GetString()!;
             if (MeasurementSourceCatalog.GetSourceKey(sensorId, kind) is null)
                 continue;
 
-            var timestampText = timestampValue.GetString();
-            if (string.IsNullOrWhiteSpace(timestampText)
-                || !timestampText.EndsWith("Z", StringComparison.Ordinal)
-                || !DateTimeOffset.TryParse(timestampText, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var timestampUtc))
-                return false;
+            // New compact telemetry uses the envelope timestamp for every measurement.
+            // Keep accepting legacy frames that still carry timestamp_utc per item.
+            var timestampUtc = frameTimestampUtc;
+            if (item.TryGetProperty("timestamp_utc", out var timestampValue))
+            {
+                if (timestampValue.ValueKind != JsonValueKind.String)
+                    return false;
+
+                var timestampText = timestampValue.GetString();
+                if (string.IsNullOrWhiteSpace(timestampText)
+                    || !timestampText.EndsWith("Z", StringComparison.Ordinal)
+                    || !DateTimeOffset.TryParse(timestampText, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out timestampUtc))
+                    return false;
+            }
 
             parsed.Add(new TelemetryMeasurement(
                 sensorId, kind, number, unitValue.GetString()!,
