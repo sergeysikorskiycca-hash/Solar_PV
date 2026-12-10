@@ -149,7 +149,7 @@
         </Border>
 
         <StatusBar DockPanel.Dock="Bottom"
-                   Background="{DynamicResource SystemStatusBackground}"
+                   Background="{DynamicResource SystemSurfaceBackground}"
                    Foreground="{DynamicResource SystemStatusText}">
             <StatusBarItem>
                 <TextBlock x:Name="StatusText" Text="Загрузка энергетической схемы..."/>
