@@ -272,6 +272,97 @@ public sealed class ConnectionWindow : Window
         return textBox;
     }
 
+    public async Task SetGatewayLinkEnabledAsync(bool enabled)
+    {
+        if (_connectionManager is null || !ConnectionStatus.DeviceIdentified)
+            throw new InvalidOperationException("Сначала подключитесь к коммутатору.");
+
+        var payload = JsonSerializer.SerializeToElement(new
+        {
+            command = "GATEWAY_LINK_CONTROL",
+            enabled
+        });
+        var frame = _connectionManager.CreateCommandFrame(payload);
+        var response = await SendCommandAndWaitAsync(frame, "RESPONSE", TimeSpan.FromSeconds(5));
+        EnsureCommandSucceeded(response, "Коммутатор не подтвердил переключение связи с Gateway.");
+
+        ConnectionStatus.SetGatewayLinkState(enabled ? DeviceLinkState.Waiting : DeviceLinkState.Disabled);
+    }
+
+    public async Task SetSensorLinkEnabledAsync(int sensorId, bool enabled)
+    {
+        if (sensorId is < 1 or > 2)
+            throw new ArgumentOutOfRangeException(nameof(sensorId));
+        if (_connectionManager is null || !ConnectionStatus.DeviceIdentified)
+            throw new InvalidOperationException("Сначала подключитесь к коммутатору.");
+
+        var payload = JsonSerializer.SerializeToElement(new
+        {
+            command = "SENSOR_LINK_CONTROL",
+            sensor_id = sensorId,
+            enabled
+        });
+        var frame = _connectionManager.CreateCommandFrame(payload);
+        var response = await SendCommandAndWaitAsync(frame, "GATEWAY_RESPONSE", TimeSpan.FromSeconds(8));
+        EnsureCommandSucceeded(response, "Датчик не подтвердил переключение связи.");
+
+        ConnectionStatus.SetSensorLinkState(sensorId,
+            enabled ? DeviceLinkState.Waiting : DeviceLinkState.Disabled);
+    }
+
+    private async Task<ProtocolFrame> SendCommandAndWaitAsync(
+        ProtocolFrame frame, string expectedResponseType, TimeSpan timeout)
+    {
+        var completion = new TaskCompletionSource<ProtocolFrame>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        void Observe(ProtocolFrame observed)
+        {
+            if (!observed.Payload.TryGetProperty("request_id", out var requestIdValue)
+                || requestIdValue.ValueKind != System.Text.Json.JsonValueKind.String
+                || !string.Equals(requestIdValue.GetString(), frame.MessageId, StringComparison.Ordinal))
+                return;
+
+            if (observed.Type == expectedResponseType)
+            {
+                completion.TrySetResult(observed);
+                return;
+            }
+
+            if (observed.Type == "RESPONSE"
+                && observed.Payload.TryGetProperty("result", out var resultValue)
+                && resultValue.ValueKind == System.Text.Json.JsonValueKind.String
+                && resultValue.GetString() != "success")
+                completion.TrySetResult(observed);
+        }
+
+        ProtocolFrameObserved += Observe;
+        try
+        {
+            await SendProtocolFrameAsync(frame);
+            return await completion.Task.WaitAsync(timeout);
+        }
+        finally
+        {
+            ProtocolFrameObserved -= Observe;
+        }
+    }
+
+    private static void EnsureCommandSucceeded(ProtocolFrame response, string fallbackMessage)
+    {
+        var success = response.Payload.TryGetProperty("result", out var resultValue)
+            && resultValue.ValueKind == System.Text.Json.JsonValueKind.String
+            && resultValue.GetString() == "success";
+        if (success)
+            return;
+
+        var message = response.Payload.TryGetProperty("message", out var messageValue)
+            && messageValue.ValueKind == System.Text.Json.JsonValueKind.String
+            ? messageValue.GetString()
+            : null;
+        throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? fallbackMessage : message);
+    }
+
     public ProtocolFrame CreateGatewayPingFrame()
     {
         if (_connectionManager is null || !ConnectionStatus.DeviceIdentified)
@@ -751,6 +842,18 @@ public sealed class ConnectionWindow : Window
             && ConnectionStatus.DeviceIdentified
             && TryReadMeasurements(frame.Payload, out var measurements))
         {
+            ConnectionStatus.SetGatewayLinkState(DeviceLinkState.Connected);
+            if (TryReadSensorLinkStates(frame.Payload, out var sensorStates))
+            {
+                foreach (var sensorState in sensorStates)
+                    ConnectionStatus.SetSensorLinkState(sensorState.SensorId, sensorState.State);
+            }
+            else
+            {
+                foreach (var sensorId in measurements.Select(item => item.SensorId).Distinct())
+                    ConnectionStatus.SetSensorLinkState(sensorId, DeviceLinkState.Connected);
+            }
+
             var accepted = 0;
             foreach (var measurement in measurements)
             {
@@ -784,8 +887,56 @@ public sealed class ConnectionWindow : Window
         }
         else if (frame.Type == "DEVICE_STATUS")
         {
-            _status.Text = "Получено состояние контроллера.";
+            if (frame.Payload.TryGetProperty("gateway_uart_state", out var gatewayStateValue)
+                && gatewayStateValue.ValueKind == JsonValueKind.String)
+            {
+                ConnectionStatus.SetGatewayLinkState(ParseDeviceLinkState(gatewayStateValue.GetString()));
+            }
+
+            if (TryReadSensorLinkStates(frame.Payload, out var sensorStates))
+            {
+                foreach (var sensorState in sensorStates)
+                    ConnectionStatus.SetSensorLinkState(sensorState.SensorId, sensorState.State);
+            }
+            _status.Text = "Получено состояние коммутатора, шлюза и датчиков.";
         }
+    }
+
+    private sealed record SensorLinkState(int SensorId, DeviceLinkState State);
+
+    private static DeviceLinkState ParseDeviceLinkState(string? state) => state switch
+    {
+        "connected" => DeviceLinkState.Connected,
+        "waiting" => DeviceLinkState.Waiting,
+        "disabled" => DeviceLinkState.Disabled,
+        "disconnected" or "unavailable" => DeviceLinkState.Disconnected,
+        _ => DeviceLinkState.Unknown
+    };
+
+    private static bool TryReadSensorLinkStates(
+        JsonElement payload, out IReadOnlyList<SensorLinkState> states)
+    {
+        states = [];
+        if (!payload.TryGetProperty("sensor_states", out var items)
+            || items.ValueKind != JsonValueKind.Array)
+            return false;
+
+        var parsed = new List<SensorLinkState>();
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object
+                || !item.TryGetProperty("sensor_id", out var idValue)
+                || !idValue.TryGetInt32(out var sensorId)
+                || sensorId is < 1 or > 2
+                || !item.TryGetProperty("state", out var stateValue)
+                || stateValue.ValueKind != JsonValueKind.String)
+                continue;
+
+            parsed.Add(new SensorLinkState(sensorId, ParseDeviceLinkState(stateValue.GetString())));
+        }
+
+        states = parsed;
+        return parsed.Count > 0;
     }
 
     private sealed record TelemetryMeasurement(
