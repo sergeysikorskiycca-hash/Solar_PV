@@ -311,6 +311,10 @@ void sendStatus() {
   payload["gateway_uart_state"] = !gatewayUart.isStarted() ? "unavailable" :
     (gatewayUart.hasRecentData(3000UL) ? "connected" : "waiting");
   payload["gateway_received_frames"] = gatewayUart.receivedFrameCount();
+  payload["gateway_uart_rx_overflows"] = gatewayUart.overflowCount();
+  payload["gateway_uart_rejected_frames"] = gatewayUart.rejectedFrameCount();
+  payload["gateway_uart_tx_frames"] = gatewayUart.sentFrameCount();
+  payload["gateway_uart_tx_failures"] = gatewayUart.sendFailureCount();
   payload["ip"] = currentIp();
   payload.createNestedArray("sensor_states");
   transmit(createFrame("DEVICE_STATUS", payload.as<JsonVariantConst>(), stamp),
