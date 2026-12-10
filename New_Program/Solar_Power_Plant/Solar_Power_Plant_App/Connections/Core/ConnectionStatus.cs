@@ -277,6 +277,23 @@ public static class ConnectionStatus
         return true;
     }
 
+    public static bool TryGetMeasurementStatus(string sourceKey, out string quality, out string status)
+    {
+        quality = string.Empty;
+        status = string.Empty;
+        if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
+            || !_measurements.TryGetValue(sourceKey, out var reading))
+            return false;
+
+        var elapsed = Stopwatch.GetElapsedTime(reading.ReceivedTimestamp);
+        if (elapsed < TimeSpan.Zero || elapsed > TimeSpan.FromSeconds(10))
+            return false;
+
+        quality = reading.Quality;
+        status = reading.Status;
+        return true;
+    }
+
     public static void SetSensorCalibration(int sensorId, double currentFactor, double voltageFactor)
     {
         if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
