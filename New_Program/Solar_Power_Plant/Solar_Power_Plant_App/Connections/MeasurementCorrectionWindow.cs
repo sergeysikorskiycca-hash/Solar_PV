@@ -241,11 +241,16 @@ public sealed class MeasurementCorrectionWindow : Window
             _targetValue.Clear();
     }
 
-    private static bool TryParsePositive(string value, out double parsed)
+    private static bool TryParseFiniteNonZero(string value, out double parsed)
     {
         return (double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out parsed)
                 || double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-            && double.IsFinite(parsed) && parsed > 0;
+            && double.IsFinite(parsed) && parsed != 0;
+    }
+
+    private static bool TryParsePositive(string value, out double parsed)
+    {
+        return TryParseFiniteNonZero(value, out parsed) && parsed > 0;
     }
 
     private async void Apply_Click(object sender, RoutedEventArgs e)
@@ -346,15 +351,26 @@ public sealed class MeasurementCorrectionWindow : Window
     private async Task ApplyMeasurementCorrectionAsync()
     {
         if (!ConnectionStatus.TryGetMeasurement(SelectedMeasurementSourceKey, out var measuredValue)
-            || measuredValue <= 0)
+            || !double.IsFinite(measuredValue) || measuredValue == 0)
         {
-            _status.Text = "Нет свежего положительного показания выбранного датчика.";
+            _status.Text = "Нет свежего ненулевого показания выбранного датчика. Для расчёта коэффициента измеренное значение не должно быть равно нулю.";
             return;
         }
 
-        if (!TryParsePositive(_targetValue.Text, out var referenceValue))
+        var validReference = IsVoltageSelection
+            ? TryParsePositive(_targetValue.Text, out var referenceValue)
+            : TryParseFiniteNonZero(_targetValue.Text, out referenceValue);
+        if (!validReference)
         {
-            _status.Text = "Введите положительное эталонное значение.";
+            _status.Text = IsVoltageSelection
+                ? "Введите положительное эталонное напряжение."
+                : "Введите ненулевое эталонное значение тока. Для отрицательного направления укажите отрицательное значение.";
+            return;
+        }
+
+        if (Math.Sign(referenceValue) != Math.Sign(measuredValue))
+        {
+            _status.Text = "Знак эталонного тока должен совпадать со знаком текущего показания. Это сохраняет направление тока и положительный коэффициент калибровки.";
             return;
         }
 
