@@ -576,7 +576,17 @@ public sealed class MeasurementCorrectionWindow : Window
                 ? resultValue.GetString()
                 : null;
             if (result != "success")
+            {
                 _pendingCalibrationResponse.TrySetResult(frame);
+                return;
+            }
+
+            // This is only the Switchboard intermediate acceptance/forwarding confirmation.
+            // It must never complete the calibration operation.
+            _status.Text = "Промежуточное подтверждение: коммутатор принял команду и передал её шлюзу. "
+                + "Ожидаю окончательное подтверждение датчика после записи и проверки EEPROM...";
+            _connection.ReportDiagnostic(
+                $"SENSOR_CALIBRATION request_id={_pendingCalibrationRequestId}: промежуточное подтверждение Switchboard получено; ожидание EEPROM-подтверждения датчика продолжается.");
         }
     }
 
