@@ -296,7 +296,7 @@ static void addMeasurement(JsonArray measurements, uint8_t sensorId,
 }
 
 static void sendTelemetry(const char* requestId) {
-  DynamicJsonDocument payload(1800);
+  DynamicJsonDocument payload(2048);
   JsonArray measurements = payload.createNestedArray("measurements");
   JsonArray calibrations = payload.createNestedArray("sensor_calibrations");
   JsonArray sensorStates = payload.createNestedArray("sensor_states");
