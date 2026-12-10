@@ -84,6 +84,8 @@ public static class ConnectionStatus
             _gatewayLastSeenTimestamp = null;
             _sensorLinkStates[0] = DeviceLinkState.Unknown;
             _sensorLinkStates[1] = DeviceLinkState.Unknown;
+            _measurements.Clear();
+            _sensorCalibrations.Clear();
         }
         else if (_gatewayLinkState == DeviceLinkState.Disabled)
         {
@@ -107,10 +109,12 @@ public static class ConnectionStatus
         _gatewayLastSeenTimestamp = state == DeviceLinkState.Connected
             ? Stopwatch.GetTimestamp()
             : null;
-        if (state == DeviceLinkState.Disabled)
+        if (state != DeviceLinkState.Connected)
         {
             _sensorLinkStates[0] = DeviceLinkState.Unknown;
             _sensorLinkStates[1] = DeviceLinkState.Unknown;
+            _measurements.Clear();
+            _sensorCalibrations.Clear();
         }
         if (changed)
             Changed?.Invoke(null, EventArgs.Empty);
@@ -124,6 +128,15 @@ public static class ConnectionStatus
         if (_sensorLinkStates[index] == state)
             return;
         _sensorLinkStates[index] = state;
+        if (state != DeviceLinkState.Connected)
+        {
+            var prefix = $"sensor.{sensorId}.";
+            foreach (var key in _measurements.Keys
+                         .Where(key => key.StartsWith(prefix, StringComparison.Ordinal))
+                         .ToArray())
+                _measurements.Remove(key);
+            _sensorCalibrations.Remove(sensorId);
+        }
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -228,6 +241,11 @@ public static class ConnectionStatus
     {
         value = default;
         if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
+            || GatewayLinkState != DeviceLinkState.Connected
+            || (sourceKey.StartsWith("sensor.1.", StringComparison.Ordinal)
+                && GetSensorLinkState(1) != DeviceLinkState.Connected)
+            || (sourceKey.StartsWith("sensor.2.", StringComparison.Ordinal)
+                && GetSensorLinkState(2) != DeviceLinkState.Connected)
             || !_measurements.TryGetValue(sourceKey, out var reading))
             return false;
 
@@ -259,6 +277,8 @@ public static class ConnectionStatus
         currentFactor = default;
         voltageFactor = default;
         if (_state != ConnectionIndicatorState.Connected || !DeviceIdentified
+            || GatewayLinkState != DeviceLinkState.Connected
+            || GetSensorLinkState(sensorId) != DeviceLinkState.Connected
             || !_sensorCalibrations.TryGetValue(sensorId, out var calibration))
             return false;
 
