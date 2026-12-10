@@ -367,7 +367,7 @@ void sendTime() {
 void sendStatus() {
   bool quality = false;
   const String stamp = timestampUtc(quality);
-  StaticJsonDocument<512> payload;
+  StaticJsonDocument<768> payload;
   payload["uptime_seconds"] = millis() / 1000;
   payload["wifi_mode"] = wifiMode();
   payload["wifi_state"] = wifiMode() == "AP" ? "connected" :
