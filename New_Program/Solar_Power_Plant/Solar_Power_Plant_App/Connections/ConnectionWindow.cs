@@ -841,6 +841,7 @@ public sealed class ConnectionWindow : Window
         }
         else if (frame.Type == "TELEMETRY"
             && ConnectionStatus.DeviceIdentified
+            && ConnectionStatus.GatewayCommunicationEnabled != false
             && TryReadMeasurements(frame.Payload, out var measurements))
         {
             ConnectionStatus.SetGatewayLinkState(DeviceLinkState.Connected);
