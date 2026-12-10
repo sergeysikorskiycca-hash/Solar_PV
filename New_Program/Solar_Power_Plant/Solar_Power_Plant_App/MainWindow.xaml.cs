@@ -216,7 +216,7 @@ public partial class MainWindow : Window
     private static string GetSensorToolTip(int sensorId, DeviceLinkState state) => state switch
     {
         DeviceLinkState.Connected => $"Связь с датчиком {sensorId} подтверждена свежими пакетами ESP-NOW. Нажмите, чтобы приостановить телеметрию этого датчика.",
-        DeviceLinkState.Disabled => $"Телеметрия датчика {sensorId} отключена по команде. Нажмите, чтобы восстановить передачу.",
+        DeviceLinkState.Disabled => $"Передача измерений датчика {sensorId} приостановлена. Короткие статусные ESP-NOW кадры продолжают подтверждать доступность и позволяют восстановить передачу. Нажмите, чтобы включить измерения.",
         DeviceLinkState.Disconnected => $"Датчик {sensorId} не передаёт свежие пакеты. Нажмите, чтобы запросить включение телеметрии.",
         DeviceLinkState.Waiting => $"Ожидается подтверждение датчика {sensorId}.",
         _ => $"Состояние датчика {sensorId} пока неизвестно: сначала должна быть подтверждена связь со шлюзом."
