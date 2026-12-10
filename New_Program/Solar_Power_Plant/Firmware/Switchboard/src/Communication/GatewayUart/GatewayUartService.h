@@ -23,7 +23,6 @@ private:
   int8_t _rxPin;
   int8_t _txPin;
   String _line;
-  uint32_t _lastRxMs = 0;
   uint32_t _lastValidFrameMs = 0;
   uint32_t _validFrames = 0;
   uint32_t _receivedFrames = 0;
