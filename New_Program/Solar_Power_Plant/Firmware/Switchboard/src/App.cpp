@@ -292,13 +292,13 @@ void handleGatewayFrame(const String& line) {
 
   const char* sourceDevice = decoded["device"] | "";
   if (strcmp(sourceDevice, "esp8266-gateway") != 0) return;
-  gatewayUart.markValidFrame();
 
   bool quality = false;
   const String stamp = timestampUtc(quality);
 
   if (type == "TELEMETRY") {
     if (!decoded["payload"]["measurements"].is<JsonArrayConst>()) return;
+    gatewayUart.markValidFrame();
 
     DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
     payload.set(decoded["payload"]);
@@ -314,6 +314,7 @@ void handleGatewayFrame(const String& line) {
   }
 
   if (type == "RESPONSE") {
+    gatewayUart.markValidFrame();
     DynamicJsonDocument payload(512);
     payload.set(decoded["payload"]);
     transmit(createFrame("GATEWAY_RESPONSE", payload.as<JsonVariantConst>(), stamp),
