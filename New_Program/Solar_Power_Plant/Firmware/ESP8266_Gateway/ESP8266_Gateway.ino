@@ -97,6 +97,10 @@ struct __attribute__((packed)) ESPNowCalibrationResponse {
   float voltageFactor;
 };
 
+struct __attribute__((packed)) ESPNowLinkControlCommand { uint8_t command; uint8_t sensorId; uint32_t requestToken; uint8_t enabled; };
+struct __attribute__((packed)) ESPNowLinkControlResponse { uint8_t command; uint8_t sensorId; uint32_t requestToken; uint8_t enabled; uint8_t success; };
+struct __attribute__((packed)) ESPNowSensorLinkStatus { uint8_t command; uint8_t sensorId; uint8_t enabled; };
+
 struct SensorSlot {
   uint8_t mac[6];
   char name[20];
@@ -111,6 +115,9 @@ struct SensorSlot {
   float voltageCalibration;
   uint32_t packetNumber;
   uint32_t lastSeenMs;
+  uint32_t lastStatusMs;
+  bool linkStatusKnown;
+  bool telemetryEnabled;
   bool valid;
 };
 
@@ -140,6 +147,15 @@ static char calibrationRequestId[65] = {};
 static uint32_t calibrationRequestToken = 0;
 static volatile bool calibrationAckPending = false;
 static ESPNowCalibrationResponse pendingCalibrationAck = {};
+
+static bool sensorLinkControlPending = false;
+static uint8_t sensorLinkControlSensorId = 0;
+static bool sensorLinkControlEnabled = true;
+static uint32_t sensorLinkControlToken = 0;
+static uint32_t sensorLinkControlDeadlineMs = 0;
+static char sensorLinkControlRequestId[65] = {};
+static volatile bool sensorLinkControlAckPending = false;
+static ESPNowLinkControlResponse pendingSensorLinkControlAck = {};
 
 static uint32_t protocolCrc32(const uint8_t* bytes, size_t length) {
   uint32_t crc = 0xFFFFFFFFUL;
@@ -261,6 +277,11 @@ static bool sensorIsFresh(const SensorSlot& sensor, uint32_t now) {
   return sensor.valid && (now - sensor.lastSeenMs <= SENSOR_TIMEOUT_MS);
 }
 
+static bool sensorLinkIsFresh(const SensorSlot& sensor, uint32_t now) {
+  return (sensor.valid && (now - sensor.lastSeenMs <= SENSOR_TIMEOUT_MS)) ||
+         (sensor.linkStatusKnown && (now - sensor.lastStatusMs <= SENSOR_TIMEOUT_MS));
+}
+
 static void addMeasurement(JsonArray measurements, uint8_t sensorId,
                            const char* kind, float value, const char* unit) {
   if (!isfinite(value)) return;
@@ -277,34 +298,34 @@ static void addMeasurement(JsonArray measurements, uint8_t sensorId,
 static void sendTelemetry(const char* requestId) {
   DynamicJsonDocument payload(1800);
   JsonArray measurements = payload.createNestedArray("measurements");
+  JsonArray calibrations = payload.createNestedArray("sensor_calibrations");
+  JsonArray sensorStates = payload.createNestedArray("sensor_states");
   const uint32_t now = millis();
 
   for (uint8_t i = 0; i < MAX_SENSORS; ++i) {
     const SensorSlot& sensor = sensors[i];
-    if (!sensorIsFresh(sensor, now)) continue;
+    const bool freshData = sensorIsFresh(sensor, now);
+    const bool freshLink = sensorLinkIsFresh(sensor, now);
+    const bool enabled = !sensor.linkStatusKnown || sensor.telemetryEnabled;
 
+    JsonObject state = sensorStates.createNestedObject();
+    state["sensor_id"] = i + 1;
+    state["state"] = !freshLink ? "disconnected" : (!enabled ? "disabled" : "connected");
+    state["enabled"] = enabled;
+
+    if (!freshData || !enabled) continue;
     addMeasurement(measurements, sensor.sensorId, "voltage", sensor.voltage, "V");
     addMeasurement(measurements, sensor.sensorId, "current", sensor.current, "A");
     addMeasurement(measurements, sensor.sensorId, "power", sensor.power, "W");
     addMeasurement(measurements, sensor.sensorId, "shunt_voltage", sensor.shuntVoltage, "mV");
+
+    JsonObject calibration = calibrations.createNestedObject();
+    calibration["sensor_id"] = sensor.sensorId;
+    calibration["current_factor"] = sensor.currentCalibration;
+    calibration["voltage_factor"] = sensor.voltageCalibration;
   }
 
-  if (measurements.size() == 0) {
-    sendGatewayResponse(requestId, "no_data", "NO_FRESH_SENSOR_DATA",
-                        "No fresh ESP-NOW sensor samples are available.");
-    return;
-  }
-
-  JsonArray calibrations = payload.createNestedArray("sensor_calibrations");
-  for (uint8_t i = 0; i < MAX_SENSORS; ++i) {
-    const SensorSlot& sensor = sensors[i];
-    if (!sensorIsFresh(sensor, now)) continue;
-    JsonObject item = calibrations.createNestedObject();
-    item["sensor_id"] = sensor.sensorId;
-    item["current_factor"] = sensor.currentCalibration;
-    item["voltage_factor"] = sensor.voltageCalibration;
-  }
-
+  // An empty measurements array is meaningful: Gateway is alive and reports sensor link states.
   payload["request_id"] = requestId ? requestId : "";
   sendProtocolFrame("TELEMETRY", payload.as<JsonVariantConst>());
   ++telemetryFramesSent;
