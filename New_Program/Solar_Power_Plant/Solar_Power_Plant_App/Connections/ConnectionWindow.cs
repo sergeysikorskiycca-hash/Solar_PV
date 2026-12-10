@@ -923,12 +923,7 @@ public sealed class ConnectionWindow : Window
                 ConnectionStatus.SetGatewayLinkState(ParseDeviceLinkState(gatewayStateValue.GetString()));
             }
 
-            if (TryReadSensorLinkStates(frame.Payload, out var sensorStates))
-            {
-                foreach (var sensorState in sensorStates)
-                    ConnectionStatus.SetSensorLinkState(sensorState.SensorId, sensorState.State);
-            }
-            _status.Text = "Получено состояние коммутатора, шлюза и датчиков.";
+            _status.Text = "Получено состояние коммутатора и шлюза.";
         }
     }
 
