@@ -196,7 +196,7 @@ public partial class MainWindow : Window
         var resourceKey = state switch
         {
             ConnectionIndicatorState.Connected => "SystemStatusBackground",
-            ConnectionIndicatorState.Failed => "SystemWindowBackground",
+            ConnectionIndicatorState.Failed => "SystemSurfaceBorder",
             _ => "SystemSurfaceBorder"
         };
         return (System.Windows.Media.Brush)Application.Current.FindResource(resourceKey);
@@ -208,7 +208,7 @@ public partial class MainWindow : Window
         {
             DeviceLinkState.Connected => "SystemStatusBackground",
             DeviceLinkState.Waiting => "SystemSelectionBackground",
-            DeviceLinkState.Disconnected or DeviceLinkState.Failed => "SystemWindowBackground",
+            DeviceLinkState.Disconnected or DeviceLinkState.Failed => "SystemSurfaceBorder",
             _ => "SystemSurfaceBorder"
         };
         return (System.Windows.Media.Brush)Application.Current.FindResource(resourceKey);
