@@ -199,7 +199,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
       return;
     }
     sendResponse(requestId, true, "",
-                 "Команда передана шлюзу. Ожидается подтверждение выбранного датчика.",
+                 "Кадр отправлен UART-передатчиком коммутатора. Удалённое получение ещё не подтверждено; ожидается ответ датчика.",
                  source);
     return;
   }
@@ -255,7 +255,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
       sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source);
       return;
     }
-    sendResponse(requestId, true, "", "Команда передана шлюзу. Ожидается подтверждение сохранения коэффициентов датчиком.", source);
+    sendResponse(requestId, true, "", "Кадр отправлен UART-передатчиком коммутатора. Ожидается ответ Gateway и окончательное подтверждение записи EEPROM от датчика.", source);
     return;
   }
 
