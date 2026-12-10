@@ -74,6 +74,10 @@ void GatewayUartService::markValidFrame() {
   ++_validFrames;
 }
 
+uint32_t GatewayUartService::validFrameCount() const {
+  return _validFrames;
+}
+
 uint32_t GatewayUartService::receivedFrameCount() const {
   return _receivedFrames;
 }
