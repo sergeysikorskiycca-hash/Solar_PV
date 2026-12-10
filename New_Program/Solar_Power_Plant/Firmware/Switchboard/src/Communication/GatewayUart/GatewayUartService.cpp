@@ -67,7 +67,12 @@ bool GatewayUartService::isStarted() const {
 }
 
 bool GatewayUartService::hasRecentData(uint32_t timeoutMs) const {
-  return _receivedFrames > 0 && (millis() - _lastRxMs <= timeoutMs);
+  return _validFrames > 0 && (millis() - _lastValidFrameMs <= timeoutMs);
+}
+
+void GatewayUartService::markValidFrame() {
+  _lastValidFrameMs = millis();
+  ++_validFrames;
 }
 
 uint32_t GatewayUartService::receivedFrameCount() const {
