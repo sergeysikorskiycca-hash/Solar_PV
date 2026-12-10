@@ -361,7 +361,8 @@ void sendStatus() {
   payload["gateway_enabled"] = gatewayCommunicationEnabled;
   payload["gateway_uart_state"] = !gatewayCommunicationEnabled ? "disabled" :
     (!gatewayUart.isStarted() ? "unavailable" :
-      (gatewayUart.hasRecentData(3000UL) ? "connected" : "waiting"));
+      (gatewayUart.hasRecentData(3000UL) ? "connected" :
+        (gatewayUart.validFrameCount() > 0 ? "disconnected" : "waiting")));
   payload["gateway_received_frames"] = gatewayUart.receivedFrameCount();
   payload["gateway_uart_rx_overflows"] = gatewayUart.overflowCount();
   payload["gateway_uart_rejected_frames"] = gatewayUart.rejectedFrameCount();
