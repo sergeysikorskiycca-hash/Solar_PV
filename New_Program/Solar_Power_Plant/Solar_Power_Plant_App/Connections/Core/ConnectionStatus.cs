@@ -283,6 +283,7 @@ public static class ConnectionStatus
         _sensorCalibrations.Clear();
         _gatewayLinkState = DeviceLinkState.Unknown;
         _gatewayCommunicationEnabled = null;
+        _gatewayLastSeenTimestamp = null;
         _sensorLinkStates[0] = DeviceLinkState.Unknown;
         _sensorLinkStates[1] = DeviceLinkState.Unknown;
         Changed?.Invoke(null, EventArgs.Empty);
@@ -304,6 +305,7 @@ public static class ConnectionStatus
         _sensorCalibrations.Clear();
         _gatewayLinkState = DeviceLinkState.Unknown;
         _gatewayCommunicationEnabled = null;
+        _gatewayLastSeenTimestamp = null;
         _sensorLinkStates[0] = DeviceLinkState.Unknown;
         _sensorLinkStates[1] = DeviceLinkState.Unknown;
         Changed?.Invoke(null, EventArgs.Empty);
