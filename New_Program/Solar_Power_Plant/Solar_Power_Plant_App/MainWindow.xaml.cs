@@ -217,7 +217,7 @@ public partial class MainWindow : Window
     private static string GetGatewayToolTip(DeviceLinkState state) => state switch
     {
         DeviceLinkState.Connected => "Связь со шлюзом подтверждена обменом кадрами по UART. Нажмите, чтобы приостановить обмен.",
-        DeviceLinkState.Waiting => "Коммутатор ожидает ответа Gateway. Нажмите, чтобы приостановить или повторно разрешить обмен.",
+        DeviceLinkState.Waiting => "Коммутатор ожидает ответа Gateway. Нажмите, чтобы повторно разрешить обмен и запросить свежий ответ.",
         DeviceLinkState.Disabled => "Обмен Switchboard ↔ Gateway приостановлен. Нажмите, чтобы восстановить обмен.",
         DeviceLinkState.Disconnected => "Gateway не отвечает по UART. Нажмите, чтобы повторно разрешить обмен и проверить связь.",
         _ => "Состояние Gateway ещё не подтверждено."
@@ -240,7 +240,7 @@ public partial class MainWindow : Window
         if (ConnectionStatus.GatewayCommunicationEnabled is not bool currentlyEnabled)
             return;
 
-        var enable = !currentlyEnabled;
+        var enable = !currentlyEnabled || ConnectionStatus.GatewayLinkState != DeviceLinkState.Connected;
         var connection = EnsureConnectionWindow();
         _linkControlPending = true;
         UpdateConnectionIndicator();
