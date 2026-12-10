@@ -136,12 +136,7 @@ public partial class MainWindow : Window
         if (!IsInitialized)
             return;
 
-        ConnectionStatusLamp.Fill = ConnectionStatus.State switch
-        {
-            ConnectionIndicatorState.Connected => System.Windows.Media.Brushes.LimeGreen,
-            ConnectionIndicatorState.Failed => System.Windows.Media.Brushes.Firebrick,
-            _ => System.Windows.Media.Brushes.Gray
-        };
+        ConnectionStatusLamp.Fill = GetConnectionIndicatorBrush(ConnectionStatus.State);
 
         ConnectionPortText.Text = ConnectionStatus.State switch
         {
@@ -194,6 +189,17 @@ public partial class MainWindow : Window
         GatewayStatusButton.ToolTip = GetGatewayToolTip(ConnectionStatus.GatewayLinkState);
         Sensor1StatusButton.ToolTip = GetSensorToolTip(1, ConnectionStatus.GetSensorLinkState(1));
         Sensor2StatusButton.ToolTip = GetSensorToolTip(2, ConnectionStatus.GetSensorLinkState(2));
+    }
+
+    private static System.Windows.Media.Brush GetConnectionIndicatorBrush(ConnectionIndicatorState state)
+    {
+        var resourceKey = state switch
+        {
+            ConnectionIndicatorState.Connected => "SystemStatusBackground",
+            ConnectionIndicatorState.Failed => "SystemWindowText",
+            _ => "SystemSurfaceBorder"
+        };
+        return (System.Windows.Media.Brush)Application.Current.FindResource(resourceKey);
     }
 
     private static System.Windows.Media.Brush GetDeviceLinkBrush(DeviceLinkState state)
