@@ -445,16 +445,24 @@ function Capture-PaletteValues {
         }
     }
 }
-function Merge-JsonValues($Previous, $Current) {
+function Merge-JsonValues($Previous, $Current, [string]$Path = '') {
     if ($Previous -is [System.Management.Automation.PSCustomObject] -and
         $Current -is [System.Management.Automation.PSCustomObject]) {
         foreach ($property in $Current.PSObject.Properties) {
             $oldProperty = $Previous.PSObject.Properties[$property.Name]
             if ($null -eq $oldProperty) { continue }
+            $propertyPath = if ([string]::IsNullOrEmpty($Path)) { $property.Name } else { "$Path.$($property.Name)" }
             if ($property.Value -is [System.Management.Automation.PSCustomObject] -and
                 $oldProperty.Value -is [System.Management.Automation.PSCustomObject]) {
-                Merge-JsonValues $oldProperty.Value $property.Value
+                Merge-JsonValues $oldProperty.Value $property.Value $propertyPath
             } else {
+                # The former default status color was neutral gray. It is now reserved
+                # for connected-device indicators, so migrate only that untouched default.
+                # Any user-selected custom status color remains preserved.
+                if ($propertyPath -eq 'status.background' -and
+                    [string]$oldProperty.Value -eq '#30363d') {
+                    continue
+                }
                 $property.Value = $oldProperty.Value
             }
         }
