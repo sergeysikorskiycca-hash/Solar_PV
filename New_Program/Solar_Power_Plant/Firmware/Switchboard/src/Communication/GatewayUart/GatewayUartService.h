@@ -11,6 +11,7 @@ public:
   bool isStarted() const;
   bool hasRecentData(uint32_t timeoutMs) const;
   void markValidFrame();
+  uint32_t validFrameCount() const;
   uint32_t receivedFrameCount() const;
   uint32_t overflowCount() const;
   uint32_t rejectedFrameCount() const;
