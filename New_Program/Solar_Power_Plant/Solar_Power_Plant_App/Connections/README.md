@@ -41,7 +41,7 @@
 
 ## Поток телеметрии
 
-Switchboard примерно раз в секунду отправляет Gateway запрос `REQUEST / GET_TELEMETRY`. Gateway отвечает кадром `TELEMETRY` с актуальными измерениями или `RESPONSE` со статусом no_data. Switchboard проверяет CRC, заменяет timestamp измерений временем собственной DS3231 и пересылает итоговый кадр в Windows по USB и TCP.
+Switchboard примерно раз в секунду отправляет Gateway запрос `REQUEST / GET_TELEMETRY`. Gateway отвечает кадром `TELEMETRY` с актуальными измерениями и `sensor_states[]`, в том числе когда измерений нет. Gateway считается доступным только после принятого кадра с корректным Protocol v1 и CRC-32. Switchboard заменяет timestamp измерений временем собственной DS3231 и пересылает итоговый кадр в Windows по USB и TCP.
 
 DS3231 находится на Switchboard. Системное время ПК не подставляется вместо показаний RTC. Ошибка Gateway не должна останавливать часы и связь с Windows; ошибка RTC не должна останавливать UART и сетевые службы.
 
