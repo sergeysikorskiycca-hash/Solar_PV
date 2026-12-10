@@ -290,7 +290,6 @@ static void addMeasurement(JsonArray measurements, uint8_t sensorId,
   item["kind"] = kind;
   item["value"] = value;
   item["unit"] = unit;
-  item["timestamp_utc"] = INVALID_TIMESTAMP;
   item["quality"] = "valid";
   item["status"] = "ok";
 }
