@@ -29,13 +29,35 @@ extern "C" {
 #define ESPNOW_CMD_OTA 0x01
 #define ESPNOW_CMD_CALIBRATION 0x02
 #define EEPROM_MAGIC_V2 0x53484332UL
-#define EEPROM_MAGIC 0x53484333UL
+#define EEPROM_MAGIC_V3 0x53484333UL
+#define EEPROM_MAGIC 0x53484334UL
+#define COMPLETED_CALIBRATION_REQUESTS 8
 
-struct CalibrationRecord { uint32_t magic; float currentCalibration[SENSOR_COUNT]; float voltageCalibration[SENSOR_COUNT]; };
-struct LegacyCalibrationRecord { uint32_t magic; float currentCalibration; };
+struct CompletedCalibrationRequest {
+    uint32_t requestToken;
+    uint8_t sensorId;
+    float currentFactor;
+    float voltageFactor;
+};
+
+struct CalibrationRecord {
+    uint32_t magic;
+    float currentCalibration[SENSOR_COUNT];
+    float voltageCalibration[SENSOR_COUNT];
+    uint8_t nextCompletedRequest;
+    CompletedCalibrationRequest completedRequests[COMPLETED_CALIBRATION_REQUESTS];
+};
+struct LegacyCalibrationRecordV3 {
+    uint32_t magic;
+    float currentCalibration[SENSOR_COUNT];
+    float voltageCalibration[SENSOR_COUNT];
+};
+struct LegacyCalibrationRecordV2 { uint32_t magic; float currentCalibration; };
 float currentCalibration[SENSOR_COUNT] = { 1.00f, 1.00f };
 float voltageCalibration[SENSOR_COUNT] = { 1.00f, 1.00f };
 static bool eepromReady = false;
+static uint8_t nextCompletedRequest = 0;
+static CompletedCalibrationRequest completedCalibrationRequests[COMPLETED_CALIBRATION_REQUESTS] = {};
 
 uint8_t receiverMac[] = {
     0xBC, 0xFF, 0x4D, 0xF9, 0x96, 0x5D
@@ -81,6 +103,9 @@ bool saveCalibration() {
     record.magic = EEPROM_MAGIC;
     memcpy(record.currentCalibration, currentCalibration, sizeof(currentCalibration));
     memcpy(record.voltageCalibration, voltageCalibration, sizeof(voltageCalibration));
+    record.nextCompletedRequest = nextCompletedRequest;
+    memcpy(record.completedRequests, completedCalibrationRequests,
+        sizeof(completedCalibrationRequests));
     EEPROM.put(0, record);
     if (!EEPROM.commit()) { Serial.println("EEPROM SAVE ERROR"); return false; }
 
@@ -99,12 +124,13 @@ bool saveCalibration() {
     return true;
 }
 
-// Загружает новую запись или переносит прежнюю калибровку v2.
+// Загружает текущую запись или переносит предыдущие версии без потери коэффициентов.
 void loadCurrentCalibration() {
     EEPROM.begin(sizeof(CalibrationRecord));
     eepromReady = true;
     uint32_t storedMagic = 0;
     EEPROM.get(0, storedMagic);
+
     if (storedMagic == EEPROM_MAGIC) {
         CalibrationRecord record = {};
         EEPROM.get(0, record);
@@ -112,29 +138,91 @@ void loadCurrentCalibration() {
             if (isfinite(record.currentCalibration[i]) && record.currentCalibration[i] >= 0.001f && record.currentCalibration[i] <= 99.999f) currentCalibration[i] = record.currentCalibration[i];
             if (isfinite(record.voltageCalibration[i]) && record.voltageCalibration[i] >= 0.001f && record.voltageCalibration[i] <= 99.999f) voltageCalibration[i] = record.voltageCalibration[i];
         }
-        Serial.println("Calibration v3 loaded");
+        nextCompletedRequest = record.nextCompletedRequest % COMPLETED_CALIBRATION_REQUESTS;
+        memcpy(completedCalibrationRequests, record.completedRequests,
+            sizeof(completedCalibrationRequests));
+        Serial.println("Calibration v4 loaded (with duplicate-request history)");
         return;
     }
-    if (storedMagic == EEPROM_MAGIC_V2) {
-        LegacyCalibrationRecord legacy = {};
+
+    if (storedMagic == EEPROM_MAGIC_V3) {
+        LegacyCalibrationRecordV3 legacy = {};
+        EEPROM.get(0, legacy);
+        for (uint8_t i = 0; i < SENSOR_COUNT; ++i) {
+            if (isfinite(legacy.currentCalibration[i]) && legacy.currentCalibration[i] >= 0.001f && legacy.currentCalibration[i] <= 99.999f) currentCalibration[i] = legacy.currentCalibration[i];
+            if (isfinite(legacy.voltageCalibration[i]) && legacy.voltageCalibration[i] >= 0.001f && legacy.voltageCalibration[i] <= 99.999f) voltageCalibration[i] = legacy.voltageCalibration[i];
+        }
+        Serial.println("Calibration v3 migrated to v4");
+    } else if (storedMagic == EEPROM_MAGIC_V2) {
+        LegacyCalibrationRecordV2 legacy = {};
         EEPROM.get(0, legacy);
         if (isfinite(legacy.currentCalibration) && legacy.currentCalibration >= 0.1f && legacy.currentCalibration <= 99.999f) currentCalibration[0] = legacy.currentCalibration;
-        Serial.println("Legacy calibration migrated to v3");
-    } else Serial.println("Calibration not found; using defaults");
+        Serial.println("Legacy calibration v2 migrated to v4");
+    } else {
+        Serial.println("Calibration not found; using defaults");
+    }
+
+    nextCompletedRequest = 0;
+    memset(completedCalibrationRequests, 0, sizeof(completedCalibrationRequests));
     saveCalibration();
 }
 
-static bool setCalibration(uint8_t sensorId, float currentFactor, float voltageFactor) {
+static bool findCompletedCalibrationRequest(uint32_t requestToken, uint8_t sensorId,
+    float currentFactor, float voltageFactor, bool& parametersMatch) {
+    parametersMatch = false;
+    if (requestToken == 0) return false;
+
+    for (uint8_t i = 0; i < COMPLETED_CALIBRATION_REQUESTS; ++i) {
+        const CompletedCalibrationRequest& item = completedCalibrationRequests[i];
+        if (item.requestToken != requestToken || item.sensorId != sensorId) continue;
+        parametersMatch = item.currentFactor == currentFactor
+            && item.voltageFactor == voltageFactor;
+        return true;
+    }
+    return false;
+}
+
+static bool setCalibration(uint8_t sensorId, uint32_t requestToken,
+    float currentFactor, float voltageFactor) {
     if (sensorId < 1 || sensorId > SENSOR_COUNT || !isfinite(currentFactor) || !isfinite(voltageFactor) ||
         currentFactor < 0.001f || currentFactor > 99.999f || voltageFactor < 0.001f || voltageFactor > 99.999f) return false;
     uint8_t index = sensorId - 1;
+    bool parametersMatch = false;
+    if (findCompletedCalibrationRequest(requestToken, sensorId,
+            currentFactor, voltageFactor, parametersMatch)) {
+        if (!parametersMatch) {
+            Serial.println("Calibration rejected: request token reused with different parameters");
+            return false;
+        }
+        Serial.printf("Calibration request %lu already completed; EEPROM write skipped.\n",
+            static_cast<unsigned long>(requestToken));
+        return true;
+    }
+
     const float oldCurrentFactor = currentCalibration[index];
     const float oldVoltageFactor = voltageCalibration[index];
+    const uint8_t oldNextCompletedRequest = nextCompletedRequest;
+    CompletedCalibrationRequest oldCompletedRequests[COMPLETED_CALIBRATION_REQUESTS];
+    memcpy(oldCompletedRequests, completedCalibrationRequests,
+        sizeof(completedCalibrationRequests));
+
     currentCalibration[index] = currentFactor;
     voltageCalibration[index] = voltageFactor;
+    if (requestToken != 0) {
+        CompletedCalibrationRequest& completed =
+            completedCalibrationRequests[nextCompletedRequest];
+        completed.requestToken = requestToken;
+        completed.sensorId = sensorId;
+        completed.currentFactor = currentFactor;
+        completed.voltageFactor = voltageFactor;
+        nextCompletedRequest = (nextCompletedRequest + 1) % COMPLETED_CALIBRATION_REQUESTS;
+    }
     if (!saveCalibration()) {
         currentCalibration[index] = oldCurrentFactor;
         voltageCalibration[index] = oldVoltageFactor;
+        nextCompletedRequest = oldNextCompletedRequest;
+        memcpy(completedCalibrationRequests, oldCompletedRequests,
+            sizeof(completedCalibrationRequests));
         Serial.println("Calibration not applied: EEPROM commit/verify failed; previous factors restored");
         return false;
     }
@@ -407,7 +495,8 @@ void loop()
         command = pendingCalibrationCommand;
         calibrationCommandPending = false;
         interrupts();
-        const bool saved = setCalibration(command.sensorId, command.currentFactor, command.voltageFactor);
+        const bool saved = setCalibration(command.sensorId, command.requestToken,
+            command.currentFactor, command.voltageFactor);
         ESPNowCalibrationResponse response = {};
         response.command = 0x82;
         response.sensorId = command.sensorId;
