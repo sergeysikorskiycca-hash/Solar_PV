@@ -44,6 +44,7 @@ public static class ConnectionStatus
     private static ConnectionIndicatorState _state = ConnectionIndicatorState.Disconnected;
     private static DeviceLinkState _gatewayLinkState = DeviceLinkState.Unknown;
     private static bool? _gatewayCommunicationEnabled;
+    private static long? _gatewayLastSeenTimestamp;
     private static readonly DeviceLinkState[] _sensorLinkStates =
         [DeviceLinkState.Unknown, DeviceLinkState.Unknown];
 
@@ -59,7 +60,17 @@ public static class ConnectionStatus
     public static bool DeviceTimeQualityValid => _deviceTimeQualityValid;
     public static bool DeviceIdentified => !string.IsNullOrWhiteSpace(_deviceId);
     public static ConnectionIndicatorState State => _state;
-    public static DeviceLinkState GatewayLinkState => _gatewayLinkState;
+    public static DeviceLinkState GatewayLinkState
+    {
+        get
+        {
+            if (_gatewayLinkState == DeviceLinkState.Connected
+                && _gatewayLastSeenTimestamp is long receivedAt
+                && Stopwatch.GetElapsedTime(receivedAt) > TimeSpan.FromSeconds(3))
+                return DeviceLinkState.Disconnected;
+            return _gatewayLinkState;
+        }
+    }
     public static bool? GatewayCommunicationEnabled => _gatewayCommunicationEnabled;
 
     public static void SetGatewayCommunicationEnabled(bool enabled)
@@ -70,34 +81,39 @@ public static class ConnectionStatus
         if (!enabled)
         {
             _gatewayLinkState = DeviceLinkState.Disabled;
+            _gatewayLastSeenTimestamp = null;
             _sensorLinkStates[0] = DeviceLinkState.Unknown;
             _sensorLinkStates[1] = DeviceLinkState.Unknown;
         }
         else if (_gatewayLinkState == DeviceLinkState.Disabled)
         {
             _gatewayLinkState = DeviceLinkState.Waiting;
+            _gatewayLastSeenTimestamp = null;
         }
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
     public static DeviceLinkState GetSensorLinkState(int sensorId)
     {
-        if (sensorId is < 1 or > 2 || _gatewayCommunicationEnabled != true || _gatewayLinkState != DeviceLinkState.Connected)
+        if (sensorId is < 1 or > 2 || _gatewayCommunicationEnabled != true || GatewayLinkState != DeviceLinkState.Connected)
             return DeviceLinkState.Unknown;
         return _sensorLinkStates[sensorId - 1];
     }
 
     public static void SetGatewayLinkState(DeviceLinkState state)
     {
-        if (_gatewayLinkState == state)
-            return;
+        var changed = _gatewayLinkState != state;
         _gatewayLinkState = state;
+        _gatewayLastSeenTimestamp = state == DeviceLinkState.Connected
+            ? Stopwatch.GetTimestamp()
+            : null;
         if (state == DeviceLinkState.Disabled)
         {
             _sensorLinkStates[0] = DeviceLinkState.Unknown;
             _sensorLinkStates[1] = DeviceLinkState.Unknown;
         }
-        Changed?.Invoke(null, EventArgs.Empty);
+        if (changed)
+            Changed?.Invoke(null, EventArgs.Empty);
     }
 
     public static void SetSensorLinkState(int sensorId, DeviceLinkState state)
@@ -139,6 +155,7 @@ public static class ConnectionStatus
         _sensorCalibrations.Clear();
         _gatewayLinkState = DeviceLinkState.Unknown;
         _gatewayCommunicationEnabled = null;
+        _gatewayLastSeenTimestamp = null;
         _sensorLinkStates[0] = DeviceLinkState.Unknown;
         _sensorLinkStates[1] = DeviceLinkState.Unknown;
         _state = ConnectionIndicatorState.Connected;
