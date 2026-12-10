@@ -176,6 +176,97 @@ public partial class MainWindow : Window
             : ConnectionStatus.DeviceTimeQualityValid
                 ? "Текущее время RTC DS3231, преобразованное в местное время компьютера."
                 : "Показание DS3231 отображается для контроля, но качество не подтверждено: OSF установлен или статус RTC не удалось проверить.";
+
+        GatewayStatusLamp.Fill = GetDeviceLinkBrush(ConnectionStatus.GatewayLinkState);
+        Sensor1StatusLamp.Fill = GetDeviceLinkBrush(ConnectionStatus.GetSensorLinkState(1));
+        Sensor2StatusLamp.Fill = GetDeviceLinkBrush(ConnectionStatus.GetSensorLinkState(2));
+        GatewayStatusButton.IsEnabled = ConnectionStatus.DeviceIdentified;
+        var sensorControlsEnabled = ConnectionStatus.DeviceIdentified
+            && ConnectionStatus.GatewayLinkState == DeviceLinkState.Connected;
+        Sensor1StatusButton.IsEnabled = sensorControlsEnabled;
+        Sensor2StatusButton.IsEnabled = sensorControlsEnabled;
+
+        GatewayStatusButton.ToolTip = GetGatewayToolTip(ConnectionStatus.GatewayLinkState);
+        Sensor1StatusButton.ToolTip = GetSensorToolTip(1, ConnectionStatus.GetSensorLinkState(1));
+        Sensor2StatusButton.ToolTip = GetSensorToolTip(2, ConnectionStatus.GetSensorLinkState(2));
+    }
+
+    private static System.Windows.Media.Brush GetDeviceLinkBrush(DeviceLinkState state) => state switch
+    {
+        DeviceLinkState.Connected => System.Windows.Media.Brushes.LimeGreen,
+        DeviceLinkState.Waiting => System.Windows.Media.Brushes.Goldenrod,
+        DeviceLinkState.Disconnected or DeviceLinkState.Failed => System.Windows.Media.Brushes.Firebrick,
+        _ => System.Windows.Media.Brushes.Gray
+    };
+
+    private static string GetGatewayToolTip(DeviceLinkState state) => state switch
+    {
+        DeviceLinkState.Connected => "Связь со шлюзом подтверждена обменом кадрами по UART. Нажмите, чтобы приостановить обмен.",
+        DeviceLinkState.Waiting => "Коммутатор ожидает ответа Gateway. Нажмите, чтобы приостановить или повторно разрешить обмен.",
+        DeviceLinkState.Disabled => "Обмен Switchboard ↔ Gateway приостановлен. Нажмите, чтобы восстановить обмен.",
+        DeviceLinkState.Disconnected => "Gateway не отвечает по UART. Нажмите, чтобы повторно разрешить обмен и проверить связь.",
+        _ => "Состояние Gateway ещё не подтверждено."
+    };
+
+    private static string GetSensorToolTip(int sensorId, DeviceLinkState state) => state switch
+    {
+        DeviceLinkState.Connected => $"Связь с датчиком {sensorId} подтверждена свежими пакетами ESP-NOW. Нажмите, чтобы приостановить телеметрию этого датчика.",
+        DeviceLinkState.Disabled => $"Телеметрия датчика {sensorId} отключена по команде. Нажмите, чтобы восстановить передачу.",
+        DeviceLinkState.Disconnected => $"Датчик {sensorId} не передаёт свежие пакеты. Нажмите, чтобы запросить включение телеметрии.",
+        DeviceLinkState.Waiting => $"Ожидается подтверждение датчика {sensorId}.",
+        _ => $"Состояние датчика {sensorId} пока неизвестно: сначала должна быть подтверждена связь со шлюзом."
+    };
+
+    private async void GatewayStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ConnectionStatus.DeviceIdentified)
+            return;
+
+        var enable = ConnectionStatus.GatewayLinkState == DeviceLinkState.Disabled;
+        var connection = EnsureConnectionWindow();
+        try
+        {
+            await connection.SetGatewayLinkEnabledAsync(enable);
+            StatusText.Text = enable
+                ? "Обмен со шлюзом разрешён. Ожидается первый подтверждённый ответ Gateway."
+                : "Обмен со шлюзом приостановлен.";
+        }
+        catch (Exception exception)
+        {
+            StatusText.Text = "Не удалось переключить связь со шлюзом: " + exception.Message;
+            connection.ReportDiagnostic("Ошибка управления связью Gateway: " + exception.Message);
+        }
+        UpdateConnectionIndicator();
+    }
+
+    private async void Sensor1StatusButton_Click(object sender, RoutedEventArgs e)
+        => await ToggleSensorLinkAsync(1);
+
+    private async void Sensor2StatusButton_Click(object sender, RoutedEventArgs e)
+        => await ToggleSensorLinkAsync(2);
+
+    private async Task ToggleSensorLinkAsync(int sensorId)
+    {
+        if (!ConnectionStatus.DeviceIdentified
+            || ConnectionStatus.GatewayLinkState != DeviceLinkState.Connected)
+            return;
+
+        var currentState = ConnectionStatus.GetSensorLinkState(sensorId);
+        var enable = currentState != DeviceLinkState.Connected;
+        var connection = EnsureConnectionWindow();
+        try
+        {
+            await connection.SetSensorLinkEnabledAsync(sensorId, enable);
+            StatusText.Text = enable
+                ? $"Датчик {sensorId} подтвердил восстановление телеметрии."
+                : $"Датчик {sensorId} подтвердил отключение телеметрии.";
+        }
+        catch (Exception exception)
+        {
+            StatusText.Text = $"Не удалось переключить связь с датчиком {sensorId}: {exception.Message}";
+            connection.ReportDiagnostic($"Ошибка управления связью датчика {sensorId}: {exception.Message}");
+        }
+        UpdateConnectionIndicator();
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
