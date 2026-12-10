@@ -43,6 +43,7 @@ public static class ConnectionStatus
     private static readonly Dictionary<int, SensorCalibrationSnapshot> _sensorCalibrations = [];
     private static ConnectionIndicatorState _state = ConnectionIndicatorState.Disconnected;
     private static DeviceLinkState _gatewayLinkState = DeviceLinkState.Unknown;
+    private static bool? _gatewayCommunicationEnabled;
     private static readonly DeviceLinkState[] _sensorLinkStates =
         [DeviceLinkState.Unknown, DeviceLinkState.Unknown];
 
@@ -59,10 +60,29 @@ public static class ConnectionStatus
     public static bool DeviceIdentified => !string.IsNullOrWhiteSpace(_deviceId);
     public static ConnectionIndicatorState State => _state;
     public static DeviceLinkState GatewayLinkState => _gatewayLinkState;
+    public static bool? GatewayCommunicationEnabled => _gatewayCommunicationEnabled;
+
+    public static void SetGatewayCommunicationEnabled(bool enabled)
+    {
+        if (_gatewayCommunicationEnabled == enabled)
+            return;
+        _gatewayCommunicationEnabled = enabled;
+        if (!enabled)
+        {
+            _gatewayLinkState = DeviceLinkState.Disabled;
+            _sensorLinkStates[0] = DeviceLinkState.Unknown;
+            _sensorLinkStates[1] = DeviceLinkState.Unknown;
+        }
+        else if (_gatewayLinkState == DeviceLinkState.Disabled)
+        {
+            _gatewayLinkState = DeviceLinkState.Waiting;
+        }
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
 
     public static DeviceLinkState GetSensorLinkState(int sensorId)
     {
-        if (sensorId is < 1 or > 2 || _gatewayLinkState != DeviceLinkState.Connected)
+        if (sensorId is < 1 or > 2 || _gatewayCommunicationEnabled != true || _gatewayLinkState != DeviceLinkState.Connected)
             return DeviceLinkState.Unknown;
         return _sensorLinkStates[sensorId - 1];
     }
@@ -118,6 +138,7 @@ public static class ConnectionStatus
         _measurements.Clear();
         _sensorCalibrations.Clear();
         _gatewayLinkState = DeviceLinkState.Unknown;
+        _gatewayCommunicationEnabled = null;
         _sensorLinkStates[0] = DeviceLinkState.Unknown;
         _sensorLinkStates[1] = DeviceLinkState.Unknown;
         _state = ConnectionIndicatorState.Connected;
