@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private ConnectionWindow? _connectionWindow;
     private ConnectionDiagnosticsView? _diagnosticsView;
     private readonly DispatcherTimer _deviceClockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _linkControlPending;
 
     public MainWindow()
     {
@@ -180,9 +181,13 @@ public partial class MainWindow : Window
         GatewayStatusLamp.Fill = GetDeviceLinkBrush(ConnectionStatus.GatewayLinkState);
         Sensor1StatusLamp.Fill = GetDeviceLinkBrush(ConnectionStatus.GetSensorLinkState(1));
         Sensor2StatusLamp.Fill = GetDeviceLinkBrush(ConnectionStatus.GetSensorLinkState(2));
-        GatewayStatusButton.IsEnabled = ConnectionStatus.DeviceIdentified;
+        GatewayStatusButton.IsEnabled = ConnectionStatus.DeviceIdentified
+            && ConnectionStatus.GatewayCommunicationEnabled.HasValue
+            && !_linkControlPending;
         var sensorControlsEnabled = ConnectionStatus.DeviceIdentified
-            && ConnectionStatus.GatewayLinkState == DeviceLinkState.Connected;
+            && ConnectionStatus.GatewayCommunicationEnabled == true
+            && ConnectionStatus.GatewayLinkState == DeviceLinkState.Connected
+            && !_linkControlPending;
         Sensor1StatusButton.IsEnabled = sensorControlsEnabled;
         Sensor2StatusButton.IsEnabled = sensorControlsEnabled;
 
@@ -222,8 +227,13 @@ public partial class MainWindow : Window
         if (!ConnectionStatus.DeviceIdentified)
             return;
 
-        var enable = ConnectionStatus.GatewayLinkState == DeviceLinkState.Disabled;
+        if (ConnectionStatus.GatewayCommunicationEnabled is not bool currentlyEnabled)
+            return;
+
+        var enable = !currentlyEnabled;
         var connection = EnsureConnectionWindow();
+        _linkControlPending = true;
+        UpdateConnectionIndicator();
         try
         {
             await connection.SetGatewayLinkEnabledAsync(enable);
@@ -236,7 +246,11 @@ public partial class MainWindow : Window
             StatusText.Text = "Не удалось переключить связь со шлюзом: " + exception.Message;
             connection.ReportDiagnostic("Ошибка управления связью Gateway: " + exception.Message);
         }
-        UpdateConnectionIndicator();
+        finally
+        {
+            _linkControlPending = false;
+            UpdateConnectionIndicator();
+        }
     }
 
     private async void Sensor1StatusButton_Click(object sender, RoutedEventArgs e)
@@ -254,6 +268,8 @@ public partial class MainWindow : Window
         var currentState = ConnectionStatus.GetSensorLinkState(sensorId);
         var enable = currentState != DeviceLinkState.Connected;
         var connection = EnsureConnectionWindow();
+        _linkControlPending = true;
+        UpdateConnectionIndicator();
         try
         {
             await connection.SetSensorLinkEnabledAsync(sensorId, enable);
@@ -266,7 +282,11 @@ public partial class MainWindow : Window
             StatusText.Text = $"Не удалось переключить связь с датчиком {sensorId}: {exception.Message}";
             connection.ReportDiagnostic($"Ошибка управления связью датчика {sensorId}: {exception.Message}");
         }
-        UpdateConnectionIndicator();
+        finally
+        {
+            _linkControlPending = false;
+            UpdateConnectionIndicator();
+        }
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
