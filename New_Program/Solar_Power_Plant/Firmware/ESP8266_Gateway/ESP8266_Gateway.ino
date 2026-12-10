@@ -407,6 +407,46 @@ static void processCalibrationAck() {
   calibrationRequestId[0] = '\0';
 }
 
+static void processSensorLinkControlAck() {
+  if (sensorLinkControlPending &&
+      static_cast<int32_t>(millis() - sensorLinkControlDeadlineMs) >= 0) {
+    sensorLinkControlPending = false;
+    sendGatewayResponse(sensorLinkControlRequestId, "error", "SENSOR_LINK_CONTROL_TIMEOUT",
+                        "The selected sensor did not acknowledge the link-control command.");
+    sensorLinkControlRequestId[0] = '\0';
+  }
+
+  if (!sensorLinkControlAckPending) return;
+
+  ESPNowLinkControlResponse response = {};
+  noInterrupts();
+  response = pendingSensorLinkControlAck;
+  sensorLinkControlAckPending = false;
+  interrupts();
+
+  if (!sensorLinkControlPending || response.command != 0x83 ||
+      response.sensorId != sensorLinkControlSensorId ||
+      response.requestToken != sensorLinkControlToken)
+    return;
+
+  sensorLinkControlPending = false;
+  const bool success = response.success == 1 &&
+      response.enabled == (sensorLinkControlEnabled ? 1 : 0);
+  if (success) {
+    SensorSlot& sensor = sensors[response.sensorId - 1];
+    sensor.linkStatusKnown = true;
+    sensor.telemetryEnabled = response.enabled != 0;
+    sensor.lastStatusMs = millis();
+    sendGatewayResponse(sensorLinkControlRequestId, "success", "",
+        response.enabled ? "Sensor telemetry link enabled and acknowledged by the sensor."
+                         : "Sensor telemetry link disabled and acknowledged by the sensor.");
+  } else {
+    sendGatewayResponse(sensorLinkControlRequestId, "error", "SENSOR_LINK_CONTROL_REJECTED",
+                        "The sensor rejected the link-control command.");
+  }
+  sensorLinkControlRequestId[0] = '\0';
+}
+
 static void processCalibrationDispatch() {
   if (!espNowReady) return;
   const uint32_t now = millis();
@@ -494,6 +534,53 @@ static void handleUartCommand(const char* line) {
     return;
   }
 
+  if (strcmp(command, "SENSOR_LINK_CONTROL") == 0) {
+    const int sensorId = document["payload"]["sensor_id"] | 0;
+    if (sensorId < 1 || sensorId > MAX_SENSORS ||
+        !document["payload"]["enabled"].is<bool>()) {
+      sendGatewayResponse(requestId, "error", "INVALID_SENSOR_LINK_CONTROL",
+                          "Sensor ID 1 or 2 and a boolean enabled value are required.");
+      return;
+    }
+    if (sensorLinkControlPending || calibrationDispatchPending || calibrationAwaitingSensorAck) {
+      sendGatewayResponse(requestId, "error", "SENSOR_BUSY",
+                          "Another sensor operation is still in progress.");
+      return;
+    }
+
+    SensorSlot& sensor = sensors[sensorId - 1];
+    if (!sensorLinkIsFresh(sensor, millis()) || !addSensorPeer(sensor)) {
+      sendGatewayResponse(requestId, "error", "SENSOR_NOT_AVAILABLE",
+                          "The selected sensor has not recently identified itself to the Gateway.");
+      return;
+    }
+
+    ESPNowLinkControlCommand linkCommand = {};
+    linkCommand.command = 0x03;
+    linkCommand.sensorId = static_cast<uint8_t>(sensorId);
+    linkCommand.requestToken = protocolCrc32(
+        reinterpret_cast<const uint8_t*>(requestId), strlen(requestId));
+    if (linkCommand.requestToken == 0) linkCommand.requestToken = 1;
+    linkCommand.enabled = document["payload"]["enabled"].as<bool>() ? 1 : 0;
+
+    const int sendResult = esp_now_send(sensor.mac,
+        reinterpret_cast<uint8_t*>(&linkCommand), sizeof(linkCommand));
+    if (sendResult != 0) {
+      sendGatewayResponse(requestId, "error", "ESPNOW_SEND_FAILED",
+                          "Gateway could not submit the sensor link-control command.");
+      return;
+    }
+
+    sensorLinkControlPending = true;
+    sensorLinkControlSensorId = static_cast<uint8_t>(sensorId);
+    sensorLinkControlEnabled = linkCommand.enabled != 0;
+    sensorLinkControlToken = linkCommand.requestToken;
+    sensorLinkControlDeadlineMs = millis() + 5000UL;
+    strncpy(sensorLinkControlRequestId, requestId, sizeof(sensorLinkControlRequestId) - 1);
+    sensorLinkControlRequestId[sizeof(sensorLinkControlRequestId) - 1] = '\0';
+    return;
+  }
+
   if (strcmp(command, "SENSOR_CALIBRATION") == 0) {
     const int sensorId = document["payload"]["sensor_id"] | 0;
     const float currentFactor = document["payload"]["current_factor"] | NAN;
@@ -506,7 +593,7 @@ static void handleUartCommand(const char* line) {
       return;
     }
 
-    if (calibrationDispatchPending || calibrationAwaitingSensorAck) {
+    if (calibrationDispatchPending || calibrationAwaitingSensorAck || sensorLinkControlPending) {
       sendGatewayResponse(requestId, "error", "CALIBRATION_BUSY",
                           "Another sensor calibration is still in progress.");
       return;
@@ -571,6 +658,29 @@ static void pollUart() {
 }
 
 static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
+  if (length == sizeof(ESPNowLinkControlResponse)) {
+    ESPNowLinkControlResponse response = {};
+    memcpy(&response, data, sizeof(response));
+    if (response.command != 0x83) return;
+    pendingSensorLinkControlAck = response;
+    sensorLinkControlAckPending = true;
+    return;
+  }
+
+  if (length == sizeof(ESPNowSensorLinkStatus)) {
+    ESPNowSensorLinkStatus status = {};
+    memcpy(&status, data, sizeof(status));
+    if (status.command != 0x84 || status.sensorId < 1 ||
+        status.sensorId > MAX_SENSORS || status.enabled > 1) return;
+    SensorSlot& sensor = sensors[status.sensorId - 1];
+    memcpy(sensor.mac, mac, sizeof(sensor.mac));
+    sensor.sensorId = status.sensorId;
+    sensor.linkStatusKnown = true;
+    sensor.telemetryEnabled = status.enabled != 0;
+    sensor.lastStatusMs = millis();
+    return;
+  }
+
   if (length == sizeof(ESPNowCalibrationResponse)) {
     ESPNowCalibrationResponse response = {};
     memcpy(&response, data, sizeof(response));
@@ -625,6 +735,9 @@ static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
   sensor.voltageCalibration = incoming.voltageCalibration;
   sensor.packetNumber = incoming.packetNumber;
   sensor.lastSeenMs = millis();
+  sensor.lastStatusMs = sensor.lastSeenMs;
+  sensor.linkStatusKnown = true;
+  sensor.telemetryEnabled = true;
   sensor.valid = true;
 }
 
@@ -660,6 +773,7 @@ void loop() {
   pollUart();
   processOtaDispatch();
   processCalibrationAck();
+  processSensorLinkControlAck();
   processCalibrationDispatch();
 
   const uint32_t now = millis();
