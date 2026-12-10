@@ -54,6 +54,7 @@ struct SensorPacket {
   float currentCalibration;
   float voltageCalibration;
   uint32_t packetNumber;
+  uint8_t measurementFlags; // bit 0: bus voltage read, bit 1: shunt voltage read
 };
 
 // Previous sensor firmware packet (before full-precision factors were added).
@@ -72,7 +73,7 @@ struct LegacySensorPacket {
 
 static_assert(sizeof(LegacySensorPacket) == 48,
               "Legacy ESP-NOW sensor packet layout changed");
-static_assert(sizeof(SensorPacket) == 56,
+static_assert(sizeof(SensorPacket) == 60,
               "Current ESP-NOW sensor packet layout changed");
 
 struct ESPNowOtaCommand {
@@ -114,6 +115,7 @@ struct SensorSlot {
   float currentCalibration;
   float voltageCalibration;
   uint32_t packetNumber;
+  uint8_t measurementFlags;
   uint32_t lastSeenMs;
   uint32_t lastStatusMs;
   bool linkStatusKnown;
@@ -283,15 +285,16 @@ static bool sensorLinkIsFresh(const SensorSlot& sensor, uint32_t now) {
 }
 
 static void addMeasurement(JsonArray measurements, uint8_t sensorId,
-                           const char* kind, float value, const char* unit) {
-  if (!isfinite(value)) return;
+                           const char* kind, float value, const char* unit,
+                           bool valid, const char* invalidStatus) {
+  const bool accepted = valid && isfinite(value);
   JsonObject item = measurements.createNestedObject();
   item["sensor_id"] = sensorId;
   item["kind"] = kind;
-  item["value"] = value;
+  item["value"] = accepted ? value : 0.0f;
   item["unit"] = unit;
-  item["quality"] = "valid";
-  item["status"] = "ok";
+  item["quality"] = accepted ? "valid" : "invalid";
+  item["status"] = accepted ? "ok" : invalidStatus;
 }
 
 static void sendTelemetry(const char* requestId) {
@@ -313,10 +316,18 @@ static void sendTelemetry(const char* requestId) {
     state["enabled"] = enabled;
 
     if (!freshData || !enabled) continue;
-    addMeasurement(measurements, sensor.sensorId, "voltage", sensor.voltage, "V");
-    addMeasurement(measurements, sensor.sensorId, "current", sensor.current, "A");
-    addMeasurement(measurements, sensor.sensorId, "power", sensor.power, "W");
-    addMeasurement(measurements, sensor.sensorId, "shunt_voltage", sensor.shuntVoltage, "mV");
+    const bool busValid = (sensor.measurementFlags & 0x01) != 0;
+    const bool shuntValid = (sensor.measurementFlags & 0x02) != 0;
+    const char* invalidStatus = sensor.measurementFlags == 0
+        ? "sensor_status_unavailable" : "i2c_read_error";
+    addMeasurement(measurements, sensor.sensorId, "voltage", sensor.voltage, "V",
+                   busValid, invalidStatus);
+    addMeasurement(measurements, sensor.sensorId, "current", sensor.current, "A",
+                   shuntValid, invalidStatus);
+    addMeasurement(measurements, sensor.sensorId, "power", sensor.power, "W",
+                   busValid && shuntValid, invalidStatus);
+    addMeasurement(measurements, sensor.sensorId, "shunt_voltage", sensor.shuntVoltage, "mV",
+                   shuntValid, invalidStatus);
 
     JsonObject calibration = calibrations.createNestedObject();
     calibration["sensor_id"] = sensor.sensorId;
@@ -472,7 +483,15 @@ static void processCalibrationDispatch() {
   }
 
   SensorSlot& sensor = sensors[sensorId - 1];
-  if (!sensorIsFresh(sensor, now) || !addSensorPeer(sensor)) return;
+  if (!sensorIsFresh(sensor, now)) return;
+  if ((sensor.measurementFlags & 0x03) != 0x03) {
+    calibrationDispatchPending = false;
+    sendGatewayResponse(calibrationRequestId, "error", "SENSOR_MEASUREMENTS_INVALID",
+                        "Calibration is blocked because the sensor has an I2C read error or its measurement status is unavailable.");
+    calibrationRequestId[0] = '\0';
+    return;
+  }
+  if (!addSensorPeer(sensor)) return;
 
   const int result = esp_now_send(
     sensor.mac, reinterpret_cast<uint8_t*>(&calibrationDispatch),
@@ -691,8 +710,28 @@ static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
 
   SensorPacket incoming = {};
   if (length == sizeof(SensorPacket)) {
-    // Current sensor firmware: full-precision calibration factors.
+    // Current sensor firmware: full-precision factors and explicit I2C validity flags.
     memcpy(&incoming, data, sizeof(incoming));
+  } else if (length == 56) {
+    // Previous full-precision packet has no I2C validity flags; readings remain unverified.
+    struct PreviousSensorPacket {
+      char name[20]; uint8_t sensorId; float voltage; float current; float power;
+      float shuntVoltage; uint16_t currentCalibrationX600; uint16_t voltageCalibrationX600;
+      float currentCalibration; float voltageCalibration; uint32_t packetNumber;
+    } previous = {};
+    memcpy(&previous, data, sizeof(previous));
+    memcpy(incoming.name, previous.name, sizeof(incoming.name));
+    incoming.sensorId = previous.sensorId;
+    incoming.voltage = previous.voltage;
+    incoming.current = previous.current;
+    incoming.power = previous.power;
+    incoming.shuntVoltage = previous.shuntVoltage;
+    incoming.currentCalibrationX600 = previous.currentCalibrationX600;
+    incoming.voltageCalibrationX600 = previous.voltageCalibrationX600;
+    incoming.currentCalibration = previous.currentCalibration;
+    incoming.voltageCalibration = previous.voltageCalibration;
+    incoming.packetNumber = previous.packetNumber;
+    incoming.measurementFlags = 0;
   } else if (length == sizeof(LegacySensorPacket)) {
     // Older sensor firmware: calibration factors are stored as factor * 600.
     LegacySensorPacket legacy = {};
@@ -708,11 +747,13 @@ static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
     incoming.currentCalibration = legacy.currentCalibrationX600 / 600.0f;
     incoming.voltageCalibration = legacy.voltageCalibrationX600 / 600.0f;
     incoming.packetNumber = legacy.packetNumber;
+    incoming.measurementFlags = 0;
   } else {
     return;
   }
 
-  if (incoming.sensorId < 1 || incoming.sensorId > MAX_SENSORS ||
+  if ((incoming.measurementFlags & ~0x03) != 0 ||
+      incoming.sensorId < 1 || incoming.sensorId > MAX_SENSORS ||
       !isfinite(incoming.voltage) || !isfinite(incoming.current) ||
       !isfinite(incoming.power) || !isfinite(incoming.shuntVoltage) ||
       !isfinite(incoming.currentCalibration) || !isfinite(incoming.voltageCalibration) ||
@@ -733,6 +774,7 @@ static void onSensorData(uint8_t* mac, uint8_t* data, uint8_t length) {
   sensor.currentCalibration = incoming.currentCalibration;
   sensor.voltageCalibration = incoming.voltageCalibration;
   sensor.packetNumber = incoming.packetNumber;
+  sensor.measurementFlags = incoming.measurementFlags;
   sensor.lastSeenMs = millis();
   sensor.lastStatusMs = sensor.lastSeenMs;
   sensor.linkStatusKnown = true;
