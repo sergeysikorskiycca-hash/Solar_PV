@@ -9,6 +9,16 @@ public enum ConnectionIndicatorState
     Failed
 }
 
+public enum DeviceLinkState
+{
+    Unknown,
+    Connected,
+    Waiting,
+    Disconnected,
+    Disabled,
+    Failed
+}
+
 /// <summary>
 /// Shared transport and device state. A live USB/TCP channel does not by itself mean
 /// that a compatible Solar Power Plant controller has been identified.
@@ -32,6 +42,9 @@ public static class ConnectionStatus
     private static readonly Dictionary<string, MeasurementSnapshot> _measurements = new(StringComparer.Ordinal);
     private static readonly Dictionary<int, SensorCalibrationSnapshot> _sensorCalibrations = [];
     private static ConnectionIndicatorState _state = ConnectionIndicatorState.Disconnected;
+    private static DeviceLinkState _gatewayLinkState = DeviceLinkState.Unknown;
+    private static readonly DeviceLinkState[] _sensorLinkStates =
+        [DeviceLinkState.Unknown, DeviceLinkState.Unknown];
 
     public static event EventHandler? Changed;
     public static string? SelectedPortName => _selectedPortName;
@@ -45,6 +58,38 @@ public static class ConnectionStatus
     public static bool DeviceTimeQualityValid => _deviceTimeQualityValid;
     public static bool DeviceIdentified => !string.IsNullOrWhiteSpace(_deviceId);
     public static ConnectionIndicatorState State => _state;
+    public static DeviceLinkState GatewayLinkState => _gatewayLinkState;
+
+    public static DeviceLinkState GetSensorLinkState(int sensorId)
+    {
+        if (sensorId is < 1 or > 2 || _gatewayLinkState != DeviceLinkState.Connected)
+            return DeviceLinkState.Unknown;
+        return _sensorLinkStates[sensorId - 1];
+    }
+
+    public static void SetGatewayLinkState(DeviceLinkState state)
+    {
+        if (_gatewayLinkState == state)
+            return;
+        _gatewayLinkState = state;
+        if (state == DeviceLinkState.Disabled)
+        {
+            _sensorLinkStates[0] = DeviceLinkState.Unknown;
+            _sensorLinkStates[1] = DeviceLinkState.Unknown;
+        }
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    public static void SetSensorLinkState(int sensorId, DeviceLinkState state)
+    {
+        if (sensorId is < 1 or > 2)
+            return;
+        var index = sensorId - 1;
+        if (_sensorLinkStates[index] == state)
+            return;
+        _sensorLinkStates[index] = state;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
 
     public static void SetSelectedPort(string? portName)
     {
@@ -72,6 +117,9 @@ public static class ConnectionStatus
         _deviceTimeQualityValid = false;
         _measurements.Clear();
         _sensorCalibrations.Clear();
+        _gatewayLinkState = DeviceLinkState.Unknown;
+        _sensorLinkStates[0] = DeviceLinkState.Unknown;
+        _sensorLinkStates[1] = DeviceLinkState.Unknown;
         _state = ConnectionIndicatorState.Connected;
         Changed?.Invoke(null, EventArgs.Empty);
     }
@@ -195,6 +243,9 @@ public static class ConnectionStatus
         _deviceTimeQualityValid = false;
         _measurements.Clear();
         _sensorCalibrations.Clear();
+        _gatewayLinkState = DeviceLinkState.Unknown;
+        _sensorLinkStates[0] = DeviceLinkState.Unknown;
+        _sensorLinkStates[1] = DeviceLinkState.Unknown;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
@@ -212,6 +263,9 @@ public static class ConnectionStatus
         _deviceTimeQualityValid = false;
         _measurements.Clear();
         _sensorCalibrations.Clear();
+        _gatewayLinkState = DeviceLinkState.Unknown;
+        _sensorLinkStates[0] = DeviceLinkState.Unknown;
+        _sensorLinkStates[1] = DeviceLinkState.Unknown;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 }
