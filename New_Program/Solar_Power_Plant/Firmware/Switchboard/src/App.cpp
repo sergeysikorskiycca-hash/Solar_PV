@@ -50,9 +50,6 @@ uint32_t lastStatusFrame = 0;
 uint32_t lastGatewayRequest = 0;
 bool networkStarted = false;
 bool gatewayCommunicationEnabled = true;
-char cachedSensorStates[2][16] = {"unknown", "unknown"};
-bool cachedSensorEnabled[2] = {true, true};
-bool cachedSensorStateKnown[2] = {false, false};
 char handledCommandIds[8][65] = {};
 uint8_t handledCommandIndex = 0;
 
@@ -306,19 +303,6 @@ void handleGatewayFrame(const String& line) {
     DynamicJsonDocument payload(SPP_JSON_DOCUMENT_CAPACITY);
     payload.set(decoded["payload"]);
 
-    if (payload["sensor_states"].is<JsonArray>()) {
-      for (JsonObject state : payload["sensor_states"].as<JsonArray>()) {
-        const int sensorId = state["sensor_id"] | 0;
-        const char* stateText = state["state"] | "unknown";
-        if (sensorId < 1 || sensorId > 2) continue;
-        strncpy(cachedSensorStates[sensorId - 1], stateText,
-                sizeof(cachedSensorStates[sensorId - 1]) - 1);
-        cachedSensorStates[sensorId - 1][sizeof(cachedSensorStates[sensorId - 1]) - 1] = '\0';
-        cachedSensorEnabled[sensorId - 1] = state["enabled"] | false;
-        cachedSensorStateKnown[sensorId - 1] = true;
-      }
-    }
-
     JsonArray measurements = payload["measurements"].as<JsonArray>();
     for (JsonObject measurement : measurements) {
       measurement["timestamp_utc"] = quality ? stamp : SPP_RTC_INVALID_TIMESTAMP;
@@ -384,13 +368,6 @@ void sendStatus() {
   payload["gateway_uart_tx_frames"] = gatewayUart.sentFrameCount();
   payload["gateway_uart_tx_failures"] = gatewayUart.sendFailureCount();
   payload["ip"] = currentIp();
-  JsonArray sensorStates = payload.createNestedArray("sensor_states");
-  for (uint8_t i = 0; i < 2; ++i) {
-    JsonObject state = sensorStates.createNestedObject();
-    state["sensor_id"] = i + 1;
-    state["state"] = cachedSensorStateKnown[i] ? cachedSensorStates[i] : "unknown";
-    state["enabled"] = cachedSensorEnabled[i];
-  }
   transmit(createFrame("DEVICE_STATUS", payload.as<JsonVariantConst>(), stamp),
            InputTransport::Usb, true);
 }
