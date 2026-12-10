@@ -230,7 +230,20 @@ public sealed class MeasurementCorrectionWindow : Window
         else
         {
             _currentValue.Text = "--";
-            _status.Text = "Ожидаю свежие показания выбранного измерения от контроллера.";
+            if (ConnectionStatus.TryGetMeasurementStatus(SelectedMeasurementSourceKey,
+                    out var quality, out var measurementStatus) && quality != "valid")
+            {
+                _status.Text = measurementStatus switch
+                {
+                    "i2c_read_error" => "Ошибка чтения INA226 по I²C. Показание скрыто и коррекция заблокирована до восстановления датчика.",
+                    "sensor_status_unavailable" => "Датчик не передаёт признаки достоверности измерений. Обновите прошивку Sensor.",
+                    _ => "Качество измерения не подтверждено (" + measurementStatus + "). Коррекция заблокирована."
+                };
+            }
+            else
+            {
+                _status.Text = "Ожидаю свежие достоверные показания выбранного измерения от контроллера.";
+            }
             _applyButton.IsEnabled = false;
         }
     }
