@@ -33,6 +33,8 @@ static const uint32_t UART_BAUD = 19200UL;
 static const uint8_t UART_RX_PIN = 14; // D5 / GPIO14
 static const uint8_t UART_TX_PIN = 12; // D6 / GPIO12
 static const size_t MAX_UART_FRAME_BYTES = 2048;
+static const int UART_RX_BUFFER_BYTES = 256;
+static const int UART_ISR_BUFFER_ENTRIES = 2560;
 static const char* INVALID_TIMESTAMP = "1970-01-01T00:00:00.0000000Z";
 
 static SoftwareSerial switchboardLink(UART_RX_PIN, UART_TX_PIN);
@@ -118,6 +120,10 @@ static uint32_t gatewaySequence = 0;
 static uint32_t lastLogMs = 0;
 static uint32_t uartRequestsReceived = 0;
 static uint32_t telemetryFramesSent = 0;
+static uint32_t uartRxOverflowCount = 0;
+static uint32_t uartRejectedFrameCount = 0;
+static uint32_t uartTxFrameCount = 0;
+static uint32_t uartTxByteCount = 0;
 static uint32_t lastOtaDispatchMs = 0;
 static uint32_t lastCalibrationDispatchMs = 0;
 
@@ -230,8 +236,16 @@ static void sendProtocolFrame(const char* type, JsonVariantConst payload) {
     return;
   }
 
-  switchboardLink.print(output);
-  switchboardLink.write(static_cast<uint8_t>('\n'));
+  const size_t frameLength = output.length();
+  const size_t written = switchboardLink.write(
+    reinterpret_cast<const uint8_t*>(output.c_str()), frameLength);
+  const size_t newlineWritten = switchboardLink.write(static_cast<uint8_t>('\n'));
+  if (written != frameLength || newlineWritten != 1) {
+    Serial.println(F("UART TX failed: SoftwareSerial accepted an incomplete frame."));
+    return;
+  }
+  ++uartTxFrameCount;
+  uartTxByteCount += frameLength + 1;
 }
 
 static void sendGatewayResponse(const char* requestId, const char* result,
@@ -422,6 +436,7 @@ static void processCalibrationDispatch() {
 static void handleUartCommand(const char* line) {
   DynamicJsonDocument document(2048);
   if (!decodeProtocolFrame(line, document)) {
+    ++uartRejectedFrameCount;
     Serial.println(F("UART RX rejected: invalid JSON/protocol/CRC."));
     return;
   }
@@ -523,9 +538,15 @@ static void pollUart() {
       } else {
         uartLineLength = 0;
         uartDiscardingLine = true;
+        ++uartRejectedFrameCount;
         Serial.println(F("UART RX rejected: line exceeds protocol limit."));
       }
     }
+  }
+
+  if (switchboardLink.overflow()) {
+    ++uartRxOverflowCount;
+    Serial.println(F("UART RX overflow detected by SoftwareSerial."));
   }
 }
 
@@ -592,8 +613,14 @@ void setup() {
   Serial.println();
   Serial.println(F("Solar_PV ESP8266 Gateway — ESP-NOW + UART"));
 
-  switchboardLink.begin(UART_BAUD);
-  Serial.println(F("Switchboard UART ready: 19200 baud, RX=D5, TX=D6."));
+  switchboardLink.begin(UART_BAUD, SWSERIAL_8N1, UART_RX_PIN, UART_TX_PIN,
+                         false, UART_RX_BUFFER_BYTES, UART_ISR_BUFFER_ENTRIES);
+  if (!switchboardLink) {
+    Serial.println(F("ERROR: Switchboard SoftwareSerial failed to initialize."));
+  } else {
+    Serial.printf("Switchboard UART ready: %lu baud, RX=D5, TX=D6, RX buffer=%d bytes.\n",
+                  static_cast<unsigned long>(UART_BAUD), UART_RX_BUFFER_BYTES);
+  }
 
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
@@ -622,6 +649,11 @@ void loop() {
                   espNowReady ? "READY" : "FAILED",
                   static_cast<unsigned long>(uartRequestsReceived),
                   static_cast<unsigned long>(telemetryFramesSent));
+    Serial.printf("UART RX overflows: %lu | rejected: %lu | TX frames: %lu | TX bytes: %lu\n",
+                  static_cast<unsigned long>(uartRxOverflowCount),
+                  static_cast<unsigned long>(uartRejectedFrameCount),
+                  static_cast<unsigned long>(uartTxFrameCount),
+                  static_cast<unsigned long>(uartTxByteCount));
 
     bool foundFreshSensor = false;
     for (uint8_t i = 0; i < MAX_SENSORS; ++i) {
