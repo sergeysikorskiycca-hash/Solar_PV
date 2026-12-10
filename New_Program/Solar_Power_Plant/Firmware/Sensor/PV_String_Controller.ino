@@ -174,8 +174,9 @@ static bool findCompletedCalibrationRequest(uint32_t requestToken, uint8_t senso
 
     for (uint8_t i = 0; i < COMPLETED_CALIBRATION_REQUESTS; ++i) {
         const CompletedCalibrationRequest& item = completedCalibrationRequests[i];
-        if (item.requestToken != requestToken || item.sensorId != sensorId) continue;
-        parametersMatch = item.currentFactor == currentFactor
+        if (item.requestToken != requestToken) continue;
+        parametersMatch = item.sensorId == sensorId
+            && item.currentFactor == currentFactor
             && item.voltageFactor == voltageFactor;
         return true;
     }
