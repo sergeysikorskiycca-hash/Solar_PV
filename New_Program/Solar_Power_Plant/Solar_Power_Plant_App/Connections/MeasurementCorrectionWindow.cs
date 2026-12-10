@@ -189,6 +189,7 @@ public sealed class MeasurementCorrectionWindow : Window
 
     private void RefreshCurrentValue()
     {
+        UpdateRetryCalibrationButton();
         if (IsClockSelection)
         {
             if (ConnectionStatus.TryGetDeviceTime(out var current, out var qualityValid))
