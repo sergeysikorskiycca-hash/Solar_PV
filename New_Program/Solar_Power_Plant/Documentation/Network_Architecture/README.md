@@ -29,7 +29,7 @@ Gateway не отправляет данные в Windows напрямую. Об
 - Подключение перекрёстное: Switchboard TX (D6) → Gateway RX (D5); Gateway TX (D6) → Switchboard RX (D5).
 - GND обеих плат соединяется. Уровни сигналов — 3,3 В.
 
-Switchboard отправляет `REQUEST / GET_TELEMETRY` примерно раз в секунду. Gateway отвечает TELEMETRY с актуальными измерениями либо RESPONSE с result=no_data. Команды PING, SENSOR_OTA и SENSOR_CALIBRATION также проходят через UART.
+Switchboard отправляет `REQUEST / GET_TELEMETRY` примерно раз в секунду. Текущая прошивка Gateway отвечает TELEMETRY с measurements[] и sensor_states[], даже если измерений нет. Gateway подтверждается только после корректного кадра Protocol v1 с CRC-32. Команды PING, SENSOR_OTA, SENSOR_CALIBRATION и SENSOR_LINK_CONTROL проходят через UART. Команда GATEWAY_LINK_CONTROL на Switchboard приостанавливает или возобновляет запросы и передачу команд; UART остаётся запущенным для восстановления обмена.
 
 ## Режимы связи Switchboard с Windows
 
@@ -61,7 +61,7 @@ USB Serial остаётся доступным в обоих Wi-Fi режима�
 
 DS3231 подключена только к Switchboard по I2C. Все временные метки, которые уходят в Solar Power Plant, формируются коммутатором. Если DS3231 недоступна или её качество не подтверждено, передаётся sentinel и invalid quality; USB, Wi-Fi и UART продолжают работать.
 
-Ошибка или отсутствие Gateway не блокирует RTC и сетевые службы Switchboard. Отсутствие свежих данных датчиков не создаёт фиктивные измерения.
+Ошибка или отсутствие Gateway не блокирует RTC и сетевые службы Switchboard. Отсутствие свежих данных датчиков не создаёт фиктивные измерения. SENSOR_LINK_CONTROL позволяет приостанавливать/возобновлять передачу измерений выбранного канала; при паузе датчик продолжает отправлять статусные ESP-NOW кадры для подтверждения доступности и восстановления.
 
 ## Режим разработки и безопасность
 
