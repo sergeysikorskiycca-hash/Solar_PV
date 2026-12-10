@@ -104,12 +104,15 @@ public static class ConnectionStatus
 
     public static void SetGatewayLinkState(DeviceLinkState state)
     {
-        var changed = _gatewayLinkState != state;
+        var previousEffectiveState = GatewayLinkState;
+        var changed = _gatewayLinkState != state || previousEffectiveState != state;
         _gatewayLinkState = state;
         _gatewayLastSeenTimestamp = state == DeviceLinkState.Connected
             ? Stopwatch.GetTimestamp()
             : null;
-        if (state != DeviceLinkState.Connected)
+
+        if (state != DeviceLinkState.Connected
+            || previousEffectiveState != DeviceLinkState.Connected)
         {
             _sensorLinkStates[0] = DeviceLinkState.Unknown;
             _sensorLinkStates[1] = DeviceLinkState.Unknown;
