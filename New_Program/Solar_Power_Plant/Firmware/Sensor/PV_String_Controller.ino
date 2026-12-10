@@ -81,6 +81,7 @@ struct SensorData
     float voltageCalibration;
 
     uint32_t packetNumber;
+    uint8_t measurementFlags; // bit 0: bus voltage read, bit 1: shunt voltage read
 };
 
 struct ESPNowCommand { uint8_t command; uint8_t sensorId; };
@@ -247,15 +248,19 @@ static bool setCalibration(uint8_t sensorId, uint32_t requestToken,
 }
 
 // Читает 16-битный регистр выбранного INA226
-uint16_t ina226Read16(uint8_t address, uint8_t reg)
+bool ina226Read16(uint8_t address, uint8_t reg, uint16_t &value)
 {
+    value = 0;
     Wire.beginTransmission(address);
     Wire.write(reg);
-    if (Wire.endTransmission(false) != 0) return 0;
-    if (Wire.requestFrom(address, (uint8_t)2) != 2) return 0;
-    uint16_t value = (uint16_t)Wire.read() << 8;
+    if (Wire.endTransmission(false) != 0) return false;
+    if (Wire.requestFrom(address, (uint8_t)2) != 2 || Wire.available() < 2) {
+        while (Wire.available()) Wire.read();
+        return false;
+    }
+    value = (uint16_t)Wire.read() << 8;
     value |= Wire.read();
-    return value;
+    return true;
 }
 
 // Инициализирует INA226 и подробно проверяет запись конфигурации
@@ -329,13 +334,18 @@ void readINA226(uint8_t index)
     const uint8_t sensorId = index + 1;
     SensorData &data = sensorData[index];
 
-    uint16_t busRaw = ina226Read16(address, 0x02);
-    int16_t shuntRaw = (int16_t)ina226Read16(address, 0x01);
-    float voltage = busRaw * 0.00125f;
-    float shuntVoltage = shuntRaw * 0.0000025f;
-    voltage *= voltageCalibration[index];
-    float current = (shuntVoltage / SHUNT_OHMS) * currentCalibration[index];
-    float power = voltage * current;
+    uint16_t busRaw = 0;
+    uint16_t shuntRawUnsigned = 0;
+    const bool busReadOk = ina226Read16(address, 0x02, busRaw);
+    const bool shuntReadOk = ina226Read16(address, 0x01, shuntRawUnsigned);
+    const int16_t shuntRaw = static_cast<int16_t>(shuntRawUnsigned);
+    const float voltage = busReadOk
+        ? busRaw * 0.00125f * voltageCalibration[index] : 0.0f;
+    const float shuntVoltage = shuntReadOk
+        ? shuntRaw * 0.0000025f : 0.0f;
+    const float current = shuntReadOk
+        ? (shuntVoltage / SHUNT_OHMS) * currentCalibration[index] : 0.0f;
+    const float power = (busReadOk && shuntReadOk) ? voltage * current : 0.0f;
 
     snprintf(data.name, sizeof(data.name), "SOLAR_STRING_%u", (unsigned)sensorId);
     data.sensorId = sensorId;
@@ -348,6 +358,10 @@ void readINA226(uint8_t index)
     data.currentCalibration = currentCalibration[index];
     data.voltageCalibration = voltageCalibration[index];
     data.packetNumber = packetCounter[index]++;
+    data.measurementFlags = (busReadOk ? 0x01 : 0x00) | (shuntReadOk ? 0x02 : 0x00);
+    if (!busReadOk || !shuntReadOk)
+        Serial.printf("INA226 0x%02X I2C read error: bus=%s shunt=%s\n",
+            address, busReadOk ? "OK" : "ERROR", shuntReadOk ? "OK" : "ERROR");
 }
 
 // Печатает и отправляет пакет выбранного датчика
