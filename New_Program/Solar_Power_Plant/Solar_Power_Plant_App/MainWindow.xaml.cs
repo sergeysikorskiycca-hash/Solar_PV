@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         _deviceClockTimer.Tick += (_, _) =>
         {
             UpdateConnectionIndicator();
+            UpdateGatewayIndicator();
             RefreshLiveMeasurementObjects();
         };
         _deviceClockTimer.Start();
@@ -128,6 +129,7 @@ public partial class MainWindow : Window
         }
 
         UpdateConnectionIndicator();
+        UpdateGatewayIndicator();
     }
 
     private void UpdateConnectionIndicator()
@@ -176,6 +178,32 @@ public partial class MainWindow : Window
             : ConnectionStatus.DeviceTimeQualityValid
                 ? "Текущее время RTC DS3231, преобразованное в местное время компьютера."
                 : "Показание DS3231 отображается для контроля, но качество не подтверждено: OSF установлен или статус RTC не удалось проверить.";
+    }
+
+    private void UpdateGatewayIndicator()
+    {
+        if (!IsInitialized)
+            return;
+
+        GatewayStatusLamp.Fill = ConnectionStatus.GatewayLinkState switch
+        {
+            DeviceLinkState.Connected => System.Windows.Media.Brushes.LimeGreen,
+            DeviceLinkState.Disconnected or DeviceLinkState.Failed => System.Windows.Media.Brushes.Firebrick,
+            _ => System.Windows.Media.Brushes.Gray
+        };
+
+        GatewayStatusLamp.ToolTip = ConnectionStatus.GatewayLinkState switch
+        {
+            DeviceLinkState.Connected => "Шлюз отвечает на запросы коммутатора.",
+            DeviceLinkState.Waiting => "Обмен со шлюзом включён. Ожидается подтверждённый ответ.",
+            DeviceLinkState.Disabled => "Обмен с Gateway приостановлен.",
+            DeviceLinkState.Disconnected or DeviceLinkState.Failed => "Нет подтверждённой связи со шлюзом.",
+            _ => "Состояние шлюза ещё не получено от коммутатора."
+        };
+
+        GatewayStatusButton.ToolTip = ConnectionStatus.GatewayCommunicationEnabled == false
+            ? "Нажмите, чтобы восстановить обмен со шлюзом."
+            : "Нажмите, чтобы приостановить обмен со шлюзом.";
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
@@ -837,6 +865,26 @@ public partial class MainWindow : Window
         // Настройки подключения открываются отдельно через меню или панель диагностики.
         await connection.ToggleConnectionAsync();
         UpdateConnectionIndicator();
+    }
+
+    private async void GatewayStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        var connection = EnsureConnectionWindow();
+        var enableGateway = ConnectionStatus.GatewayCommunicationEnabled != true;
+        try
+        {
+            await connection.SetGatewayLinkEnabledAsync(enableGateway);
+            UpdateGatewayIndicator();
+        }
+        catch (Exception exception)
+        {
+            SystemDialog.Show(this,
+                "Не удалось изменить состояние связи со шлюзом:" + Environment.NewLine + exception.Message,
+                "Связь с Gateway",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            UpdateGatewayIndicator();
+        }
     }
 
     private void Connections_Click(object sender, RoutedEventArgs e)
