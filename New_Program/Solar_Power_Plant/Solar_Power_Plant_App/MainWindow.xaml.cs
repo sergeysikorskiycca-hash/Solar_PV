@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         {
             UpdateConnectionIndicator();
             UpdateGatewayIndicator();
+            UpdatePanelsIndicator();
             RefreshLiveMeasurementObjects();
         };
         _deviceClockTimer.Start();
@@ -64,6 +65,8 @@ public partial class MainWindow : Window
             DisposeScene();
         };
         UpdateConnectionIndicator();
+        UpdateGatewayIndicator();
+        UpdatePanelsIndicator();
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -124,12 +127,18 @@ public partial class MainWindow : Window
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.BeginInvoke(new Action(UpdateConnectionIndicator));
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                UpdateConnectionIndicator();
+                UpdateGatewayIndicator();
+                UpdatePanelsIndicator();
+            }));
             return;
         }
 
         UpdateConnectionIndicator();
         UpdateGatewayIndicator();
+        UpdatePanelsIndicator();
     }
 
     private void UpdateConnectionIndicator()
@@ -204,6 +213,36 @@ public partial class MainWindow : Window
         GatewayStatusButton.ToolTip = ConnectionStatus.GatewayCommunicationEnabled == false
             ? "Нажмите, чтобы восстановить обмен со шлюзом."
             : "Нажмите, чтобы приостановить обмен со шлюзом.";
+    }
+
+    private void UpdatePanelsIndicator()
+    {
+        if (!IsInitialized)
+            return;
+
+        var sensor1 = ConnectionStatus.GetSensorLinkState(1);
+        var sensor2 = ConnectionStatus.GetSensorLinkState(2);
+        var connectedCount = (sensor1 == DeviceLinkState.Connected ? 1 : 0)
+            + (sensor2 == DeviceLinkState.Connected ? 1 : 0);
+        var allKnownDisconnected =
+            (sensor1 is DeviceLinkState.Disconnected or DeviceLinkState.Failed)
+            && (sensor2 is DeviceLinkState.Disconnected or DeviceLinkState.Failed);
+
+        PanelsStatusLamp.Fill = connectedCount > 0
+            ? System.Windows.Media.Brushes.LimeGreen
+            : allKnownDisconnected
+                ? System.Windows.Media.Brushes.Firebrick
+                : System.Windows.Media.Brushes.Gray;
+
+        PanelsStatusLamp.ToolTip = connectedCount switch
+        {
+            2 => "Оба контроллера стрингов отвечают.",
+            1 => $"На связи один контроллер стрингов. Статус: датчик 1 — {sensor1}; датчик 2 — {sensor2}.",
+            _ when allKnownDisconnected => "Нет связи ни с одним контроллером стрингов.",
+            _ when ConnectionStatus.GatewayLinkState != DeviceLinkState.Connected
+                => "Сначала должна быть подтверждена связь со шлюзом.",
+            _ => $"Ожидается подтверждение от контроллеров стрингов. Статус: датчик 1 — {sensor1}; датчик 2 — {sensor2}."
+        };
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
