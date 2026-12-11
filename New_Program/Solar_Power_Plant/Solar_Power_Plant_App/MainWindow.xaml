@@ -33,6 +33,25 @@
                              StrokeThickness="1"
                              VerticalAlignment="Center"/>
                 </Button>
+                <Button x:Name="GatewayStatusButton"
+                        Click="GatewayStatusButton_Click"
+                        Padding="4,3"
+                        Margin="0,0,4,0"
+                        BorderThickness="0"
+                        Background="Transparent"
+                        ToolTip="Нажмите, чтобы приостановить или восстановить обмен со шлюзом">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="GatewayStatusLamp"
+                                 Width="11" Height="11"
+                                 Fill="{DynamicResource SystemSurfaceBorder}"
+                                 Stroke="{DynamicResource SystemMenuText}"
+                                 StrokeThickness="1"
+                                 VerticalAlignment="Center"/>
+                        <TextBlock Text="Шлюз" Margin="4,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource SystemMenuText}"/>
+                    </StackPanel>
+                </Button>
                 <TextBlock x:Name="ConnectionPortText"
                            Text="COM —"
                            VerticalAlignment="Center"
