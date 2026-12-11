@@ -38,57 +38,6 @@
                                    Foreground="{DynamicResource SystemMenuText}"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="GatewayStatusButton"
-                        Click="GatewayStatusButton_Click"
-                        Padding="4,3"
-                        Margin="0,0,4,0"
-                        BorderThickness="0"
-                        ToolTip="Нажмите, чтобы приостановить или восстановить обмен с Gateway">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="GatewayStatusLamp"
-                                 Width="11" Height="11"
-                                 Fill="{DynamicResource SystemSurfaceBorder}"
-                                 Stroke="{DynamicResource SystemMenuText}"
-                                 StrokeThickness="1"/>
-                        <TextBlock Text="Шлюз" Margin="4,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource SystemMenuText}"/>
-                    </StackPanel>
-                </Button>
-                <Button x:Name="Sensor1StatusButton"
-                        Click="Sensor1StatusButton_Click"
-                        Padding="4,3"
-                        Margin="0,0,4,0"
-                        BorderThickness="0"
-                        ToolTip="Нажмите, чтобы отключить или восстановить телеметрию датчика 1">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="Sensor1StatusLamp"
-                                 Width="11" Height="11"
-                                 Fill="{DynamicResource SystemSurfaceBorder}"
-                                 Stroke="{DynamicResource SystemMenuText}"
-                                 StrokeThickness="1"/>
-                        <TextBlock Text="Датчик 1" Margin="4,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource SystemMenuText}"/>
-                    </StackPanel>
-                </Button>
-                <Button x:Name="Sensor2StatusButton"
-                        Click="Sensor2StatusButton_Click"
-                        Padding="4,3"
-                        Margin="0,0,4,0"
-                        BorderThickness="0"
-                        ToolTip="Нажмите, чтобы отключить или восстановить телеметрию датчика 2">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="Sensor2StatusLamp"
-                                 Width="11" Height="11"
-                                 Fill="{DynamicResource SystemSurfaceBorder}"
-                                 Stroke="{DynamicResource SystemMenuText}"
-                                 StrokeThickness="1"/>
-                        <TextBlock Text="Датчик 2" Margin="4,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource SystemMenuText}"/>
-                    </StackPanel>
-                </Button>
                 <TextBlock x:Name="ConnectionPortText"
                            Text="COM —"
                            VerticalAlignment="Center"
