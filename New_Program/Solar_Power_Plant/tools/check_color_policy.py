@@ -122,6 +122,13 @@ def main() -> int:
                 if not path.is_file() or path.suffix.lower() not in {".svg", ".xaml", ".cs"}:
                     continue
                 content = path.read_text(encoding="utf-8")
+                # UpdaterService contains one narrowly scoped legacy-color sentinel:
+                # it recognizes the former default during palette migration, not a UI color.
+                if path.name == "UpdaterService.cs":
+                    sentinel = "'#30363d'"
+                    if content.count(sentinel) != 1:
+                        raise ValueError("Ожидался ровно один маркер миграции старого цвета в UpdaterService.cs")
+                    content = content.replace(sentinel, "''", 1)
                 if HEX_COLOR.search(content) or FUNCTION_COLOR.search(content) or COLOR_ATTRIBUTE.search(content):
                     raise ValueError(
                         f"Обнаружен локальный цвет в {path.relative_to(ROOT)}"
