@@ -26,12 +26,17 @@
                         BorderThickness="0"
                         Background="Transparent"
                         ToolTip="Нажмите, чтобы подключить или отключить контроллер">
-                    <Ellipse x:Name="ConnectionStatusLamp"
-                             Width="11" Height="11"
-                             Fill="{DynamicResource SystemSurfaceBorder}"
-                             Stroke="{DynamicResource SystemMenuText}"
-                             StrokeThickness="1"
-                             VerticalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="ConnectionStatusLamp"
+                                 Width="11" Height="11"
+                                 Fill="{DynamicResource SystemSurfaceBorder}"
+                                 Stroke="{DynamicResource SystemMenuText}"
+                                 StrokeThickness="1"
+                                 VerticalAlignment="Center"/>
+                        <TextBlock Text="Коммутатор" Margin="4,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource SystemMenuText}"/>
+                    </StackPanel>
                 </Button>
                 <Button x:Name="GatewayStatusButton"
                         Click="GatewayStatusButton_Click"
@@ -52,6 +57,20 @@
                                    Foreground="{DynamicResource SystemMenuText}"/>
                     </StackPanel>
                 </Button>
+                <StackPanel Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="4,0,4,0"
+                            ToolTip="Состояние контроллеров стрингов солнечных панелей">
+                    <Ellipse x:Name="PanelsStatusLamp"
+                             Width="11" Height="11"
+                             Fill="{DynamicResource SystemSurfaceBorder}"
+                             Stroke="{DynamicResource SystemMenuText}"
+                             StrokeThickness="1"
+                             VerticalAlignment="Center"/>
+                    <TextBlock Text="Панели" Margin="4,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemMenuText}"/>
+                </StackPanel>
                 <TextBlock x:Name="ConnectionPortText"
                            Text="COM —"
                            VerticalAlignment="Center"
