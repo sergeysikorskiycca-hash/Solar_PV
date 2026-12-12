@@ -57,20 +57,25 @@
                                    Foreground="{DynamicResource SystemMenuText}"/>
                     </StackPanel>
                 </Button>
-                <StackPanel Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Margin="4,0,4,0"
-                            ToolTip="Состояние контроллеров стрингов солнечных панелей">
-                    <Ellipse x:Name="PanelsStatusLamp"
-                             Width="11" Height="11"
-                             Fill="{DynamicResource SystemSurfaceBorder}"
-                             Stroke="{DynamicResource SystemMenuText}"
-                             StrokeThickness="1"
-                             VerticalAlignment="Center"/>
-                    <TextBlock Text="Панели" Margin="4,0,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource SystemMenuText}"/>
-                </StackPanel>
+                <Button x:Name="PanelsStatusButton"
+                        Click="PanelsStatusButton_Click"
+                        Padding="4,3"
+                        Margin="0,0,4,0"
+                        BorderThickness="0"
+                        Background="Transparent"
+                        ToolTip="Нажмите, чтобы приостановить или восстановить обмен с контроллерами панелей">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="PanelsStatusLamp"
+                                 Width="11" Height="11"
+                                 Fill="{DynamicResource SystemSurfaceBorder}"
+                                 Stroke="{DynamicResource SystemMenuText}"
+                                 StrokeThickness="1"
+                                 VerticalAlignment="Center"/>
+                        <TextBlock Text="Панели" Margin="4,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource SystemMenuText}"/>
+                    </StackPanel>
+                </Button>
                 <TextBlock x:Name="ConnectionPortText"
                            Text="COM —"
                            VerticalAlignment="Center"
