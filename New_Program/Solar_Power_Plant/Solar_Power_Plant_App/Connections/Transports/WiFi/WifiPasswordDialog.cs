@@ -66,9 +66,9 @@ public sealed class WifiPasswordDialog : Window
         };
         connect.Click += (_, _) =>
         {
-            if (_passwordBox.Password.Length < 8)
+            if (_passwordBox.Password.Length is < 8 or > 63)
             {
-                MessageBox.Show(this, "Пароль WPA2 должен содержать не менее 8 символов.",
+                MessageBox.Show(this, "Пароль WPA2 должен содержать от 8 до 63 символов.",
                     Title, MessageBoxButton.OK, MessageBoxImage.Information);
                 _passwordBox.Focus();
                 return;
