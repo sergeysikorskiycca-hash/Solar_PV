@@ -243,6 +243,10 @@ public partial class MainWindow : Window
                 => "Сначала должна быть подтверждена связь со шлюзом.",
             _ => $"Ожидается подтверждение от контроллеров стрингов. Статус: датчик 1 — {sensor1}; датчик 2 — {sensor2}."
         };
+        PanelsStatusButton.ToolTip = sensor1 == DeviceLinkState.Disabled
+            && sensor2 == DeviceLinkState.Disabled
+                ? "Нажмите, чтобы восстановить обмен с контроллерами панелей."
+                : "Нажмите, чтобы приостановить обмен с доступными контроллерами панелей.";
     }
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
@@ -929,17 +933,37 @@ public partial class MainWindow : Window
     private async void PanelsStatusButton_Click(object sender, RoutedEventArgs e)
     {
         var connection = EnsureConnectionWindow();
-        var sensor1 = ConnectionStatus.GetSensorLinkState(1);
-        var sensor2 = ConnectionStatus.GetSensorLinkState(2);
-        var enablePanels = sensor1 == DeviceLinkState.Disabled
-            && sensor2 == DeviceLinkState.Disabled;
+        var sensorStates = new[]
+        {
+            ConnectionStatus.GetSensorLinkState(1),
+            ConnectionStatus.GetSensorLinkState(2)
+        };
+        var enablePanels = sensorStates.All(state => state == DeviceLinkState.Disabled);
+        var targets = sensorStates
+            .Select((state, index) => (State: state, SensorId: index + 1))
+            .Where(item => enablePanels
+                ? item.State == DeviceLinkState.Disabled
+                : item.State == DeviceLinkState.Connected)
+            .Select(item => item.SensorId)
+            .ToArray();
+
+        if (targets.Length == 0)
+        {
+            SystemDialog.Show(this,
+                "Нет контроллеров панелей с подтверждённой связью, состояние которых можно изменить.",
+                "Связь с панелями",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
 
         try
         {
-            // Один общий индикатор управляет обоими контроллерами стрингов.
-            // Каждое изменение считается успешным только после ответа датчика.
-            await connection.SetSensorLinkEnabledAsync(1, enablePanels);
-            await connection.SetSensorLinkEnabledAsync(2, enablePanels);
+            // Один общий индикатор управляет обоими каналами, но команды
+            // отправляются только тем датчикам, от которых уже есть подтверждение связи.
+            foreach (var sensorId in targets)
+                await connection.SetSensorLinkEnabledAsync(sensorId, enablePanels);
+
             UpdatePanelsIndicator();
         }
         catch (Exception exception)
