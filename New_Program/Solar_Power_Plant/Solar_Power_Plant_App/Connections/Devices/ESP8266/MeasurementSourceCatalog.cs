@@ -19,6 +19,7 @@ internal static class MeasurementSourceCatalog
     public const string Sensor2Voltage = "sensor.2.voltage";
     public const string Sensor2Current = "sensor.2.current";
     public const string Sensor2Power = "sensor.2.power";
+    public const string TotalStringPower = "sensor.total.power";
 
     public static IReadOnlyList<MeasurementSourceOption> Sources { get; } =
     [
@@ -30,7 +31,8 @@ internal static class MeasurementSourceCatalog
         new(Sensor1Power, "Мощность — датчик 1", false),
         new(Sensor2Voltage, "Напряжение — датчик 2", false),
         new(Sensor2Current, "Ток — датчик 2", false),
-        new(Sensor2Power, "Мощность — датчик 2", false)
+        new(Sensor2Power, "Мощность — датчик 2", false),
+        new(TotalStringPower, "Суммарная мощность стрингов", false)
     ];
 
     public static bool IsManual(string? sourceKey) =>
@@ -51,12 +53,23 @@ internal static class MeasurementSourceCatalog
     {
         Sensor1Voltage or Sensor2Voltage => "В",
         Sensor1Current or Sensor2Current => "А",
-        Sensor1Power or Sensor2Power => "Вт",
+        Sensor1Power or Sensor2Power or TotalStringPower => "Вт",
         _ => string.Empty
     };
 
     public static string ResolveDisplayValue(MeasurementDefinition measurement)
     {
+        if (measurement.SourceKey == TotalStringPower)
+        {
+            // The total is valid only when both string controllers provide fresh,
+            // valid power readings. Never present a partial sum as the total.
+            if (!ConnectionStatus.TryGetMeasurement(Sensor1Power, out var sensor1Power)
+                || !ConnectionStatus.TryGetMeasurement(Sensor2Power, out var sensor2Power))
+                return "—";
+
+            return (sensor1Power + sensor2Power).ToString("0.######", CultureInfo.CurrentCulture);
+        }
+
         if (measurement.SourceKey == RtcTime || measurement.SourceKey == RtcDate)
         {
             if (!ConnectionStatus.TryGetDeviceTime(out var rtcTime, out var qualityValid))
