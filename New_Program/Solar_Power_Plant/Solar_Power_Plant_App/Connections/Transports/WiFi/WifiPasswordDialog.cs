@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using SolarPowerPlant;
 
 namespace SolarPowerPlant.Connections.Transports.WiFi;
 
@@ -68,7 +69,7 @@ public sealed class WifiPasswordDialog : Window
         {
             if (_passwordBox.Password.Length is < 8 or > 63)
             {
-                MessageBox.Show(this, "Пароль WPA2 должен содержать от 8 до 63 символов.",
+                SystemDialog.Show(this, "Пароль WPA2 должен содержать от 8 до 63 символов.",
                     Title, MessageBoxButton.OK, MessageBoxImage.Information);
                 _passwordBox.Focus();
                 return;
