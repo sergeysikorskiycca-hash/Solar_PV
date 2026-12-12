@@ -720,6 +720,142 @@ public sealed class ConnectionWindow : Window
     }
 
 
+    public async Task AutoConnectOnStartupAsync()
+    {
+        if (_connectionManager is not null || _connection is not null)
+            return;
+
+        _automaticMode.IsChecked = true;
+        _status.Text = "Автоподключение: проверяю Wi-Fi соединение с коммутатором...";
+
+        try
+        {
+            // Сначала проверяем сеть, к которой Windows уже подключена.
+            var devices = await _wifiDiscovery.DiscoverAsync(TimeSpan.FromSeconds(3));
+            if (await TryConnectDiscoveredWifiDeviceAsync(devices))
+                return;
+
+            // Если коммутатор не найден, ищем его собственную точку доступа.
+            var accessPoints = await WindowsWifiNetworkClient.FindSolarPowerPlantAccessPointsAsync();
+            var accessPoint = SelectPreferredAccessPoint(accessPoints);
+            if (accessPoint is not null)
+            {
+                var connected = await WindowsWifiNetworkClient.IsConnectedToAsync(accessPoint);
+                if (!connected)
+                    connected = await WindowsWifiNetworkClient.ConnectUsingSavedProfileAsync(
+                        accessPoint, TimeSpan.FromSeconds(12));
+
+                if (!connected)
+                {
+                    var passwordDialog = new WifiPasswordDialog(accessPoint) { Owner = this };
+                    if (passwordDialog.ShowDialog() == true)
+                    {
+                        _status.Text = $"Подключаю Windows к сети {accessPoint}...";
+                        connected = await WindowsWifiNetworkClient.ConnectWithPasswordAsync(
+                            accessPoint, passwordDialog.Password, TimeSpan.FromSeconds(20));
+                    }
+                }
+
+                if (connected)
+                {
+                    _status.Text = $"Windows подключена к {accessPoint}. Ищу коммутатор...";
+                    await Task.Delay(TimeSpan.FromSeconds(2));
+                    devices = await _wifiDiscovery.DiscoverAsync(TimeSpan.FromSeconds(5));
+                    if (await TryConnectDiscoveredWifiDeviceAsync(devices))
+                        return;
+                }
+                else
+                {
+                    _status.Text = $"Не удалось подключиться к сети {accessPoint}. Перехожу к поиску по USB.";
+                }
+            }
+            else
+            {
+                _status.Text = "Точка доступа коммутатора не найдена. Перехожу к поиску по USB.";
+            }
+        }
+        catch (Exception exception)
+        {
+            _status.Text = $"Автоподключение по Wi-Fi не удалось: {exception.Message}. Проверяю USB...";
+        }
+
+        await AutoFindAndConnectAsync();
+    }
+
+    private string? SelectPreferredAccessPoint(IReadOnlyList<string> accessPoints)
+    {
+        if (accessPoints.Count == 0)
+            return null;
+
+        var preferredId = _settings.PreferredDeviceId;
+        if (!string.IsNullOrWhiteSpace(preferredId)
+            && preferredId.StartsWith("spp-", StringComparison.OrdinalIgnoreCase))
+        {
+            var suffix = preferredId[4..];
+            var matching = accessPoints.FirstOrDefault(name =>
+                name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+            if (matching is not null)
+                return matching;
+        }
+
+        return accessPoints.Count == 1 ? accessPoints[0] : null;
+    }
+
+    private async Task<bool> TryConnectDiscoveredWifiDeviceAsync(
+        IReadOnlyList<WifiDeviceAdvertisement> devices)
+    {
+        if (devices.Count == 0)
+            return false;
+
+        var selected = devices.FirstOrDefault(device =>
+            string.Equals(device.DeviceId, _settings.PreferredDeviceId, StringComparison.Ordinal))
+            ?? (devices.Count == 1 ? devices[0] : null);
+        if (selected is null)
+        {
+            _status.Text = $"В сети найдено несколько контроллеров ({devices.Count}), но нужный коммутатор не выбран.";
+            return false;
+        }
+
+        _wifiDevices = devices;
+        _wifiDeviceList.ItemsSource = _wifiDevices;
+        _wifiDeviceList.SelectedItem = selected;
+        _identificationCompletion = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await ConnectSelectedWifiDeviceAsync();
+        if (_connectionManager is null)
+        {
+            _identificationCompletion = null;
+            return false;
+        }
+
+        var identified = false;
+        try
+        {
+            identified = await _identificationCompletion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException) { }
+        finally
+        {
+            _identificationCompletion = null;
+        }
+
+        if (!identified || !ConnectionStatus.DeviceIdentified)
+        {
+            await DisconnectAsync("Коммутатор не подтвердил идентификацию по Wi-Fi. Проверяю следующий способ подключения.");
+            return false;
+        }
+
+        _settings.Transport = PreferredTransport.WiFi;
+        _settings.PreferredDeviceId = selected.DeviceId;
+        _settings.LastKnownDeviceAddress = selected.Address.ToString();
+        _settings.WifiTcpPort = selected.TcpPort;
+        _settings.SelectedPortName = null;
+        PersistPreferences();
+        _status.Text = $"Автоматическое подключение выполнено: коммутатор {selected.DeviceId} по Wi-Fi.";
+        return true;
+    }
+
     private async Task DiscoverWifiDevicesAsync()
     {
         _wifiDiscoverButton.IsEnabled = false;
