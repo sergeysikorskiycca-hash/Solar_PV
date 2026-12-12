@@ -926,6 +926,34 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void PanelsStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        var connection = EnsureConnectionWindow();
+        var sensor1 = ConnectionStatus.GetSensorLinkState(1);
+        var sensor2 = ConnectionStatus.GetSensorLinkState(2);
+        var enablePanels = sensor1 == DeviceLinkState.Disabled
+            && sensor2 == DeviceLinkState.Disabled;
+
+        try
+        {
+            // Один общий индикатор управляет обоими контроллерами стрингов.
+            // Каждое изменение считается успешным только после ответа датчика.
+            await connection.SetSensorLinkEnabledAsync(1, enablePanels);
+            await connection.SetSensorLinkEnabledAsync(2, enablePanels);
+            UpdatePanelsIndicator();
+        }
+        catch (Exception exception)
+        {
+            SystemDialog.Show(this,
+                "Не удалось изменить состояние связи с контроллерами панелей:"
+                + Environment.NewLine + exception.Message,
+                "Связь с панелями",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            UpdatePanelsIndicator();
+        }
+    }
+
     private void Connections_Click(object sender, RoutedEventArgs e)
     {
         var connection = EnsureConnectionWindow();
