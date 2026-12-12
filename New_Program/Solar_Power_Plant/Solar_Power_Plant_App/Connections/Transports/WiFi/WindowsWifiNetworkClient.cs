@@ -18,7 +18,7 @@ public static class WindowsWifiNetworkClient
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match match in Regex.Matches(
             result.Output,
-            @"^\\s*SSID\\s+\\d+\\s*:\\s*(.*?)\\s*$",
+            @"^\s*SSID\s+\d+\s*:\s*(.*?)\s*$",
             RegexOptions.Multiline | RegexOptions.IgnoreCase))
         {
             var ssid = match.Groups[1].Value.Trim();
@@ -34,7 +34,7 @@ public static class WindowsWifiNetworkClient
         var result = await RunNetshAsync("wlan", "show", "interfaces");
         foreach (Match match in Regex.Matches(
             result.Output,
-            @"^\\s*SSID\\s*:\\s*(.*?)\\s*$",
+            @"^\s*SSID\s*:\s*(.*?)\s*$",
             RegexOptions.Multiline | RegexOptions.IgnoreCase))
         {
             if (string.Equals(match.Groups[1].Value.Trim(), ssid, StringComparison.OrdinalIgnoreCase))
