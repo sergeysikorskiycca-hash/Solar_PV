@@ -61,13 +61,16 @@ internal static class MeasurementSourceCatalog
     {
         if (measurement.SourceKey == TotalStringPower)
         {
-            // The total is valid only when both string controllers provide fresh,
-            // valid power readings. Never present a partial sum as the total.
-            if (!ConnectionStatus.TryGetMeasurement(Sensor1Power, out var sensor1Power)
-                || !ConnectionStatus.TryGetMeasurement(Sensor2Power, out var sensor2Power))
+            // Add whichever string power readings are currently fresh and valid.
+            // If one sensor is unavailable, show the available sensor's power.
+            var hasSensor1 = ConnectionStatus.TryGetMeasurement(Sensor1Power, out var sensor1Power);
+            var hasSensor2 = ConnectionStatus.TryGetMeasurement(Sensor2Power, out var sensor2Power);
+            if (!hasSensor1 && !hasSensor2)
                 return "—";
 
-            return (sensor1Power + sensor2Power).ToString("0.######", CultureInfo.CurrentCulture);
+            var totalPower = (hasSensor1 ? sensor1Power : 0d)
+                + (hasSensor2 ? sensor2Power : 0d);
+            return totalPower.ToString("0.######", CultureInfo.CurrentCulture);
         }
 
         if (measurement.SourceKey == RtcTime || measurement.SourceKey == RtcDate)
