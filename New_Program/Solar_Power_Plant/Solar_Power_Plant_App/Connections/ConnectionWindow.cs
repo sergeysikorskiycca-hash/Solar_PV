@@ -789,7 +789,14 @@ public sealed class ConnectionWindow : Window
             _status.Text = $"Автоподключение по Wi-Fi не удалось: {exception.Message}. Проверяю USB...";
         }
 
-        await AutoFindAndConnectAsync();
+        try
+        {
+            await AutoFindAndConnectAsync();
+        }
+        catch (Exception exception)
+        {
+            _status.Text = $"Автоматический поиск подключения завершился ошибкой: {exception.Message}";
+        }
     }
 
     private string? SelectPreferredAccessPoint(IReadOnlyList<string> accessPoints)
