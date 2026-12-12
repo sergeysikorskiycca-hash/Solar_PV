@@ -757,7 +757,7 @@ public sealed class ConnectionWindow : Window
 
                 if (!connected)
                 {
-                    var passwordDialog = new WifiPasswordDialog(accessPoint) { Owner = this };
+                    var passwordDialog = new WifiPasswordDialog(accessPoint) { Owner = Application.Current.MainWindow };
                     if (passwordDialog.ShowDialog() == true)
                     {
                         _status.Text = $"Подключаю Windows к сети {accessPoint}...";
