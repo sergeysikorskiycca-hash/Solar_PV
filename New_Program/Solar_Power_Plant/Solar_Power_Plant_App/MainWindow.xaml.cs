@@ -69,7 +69,7 @@ public partial class MainWindow : Window
         UpdatePanelsIndicator();
     }
 
-    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -91,6 +91,7 @@ public partial class MainWindow : Window
             SceneCanvas.InvalidateVisual();
             StatusText.Text = $"Готово  |  Объектов сцены: {_sceneObjects.Count}  |  Щёлкните по объекту, чтобы выделить его";
             UpdaterService.ConfirmSuccessfulStartup();
+            await EnsureConnectionWindow().AutoConnectOnStartupAsync();
         }
         catch (Exception exception)
         {
