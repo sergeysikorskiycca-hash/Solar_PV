@@ -291,7 +291,17 @@ static void addMeasurement(JsonArray measurements, uint8_t sensorId,
   JsonObject item = measurements.createNestedObject();
   item["sensor_id"] = sensorId;
   item["kind"] = kind;
-  item["value"] = accepted ? value : 0.0f;
+  // Keep the sensor's internal measurements at full precision. Only compact
+  // the values placed in the UART telemetry JSON frame.
+  if (!accepted) {
+    item["value"] = 0;
+  } else if (strcmp(kind, "voltage") == 0 || strcmp(kind, "power") == 0) {
+    item["value"] = static_cast<long>(lroundf(value));
+  } else if (strcmp(kind, "current") == 0) {
+    item["value"] = roundf(value * 100.0f) / 100.0f;
+  } else {
+    item["value"] = value;
+  }
   item["unit"] = unit;
   item["quality"] = accepted ? "valid" : "invalid";
   item["status"] = accepted ? "ok" : invalidStatus;
