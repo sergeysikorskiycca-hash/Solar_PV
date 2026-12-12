@@ -480,6 +480,8 @@ public sealed class ConnectionWindow : Window
             _identificationCompletion = null;
             if (identified && ConnectionStatus.DeviceIdentified)
             {
+                _settings.Transport = PreferredTransport.UsbService;
+                _settings.SelectedPortName = candidate.PortName;
                 _status.Text = $"Контроллер найден и подключён: {candidate.PortName}.";
                 PersistPreferences();
                 return;
@@ -501,8 +503,16 @@ public sealed class ConnectionWindow : Window
         _settings.Mode = _automaticMode.IsChecked == true
             ? PortSelectionMode.Automatic
             : PortSelectionMode.Manual;
-        if (_portList.SelectedItem is UsbSerialPortInfo selected)
+        if (_connectionManager is not null && _connection is null)
+        {
+            _settings.Transport = PreferredTransport.WiFi;
+            _settings.SelectedPortName = null;
+        }
+        else if (_portList.SelectedItem is UsbSerialPortInfo selected)
+        {
+            _settings.Transport = PreferredTransport.UsbService;
             _settings.SelectedPortName = selected.PortName;
+        }
 
         try
         {
