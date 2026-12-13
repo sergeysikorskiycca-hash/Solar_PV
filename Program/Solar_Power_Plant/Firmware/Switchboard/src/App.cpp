@@ -106,6 +106,7 @@ void sendIdentification(InputTransport target, uint8_t clientIndex) {
   capabilities.add("wifi_sta");
   capabilities.add("udp_discovery");
   capabilities.add("tcp");
+  capabilities.add("multi_client_wifi");
   bool quality = false;
   const String stamp = timestampUtc(quality);
   transmit(createFrame("IDENTIFICATION_RESPONSE", payload.as<JsonVariantConst>(), stamp), target, false, clientIndex);
