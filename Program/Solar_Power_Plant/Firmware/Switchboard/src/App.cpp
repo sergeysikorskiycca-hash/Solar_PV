@@ -53,6 +53,15 @@ bool gatewayCommunicationEnabled = true;
 char handledCommandIds[8][65] = {};
 uint8_t handledCommandIndex = 0;
 
+struct PendingGatewayRoute {
+  char requestId[65] = {};
+  InputTransport target = InputTransport::Usb;
+  uint8_t clientIndex = 0;
+  bool active = false;
+};
+PendingGatewayRoute pendingGatewayRoutes[8];
+uint8_t pendingGatewayRouteIndex = 0;
+
 String wifiMode() { return String(SPP_WIFI_MODE); }
 
 String currentIp() {
@@ -125,8 +134,41 @@ void rememberCommand(const char* id) {
   handledCommandIndex = static_cast<uint8_t>((handledCommandIndex + 1) % 8);
 }
 
+void rememberGatewayRoute(const String& requestId, InputTransport target, uint8_t clientIndex) {
+  for (uint8_t i = 0; i < 8; ++i) {
+    if (pendingGatewayRoutes[i].active &&
+        requestId == pendingGatewayRoutes[i].requestId) {
+      pendingGatewayRoutes[i].target = target;
+      pendingGatewayRoutes[i].clientIndex = clientIndex;
+      return;
+    }
+  }
+
+  PendingGatewayRoute& route = pendingGatewayRoutes[pendingGatewayRouteIndex];
+  requestId.toCharArray(route.requestId, sizeof(route.requestId));
+  route.target = target;
+  route.clientIndex = clientIndex;
+  route.active = true;
+  pendingGatewayRouteIndex = static_cast<uint8_t>((pendingGatewayRouteIndex + 1) % 8);
+}
+
+bool takeGatewayRoute(const char* requestId, InputTransport& target, uint8_t& clientIndex) {
+  if (!requestId || !requestId[0]) return false;
+  for (uint8_t i = 0; i < 8; ++i) {
+    PendingGatewayRoute& route = pendingGatewayRoutes[i];
+    if (route.active && strcmp(route.requestId, requestId) == 0) {
+      target = route.target;
+      clientIndex = route.clientIndex;
+      route.active = false;
+      route.requestId[0] = '\\0';
+      return true;
+    }
+  }
+  return false;
+}
+
 bool sendGatewayCommand(const char* command, JsonVariantConst extraPayload,
-                        const String& requestId) {
+                        const String& requestId, InputTransport source, uint8_t clientIndex) {
   if (!gatewayCommunicationEnabled) return false;
   StaticJsonDocument<256> payload;
   payload["command"] = command;
@@ -142,7 +184,9 @@ bool sendGatewayCommand(const char* command, JsonVariantConst extraPayload,
   const String frame = ProtocolV1::encode(
     "COMMAND", "esp8266-gateway", gatewayRequestSequence++, stamp,
     payload.as<JsonVariantConst>());
-  return gatewayUart.send(frame);
+  if (!gatewayUart.send(frame)) return false;
+  rememberGatewayRoute(requestId, source, clientIndex);
+  return true;
 }
 
 void handleCommand(DynamicJsonDocument& decoded, InputTransport source, uint8_t clientIndex) {
@@ -195,7 +239,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source, uint8_t 
     StaticJsonDocument<64> extra;
     extra["sensor_id"] = sensorId;
     extra["enabled"] = decoded["payload"]["enabled"].as<bool>();
-    if (!sendGatewayCommand("SENSOR_LINK_CONTROL", extra.as<JsonVariantConst>(), requestId)) {
+    if (!sendGatewayCommand("SENSOR_LINK_CONTROL", extra.as<JsonVariantConst>(), requestId, source, clientIndex)) {
       sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE",
                    "Не удалось передать команду управления датчиком шлюзу.", source, clientIndex);
       return;
@@ -231,7 +275,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source, uint8_t 
     }
     StaticJsonDocument<64> extra;
     extra["sensor_id"] = sensorId;
-    if (!sendGatewayCommand("SENSOR_OTA", extra.as<JsonVariantConst>(), requestId)) {
+    if (!sendGatewayCommand("SENSOR_OTA", extra.as<JsonVariantConst>(), requestId, source, clientIndex)) {
       sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source, clientIndex);
       return;
     }
@@ -253,7 +297,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source, uint8_t 
     extra["sensor_id"] = sensorId;
     extra["current_factor"] = currentFactor;
     extra["voltage_factor"] = voltageFactor;
-    if (!sendGatewayCommand("SENSOR_CALIBRATION", extra.as<JsonVariantConst>(), requestId)) {
+    if (!sendGatewayCommand("SENSOR_CALIBRATION", extra.as<JsonVariantConst>(), requestId, source, clientIndex)) {
       sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source, clientIndex);
       return;
     }
@@ -263,7 +307,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source, uint8_t 
 
   if (strcmp(command, "PING") == 0) {
     StaticJsonDocument<16> extra;
-    if (!sendGatewayCommand("PING", extra.as<JsonVariantConst>(), requestId)) {
+    if (!sendGatewayCommand("PING", extra.as<JsonVariantConst>(), requestId, source, clientIndex)) {
       sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE",
                    "Не удалось передать запрос PING шлюзу по UART.", source, clientIndex);
       return;
@@ -316,8 +360,17 @@ void handleGatewayFrame(const String& line) {
     gatewayUart.markValidFrame();
     DynamicJsonDocument payload(512);
     payload.set(decoded["payload"]);
-    transmit(createFrame("GATEWAY_RESPONSE", payload.as<JsonVariantConst>(), stamp),
-             InputTransport::Usb, true);
+    InputTransport responseTarget = InputTransport::Usb;
+    uint8_t responseClientIndex = 0;
+    const char* requestId = decoded["payload"]["request_id"] | "";
+    if (takeGatewayRoute(requestId, responseTarget, responseClientIndex)) {
+      transmit(createFrame("GATEWAY_RESPONSE", payload.as<JsonVariantConst>(), stamp),
+               responseTarget, false, responseClientIndex);
+    } else {
+      // Preserve visibility of unsolicited Gateway responses without losing the frame.
+      transmit(createFrame("GATEWAY_RESPONSE", payload.as<JsonVariantConst>(), stamp),
+               InputTransport::Usb, true);
+    }
   }
 }
 
