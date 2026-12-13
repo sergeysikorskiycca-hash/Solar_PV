@@ -1,49 +1,149 @@
-name: Solar Voice — manual x64 build
+name: Solar Voice — manual build and release
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: solar-voice-x64-manual
+  group: solar-voice-manual-release
   cancel-in-progress: false
 
 jobs:
-  build-x64:
-    name: Build Solar Voice for Windows x64
+  build:
+    name: Build, verify and publish portable Windows x64 and x86
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
-      - name: Checkout repository
+      - name: Checkout main
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
-      - name: Setup .NET 10
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
-      - name: Restore
-        run: dotnet restore Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj -r win-x64
-
-      - name: Publish Windows x64
-        run: dotnet publish Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=false -o artifacts/Solar_Voice-win-x64
-
-      - name: Verify executable
+      - name: Verify manual release branch
         shell: pwsh
         run: |
-          $exe = "artifacts/Solar_Voice-win-x64/Solar_Voice.exe"
-          if (-not (Test-Path $exe)) {
-            throw "Solar_Voice.exe was not produced."
+          if ("${{ github.ref }}" -ne "refs/heads/main") {
+            throw "Solar Voice releases may only be built manually from main."
           }
-          Get-Item $exe | Format-List Name,Length,LastWriteTime
 
-      - name: Upload x64 build
+      - name: Bump patch version in main
+        shell: pwsh
+        run: |
+          $projectPath = "Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj"
+          [xml]$project = Get-Content $projectPath
+          $currentVersion = [version]$project.Project.PropertyGroup.Version
+          $nextVersion = "{0}.{1}.{2}" -f $currentVersion.Major, $currentVersion.Minor, ($currentVersion.Build + 1)
+          $assemblyVersion = "$nextVersion.0"
+          $content = Get-Content $projectPath -Raw
+          $content = [regex]::Replace($content, '<Version>[^<]+</Version>', "<Version>$nextVersion</Version>", 1)
+          $content = [regex]::Replace($content, '<AssemblyVersion>[^<]+</AssemblyVersion>', "<AssemblyVersion>$assemblyVersion</AssemblyVersion>", 1)
+          $content = [regex]::Replace($content, '<FileVersion>[^<]+</FileVersion>', "<FileVersion>$assemblyVersion</FileVersion>", 1)
+          [System.IO.File]::WriteAllText($projectPath, $content, [System.Text.UTF8Encoding]::new($false))
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $projectPath
+          git commit -m "Bump Solar Voice version to $nextVersion"
+          if ($LASTEXITCODE -ne 0) { throw "Could not commit the Solar Voice version bump." }
+
+          $pushSucceeded = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            git fetch origin main
+            if ($LASTEXITCODE -ne 0) { throw "Could not fetch current main." }
+            git rebase origin/main
+            if ($LASTEXITCODE -ne 0) {
+              git rebase --abort
+              throw "Could not rebase the Solar Voice version commit onto main."
+            }
+            git push origin HEAD:main
+            if ($LASTEXITCODE -eq 0) { $pushSucceeded = $true; break }
+            Write-Host "main changed during push; retry $attempt of 3."
+          }
+          if (-not $pushSucceeded) { throw "Could not push the version commit to main." }
+
+      - name: Read release version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content "Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj"
+          $version = $project.Project.PropertyGroup.Version
+          if ([string]::IsNullOrWhiteSpace($version)) { throw "Solar Voice version not found." }
+          "app_version=$version" >> $env:GITHUB_OUTPUT
+          "release_tag=solar-voice-v$version" >> $env:GITHUB_OUTPUT
+          "release_commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+
+      - name: Restore x64
+        run: dotnet restore Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj -r win-x64
+
+      - name: Publish portable Windows x64
+        shell: pwsh
+        run: |
+          dotnet publish Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj -c Release -r win-x64 --self-contained true -p:PlatformTarget=x64 --no-restore -o artifacts/publish/win-x64
+          if ($LASTEXITCODE -ne 0) { throw "Windows x64 publish failed." }
+          if (-not (Test-Path "artifacts/publish/win-x64/Solar_Voice.exe")) { throw "Solar_Voice.exe missing from x64 publish." }
+          if (-not (Test-Path "artifacts/publish/win-x64/SolarVoiceUpdater.ps1")) { throw "Updater helper missing from x64 publish." }
+
+      - name: Restore x86
+        run: dotnet restore Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj -r win-x86
+
+      - name: Publish portable Windows x86
+        shell: pwsh
+        run: |
+          dotnet publish Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj -c Release -r win-x86 --self-contained true -p:PlatformTarget=x86 --no-restore -o artifacts/publish/win-x86
+          if ($LASTEXITCODE -ne 0) { throw "Windows x86 publish failed." }
+          if (-not (Test-Path "artifacts/publish/win-x86/Solar_Voice.exe")) { throw "Solar_Voice.exe missing from x86 publish." }
+          if (-not (Test-Path "artifacts/publish/win-x86/SolarVoiceUpdater.ps1")) { throw "Updater helper missing from x86 publish." }
+
+      - name: Create portable ZIP archives
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "artifacts/publish/win-x64/*" -DestinationPath "artifacts/Solar-Voice-win-x64.zip" -CompressionLevel Optimal -Force
+          Compress-Archive -Path "artifacts/publish/win-x86/*" -DestinationPath "artifacts/Solar-Voice-win-x86.zip" -CompressionLevel Optimal -Force
+          foreach ($file in @("artifacts/Solar-Voice-win-x64.zip", "artifacts/Solar-Voice-win-x86.zip")) {
+            if (-not (Test-Path $file)) { throw "Portable archive missing: $file" }
+          }
+
+      - name: Upload x64 build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Solar_Voice-win-x64
-          path: artifacts/Solar_Voice-win-x64/
+          name: Solar-Voice-win-x64
+          path: artifacts/Solar-Voice-win-x64.zip
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload x86 build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Solar-Voice-win-x86
+          path: artifacts/Solar-Voice-win-x86.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.version.outputs.app_version }}"
+          $tag = "${{ steps.version.outputs.release_tag }}"
+          $releaseCommit = "${{ steps.version.outputs.release_commit }}"
+          $notes = @"
+          Portable Solar Voice $version for Windows.
+
+          - Solar-Voice-win-x64.zip — Windows 64-bit.
+          - Solar-Voice-win-x86.zip — Windows 32-bit.
+
+          The updater checks the SHA-256 digest published by GitHub Releases.
+          User data and the downloaded speech model are stored in Data and are not replaced during application updates.
+          "@
+          gh release create $tag artifacts/Solar-Voice-win-x64.zip artifacts/Solar-Voice-win-x86.zip --repo "$env:GITHUB_REPOSITORY" --target $releaseCommit --title "Solar Voice v$version" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish Solar Voice release $tag." }
