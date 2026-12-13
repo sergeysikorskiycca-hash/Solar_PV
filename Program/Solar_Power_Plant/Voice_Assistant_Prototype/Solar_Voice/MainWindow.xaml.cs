@@ -150,7 +150,16 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = $"Ошибка остановки микрофона: {ex.Message}";
+            _recordingClock?.Stop();
             CleanupCapture();
+            lock (_audioLock)
+            {
+                _audioBuffer?.Dispose();
+                _audioBuffer = null;
+            }
+            StartRecordingButton.IsEnabled = true;
+            StopRecordingButton.IsEnabled = false;
+            MicrophoneComboBox.IsEnabled = true;
         }
     }
 
@@ -268,7 +277,8 @@ public partial class MainWindow : Window
     private async Task RecognizeAsync(byte[] pcmBytes, ModelFiles modelFiles)
     {
         var stopwatch = Stopwatch.StartNew();
-        var memoryBefore = Process.GetCurrentProcess().WorkingSet64;
+        using var process = Process.GetCurrentProcess();
+        var memoryBefore = process.WorkingSet64;
         try
         {
             var recognizedText = await Task.Run(() =>
@@ -300,8 +310,8 @@ public partial class MainWindow : Window
             });
 
             stopwatch.Stop();
-            Process.GetCurrentProcess().Refresh();
-            var memoryAfter = Process.GetCurrentProcess().WorkingSet64;
+            process.Refresh();
+            var memoryAfter = process.WorkingSet64;
             TranscriptTextBox.Text = string.IsNullOrWhiteSpace(recognizedText)
                 ? "Речь не распознана. Попробуйте говорить ближе к микрофону и без фонового шума."
                 : recognizedText;
