@@ -1,8 +1,8 @@
-using Microsoft.Win32;
 using NAudio.Wave;
 using SherpaOnnx;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -13,12 +13,27 @@ public partial class MainWindow : Window
     private const int SampleRate = 16_000;
     private const int MaxRecordingSeconds = 8;
     private const int MaxRecordingBytes = SampleRate * sizeof(short) * MaxRecordingSeconds;
+    private const string ModelName = "sherpa-onnx-small-zipformer-ru-2024-09-18";
+
+    private static readonly HttpClient ModelHttpClient = new()
+    {
+        Timeout = Timeout.InfiniteTimeSpan
+    };
+
+    private static readonly ModelDownloadFile[] ModelDownloadFiles =
+    [
+        new("tokens.txt", "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main/lang/tokens.txt", 1_024),
+        new("encoder.int8.onnx", "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main/am/encoder.int8.onnx", 5 * 1024 * 1024),
+        new("decoder.onnx", "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main/am/decoder.onnx", 100 * 1024),
+        new("joiner.int8.onnx", "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main/am/joiner.int8.onnx", 50 * 1024)
+    ];
 
     private readonly object _audioLock = new();
     private readonly DispatcherTimer _recordingTimer;
     private MemoryStream? _audioBuffer;
     private WaveInEvent? _capture;
     private Stopwatch? _recordingClock;
+    private CancellationTokenSource? _downloadCancellation;
     private string? _modelDirectory;
     private bool _stopRequested;
 
@@ -28,14 +43,23 @@ public partial class MainWindow : Window
         _recordingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _recordingTimer.Tick += RecordingTimer_Tick;
 
-        var defaultModelPath = Path.Combine(AppContext.BaseDirectory, "Data", "Voice",
-            "Models", "sherpa-onnx-small-zipformer-ru-2024-09-18");
-        if (Directory.Exists(defaultModelPath))
-        {
-            _modelDirectory = defaultModelPath;
-            ModelFolderTextBox.Text = defaultModelPath;
-        }
+        _modelDirectory = GetModelDirectory();
+        ModelFolderTextBox.Text = _modelDirectory;
+        UpdateModelUi();
         RefreshMicrophones();
+    }
+
+    private static string GetModelDirectory() =>
+        Path.Combine(AppContext.BaseDirectory, "Data", "Voice", "Models", ModelName);
+
+    private void UpdateModelUi()
+    {
+        var installed = TryValidateModel(out _, out _);
+        DownloadModelButton.IsEnabled = !installed && _downloadCancellation is null;
+        DownloadModelButton.Content = installed ? "Модель установлена" : "Скачать русскую модель";
+        ModelStatusTextBlock.Text = installed
+            ? "Русская модель готова. Распознавание будет выполняться локально."
+            : "Модель ещё не установлена. Для первого распознавания скачайте её из программы.";
     }
 
     private void RefreshMicrophones_Click(object sender, RoutedEventArgs e) => RefreshMicrophones();
@@ -71,20 +95,122 @@ public partial class MainWindow : Window
         StatusTextBlock.Text = $"Найдено микрофонов: {devices.Count}.";
     }
 
-    private void SelectModel_Click(object sender, RoutedEventArgs e)
+    private async void DownloadModel_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
+        if (_downloadCancellation is not null)
         {
-            Title = "Выберите tokens.txt из папки русской модели Sherpa-ONNX",
-            Filter = "Файл tokens.txt|tokens.txt|Все файлы|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) != true)
+            _downloadCancellation.Cancel();
+            StatusTextBlock.Text = "Отмена загрузки модели...";
             return;
+        }
 
-        _modelDirectory = Path.GetDirectoryName(dialog.FileName);
-        ModelFolderTextBox.Text = _modelDirectory ?? string.Empty;
-        StatusTextBlock.Text = "Папка модели выбрана. Проверка файлов выполняется перед распознаванием.";
+        var cancellation = new CancellationTokenSource();
+        _downloadCancellation = cancellation;
+        var modelDirectory = GetModelDirectory();
+        var temporaryDirectory = modelDirectory + ".download-" + Guid.NewGuid().ToString("N");
+
+        DownloadModelButton.IsEnabled = true;
+        DownloadModelButton.Content = "Отменить загрузку";
+        ModelProgressBar.Value = 0;
+        ModelProgressBar.IsIndeterminate = false;
+
+        try
+        {
+            var parentDirectory = Path.GetDirectoryName(modelDirectory)
+                ?? throw new InvalidOperationException("Не удалось определить папку для модели.");
+            Directory.CreateDirectory(parentDirectory);
+            Directory.CreateDirectory(temporaryDirectory);
+
+            for (var index = 0; index < ModelDownloadFiles.Length; index++)
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                var file = ModelDownloadFiles[index];
+                StatusTextBlock.Text = $"Загрузка модели: файл {index + 1} из {ModelDownloadFiles.Length} — {file.Name}.";
+
+                var progress = new Progress<int>(value => ModelProgressBar.Value = value);
+                var downloadedPath = Path.Combine(temporaryDirectory, file.Name);
+                await DownloadFileAsync(file, downloadedPath, progress, cancellation.Token);
+
+                var downloadedLength = new FileInfo(downloadedPath).Length;
+                if (downloadedLength < file.MinimumBytes)
+                    throw new InvalidDataException($"Файл {file.Name} загружен не полностью или имеет неверный размер.");
+            }
+
+            if (!ValidateModelDirectory(temporaryDirectory, out _, out var validationMessage))
+                throw new InvalidDataException($"Проверка модели не пройдена: {validationMessage}");
+
+            // Replace an incomplete previous download only after the new model is fully downloaded and checked.
+            if (Directory.Exists(modelDirectory))
+                Directory.Delete(modelDirectory, recursive: true);
+            Directory.Move(temporaryDirectory, modelDirectory);
+
+            _modelDirectory = modelDirectory;
+            ModelFolderTextBox.Text = modelDirectory;
+            StatusTextBlock.Text = "Русская модель успешно загружена и проверена.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusTextBlock.Text = "Загрузка модели отменена. Незавершённые файлы удалены.";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Не удалось загрузить модель: {ex.Message}";
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(temporaryDirectory))
+                    Directory.Delete(temporaryDirectory, recursive: true);
+            }
+            catch
+            {
+                // A temporary folder can be cleaned up on the next launch if Windows keeps a file locked.
+            }
+
+            _downloadCancellation = null;
+            cancellation.Dispose();
+            ModelProgressBar.IsIndeterminate = false;
+            ModelProgressBar.Value = 0;
+            UpdateModelUi();
+        }
+    }
+
+    private async Task DownloadFileAsync(
+        ModelDownloadFile file,
+        string destinationPath,
+        IProgress<int> progress,
+        CancellationToken cancellationToken)
+    {
+        using var response = await ModelHttpClient.GetAsync(
+            file.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var expectedLength = response.Content.Headers.ContentLength;
+        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var destination = new FileStream(
+            destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            bufferSize: 81920, useAsync: true);
+
+        var buffer = new byte[81920];
+        long received = 0;
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
+            if (read == 0)
+                break;
+
+            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            received += read;
+
+            if (expectedLength is > 0)
+                progress.Report((int)Math.Clamp(received * 100.0 / expectedLength.Value, 0, 100));
+        }
+
+        if (expectedLength is > 0 && received != expectedLength.Value)
+            throw new IOException($"Загрузка {file.Name} прервалась: получено {received} из {expectedLength.Value} байт.");
+
+        progress.Report(100);
     }
 
     private void StartRecording_Click(object sender, RoutedEventArgs e)
@@ -245,27 +371,38 @@ public partial class MainWindow : Window
         await RecognizeAsync(audioBytes, modelFiles);
     }
 
-    private bool TryValidateModel(out ModelFiles files, out string message)
+    private bool TryValidateModel(out ModelFiles files, out string message) =>
+        ValidateModelDirectory(_modelDirectory ?? string.Empty, out files, out message);
+
+    private static bool ValidateModelDirectory(string directory, out ModelFiles files, out string message)
     {
         files = default;
-        if (string.IsNullOrWhiteSpace(_modelDirectory) || !Directory.Exists(_modelDirectory))
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {
-            message = "Сначала выберите папку распакованной русской модели Sherpa-ONNX.";
+            message = "Русская модель не установлена. Нажмите «Скачать русскую модель».";
             return false;
         }
 
-        var tokens = Path.Combine(_modelDirectory, "tokens.txt");
-        var encoder = Path.Combine(_modelDirectory, "encoder.int8.onnx");
-        var decoder = Path.Combine(_modelDirectory, "decoder.onnx");
-        var joiner = Path.Combine(_modelDirectory, "joiner.int8.onnx");
-        var missing = new[] { tokens, encoder, decoder, joiner }
-            .Where(path => !File.Exists(path))
-            .Select(Path.GetFileName)
+        var tokens = Path.Combine(directory, "tokens.txt");
+        var encoder = Path.Combine(directory, "encoder.int8.onnx");
+        var decoder = Path.Combine(directory, "decoder.onnx");
+        var joiner = Path.Combine(directory, "joiner.int8.onnx");
+        var requiredFiles = new[]
+        {
+            (Path: tokens, Name: "tokens.txt", MinimumBytes: 1_024L),
+            (Path: encoder, Name: "encoder.int8.onnx", MinimumBytes: 5L * 1024 * 1024),
+            (Path: decoder, Name: "decoder.onnx", MinimumBytes: 100L * 1024),
+            (Path: joiner, Name: "joiner.int8.onnx", MinimumBytes: 50L * 1024)
+        };
+
+        var invalid = requiredFiles
+            .Where(file => !File.Exists(file.Path) || new FileInfo(file.Path).Length < file.MinimumBytes)
+            .Select(file => file.Name)
             .ToArray();
 
-        if (missing.Length > 0)
+        if (invalid.Length > 0)
         {
-            message = $"В папке модели не найдены файлы: {string.Join(", ", missing)}";
+            message = $"Модель неполная или повреждена. Не прошли проверку файлы: {string.Join(", ", invalid)}";
             return false;
         }
 
@@ -344,6 +481,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _recordingTimer.Stop();
+        _downloadCancellation?.Cancel();
         try
         {
             _capture?.StopRecording();
@@ -362,5 +500,6 @@ public partial class MainWindow : Window
     }
 
     private sealed record MicrophoneDevice(int DeviceNumber, string Name);
+    private sealed record ModelDownloadFile(string Name, string Url, long MinimumBytes);
     private readonly record struct ModelFiles(string Tokens, string Encoder, string Decoder, string Joiner);
 }
