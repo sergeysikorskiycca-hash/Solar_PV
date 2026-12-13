@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
 #include <WiFiServer.h>
+#include "../../Core/DeviceIdentity.h"
 
 class TcpServerService {
 public:
