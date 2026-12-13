@@ -29,6 +29,10 @@ jobs:
         shell: pwsh
         run: choco install innosetup --no-progress -y
 
+      - name: Publish self-contained application
+        shell: pwsh
+        run: dotnet publish "New_Program/Windows_programs/GPT_Workstation/GPT_Workstation.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o "New_Program/Windows_programs/GPT_Workstation/publish"
+
       - name: Download and verify official Codex Runtime
         shell: pwsh
         run: |
@@ -72,10 +76,6 @@ jobs:
           }
           Write-Host "Verified Codex Runtime $reportedVersion"
           Remove-Item -LiteralPath $archive -Force
-
-      - name: Publish self-contained application
-        shell: pwsh
-        run: dotnet publish "New_Program/Windows_programs/GPT_Workstation/GPT_Workstation.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o "New_Program/Windows_programs/GPT_Workstation/publish"
 
       - name: Verify published executable and theme files
         shell: pwsh
