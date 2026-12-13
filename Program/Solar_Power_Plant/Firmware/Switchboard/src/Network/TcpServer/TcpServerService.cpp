@@ -32,6 +32,8 @@ void TcpServerService::poll(LineHandler handler) {
 
     ClientSlot& slot = _clients[static_cast<uint8_t>(freeSlot)];
     slot.client = incoming;
+    slot.connectionToken = ++_nextConnectionToken;
+    if (slot.connectionToken == 0) slot.connectionToken = ++_nextConnectionToken;
     slot.client.setNoDelay(true);
   }
 
@@ -68,12 +70,18 @@ void TcpServerService::poll(LineHandler handler) {
   }
 }
 
-void TcpServerService::sendTo(const String& frame, uint8_t clientIndex) {
+void TcpServerService::sendTo(const String& frame, uint8_t clientIndex, uint32_t expectedToken) {
   if (clientIndex >= SPP_WIFI_MAX_CLIENTS || !frame.length()) return;
   ClientSlot& slot = _clients[clientIndex];
+  if (expectedToken != 0 && slot.connectionToken != expectedToken) return;
   if (slot.client && slot.client.connected()) {
     slot.client.print(frame);
   }
+}
+
+uint32_t TcpServerService::connectionToken(uint8_t clientIndex) const {
+  if (clientIndex >= SPP_WIFI_MAX_CLIENTS) return 0;
+  return _clients[clientIndex].connectionToken;
 }
 
 void TcpServerService::sendAll(const String& frame) {
