@@ -58,14 +58,19 @@ public partial class MainWindow : Window
         _codexExecutable = CodexInstaller.FindExecutable();
         if (_codexExecutable is null)
         {
-            RuntimeStatusText.Text = "Codex Runtime не найден. Установи официальный движок.";
-            AddActivity("Codex Runtime не найден.");
+            RuntimeStatusText.Text = "Встроенный Codex Runtime отсутствует или повреждён. Переустанови GPT Workstation.";
+            AddActivity("Codex Runtime не найден. Установщик должен содержать полный пакет движка.");
+            InstallButton.Content = "Повторить проверку Runtime";
             InstallButton.IsEnabled = true;
             ConnectButton.IsEnabled = false;
+            HeaderLoginButton.IsEnabled = false;
             return;
         }
 
-        RuntimeStatusText.Text = "Найден Codex: " + Path.GetFileName(_codexExecutable);
+        InstallButton.Visibility = Visibility.Collapsed;
+        RuntimeStatusText.Text = CodexInstaller.IsBundledRuntime
+            ? "Встроенный Codex Runtime готов: " + Path.GetFileName(_codexExecutable)
+            : "Найден внешний Codex Runtime: " + Path.GetFileName(_codexExecutable);
         HeaderLoginButton.IsEnabled = true;
         await StartServerAndCheckAccountAsync();
     }
@@ -313,35 +318,22 @@ public partial class MainWindow : Window
     private async void InstallCodex_Click(object sender, RoutedEventArgs e)
     {
         InstallButton.IsEnabled = false;
-        RuntimeStatusText.Text = "Установка официального Codex Runtime…";
-        var progress = new Progress<string>(line =>
+        _codexExecutable = CodexInstaller.FindExecutable();
+        if (_codexExecutable is null)
         {
-            AddActivity(line);
-            RuntimeStatusText.Text = line;
-        });
-
-        try
-        {
-            await CodexInstaller.InstallAsync(progress, CancellationToken.None);
-            _codexExecutable = CodexInstaller.FindExecutable();
-            RuntimeStatusText.Text = _codexExecutable is null
-                ? "Установка завершена, но исполняемый файл не найден."
-                : "Codex Runtime установлен.";
-            AddActivity("Установка Codex Runtime завершена.");
-            ConnectButton.IsEnabled = _codexExecutable is not null;
-            HeaderLoginButton.IsEnabled = _codexExecutable is not null;
-            if (_codexExecutable is not null)
-                await StartServerAndCheckAccountAsync();
-        }
-        catch (Exception ex)
-        {
-            ShowError("Не удалось установить Codex Runtime", ex);
-            RuntimeStatusText.Text = "Ошибка установки Codex Runtime";
-        }
-        finally
-        {
+            RuntimeStatusText.Text = "Полный Codex Runtime не найден. Установи GPT Workstation заново из полного установщика.";
+            MessageBox.Show(this,
+                "Встроенный Codex Runtime отсутствует. Отдельная загрузка движка при запуске отключена.\n\nПереустанови GPT Workstation из полного установщика.",
+                "Codex Runtime", MessageBoxButton.OK, MessageBoxImage.Error);
             InstallButton.IsEnabled = true;
+            return;
         }
+
+        InstallButton.Visibility = Visibility.Collapsed;
+        RuntimeStatusText.Text = "Codex Runtime найден.";
+        ConnectButton.IsEnabled = true;
+        HeaderLoginButton.IsEnabled = true;
+        await StartServerAndCheckAccountAsync();
     }
 
 
