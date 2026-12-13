@@ -17,6 +17,7 @@ OutputDir=installer-output
 OutputBaseFilename=GPT_Workstation_Setup
 SetupLogging=yes
 WizardStyle=modern
+Compression=lzma2/fast
 UninstallDisplayIcon={app}\GPT_Workstation.exe
 CloseApplications=yes
 RestartApplications=no
