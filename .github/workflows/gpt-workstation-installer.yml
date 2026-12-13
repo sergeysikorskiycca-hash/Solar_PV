@@ -2,6 +2,12 @@ name: GPT Workstation Installer
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'New_Program/Windows_programs/GPT_Workstation/**'
+      - '.github/workflows/gpt-workstation-installer.yml'
 
 permissions:
   contents: write
