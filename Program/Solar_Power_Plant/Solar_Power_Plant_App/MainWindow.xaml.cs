@@ -39,6 +39,9 @@ public partial class MainWindow : Window
     private SKPaint? _selectionShadowPaint;
     private SKPaint? _resizeHandleFillPaint;
     private SKPaint? _resizeHandleOutlinePaint;
+    private readonly bool _useRasterSceneCache = !Environment.Is64BitProcess;
+    private SKBitmap? _sceneBackgroundBitmap;
+    private SceneObjectState? _sceneBackgroundSelection;
     private SceneObjectState? _selectedObject;
     private ConnectionWindow? _connectionWindow;
     private ConnectionDiagnosticsView? _diagnosticsView;
@@ -257,6 +260,7 @@ public partial class MainWindow : Window
 
     private void LoadSceneLayers(IEnumerable<SceneLayer> layers)
     {
+        InvalidateSceneBackground();
         DisposeScene();
         foreach (var layer in layers.Where(item => _objectTrash?.IsUnavailable(item.Id) != true))
         {
@@ -324,7 +328,10 @@ public partial class MainWindow : Window
         }
 
         if (changed)
+        {
+            InvalidateSceneBackground();
             SceneCanvas.InvalidateVisual();
+        }
     }
 
     private void BuildObjectTree()
@@ -423,6 +430,7 @@ public partial class MainWindow : Window
 
     private void DisposeRenderingResources()
     {
+        InvalidateSceneBackground();
         _selectionShadowPaint?.Dispose();
         _selectionShadowPaint = null;
         _resizeHandleFillPaint?.Dispose();
@@ -450,11 +458,30 @@ public partial class MainWindow : Window
     private void SceneCanvas_PaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
         var canvas = e.Surface.Canvas;
-        canvas.Clear(_canvasBackground);
-
         var scaleX = e.Info.Width / SceneWidth;
         var scaleY = e.Info.Height / SceneHeight;
 
+        if (_useRasterSceneCache && e.Info.Width > 0 && e.Info.Height > 0)
+        {
+            if (_sceneBackgroundBitmap is null
+                || _sceneBackgroundBitmap.Width != e.Info.Width
+                || _sceneBackgroundBitmap.Height != e.Info.Height
+                || !ReferenceEquals(_sceneBackgroundSelection, _selectedObject))
+                RebuildSceneBackground(e.Info);
+
+            if (_sceneBackgroundBitmap is not null)
+                canvas.DrawBitmap(_sceneBackgroundBitmap, 0, 0);
+            else
+                canvas.Clear(_canvasBackground);
+
+            canvas.Save();
+            canvas.Scale(scaleX, scaleY);
+            DrawSelectedSceneObject(canvas);
+            canvas.Restore();
+            return;
+        }
+
+        canvas.Clear(_canvasBackground);
         canvas.Save();
         canvas.Scale(scaleX, scaleY);
         foreach (var sceneObject in _sceneObjects)
@@ -462,14 +489,50 @@ public partial class MainWindow : Window
             if (!ReferenceEquals(sceneObject, _selectedObject))
                 DrawSceneObject(canvas, sceneObject);
         }
-
-        if (_selectedObject is not null)
-        {
-            DrawRaisedObject(canvas, _selectedObject);
-            if (_selectedObject.IsUserCreated)
-                DrawResizeHandle(canvas, _selectedObject);
-        }
+        DrawSelectedSceneObject(canvas);
         canvas.Restore();
+    }
+
+    private void RebuildSceneBackground(SKImageInfo info)
+    {
+        _sceneBackgroundBitmap?.Dispose();
+        _sceneBackgroundBitmap = null;
+        if (info.Width <= 0 || info.Height <= 0)
+            return;
+
+        var bitmap = new SKBitmap(info.Width, info.Height);
+        using (var backgroundCanvas = new SKCanvas(bitmap))
+        {
+            backgroundCanvas.Clear(_canvasBackground);
+            backgroundCanvas.Save();
+            backgroundCanvas.Scale(info.Width / SceneWidth, info.Height / SceneHeight);
+            foreach (var sceneObject in _sceneObjects)
+            {
+                if (!ReferenceEquals(sceneObject, _selectedObject))
+                    DrawSceneObject(backgroundCanvas, sceneObject);
+            }
+            backgroundCanvas.Restore();
+        }
+
+        _sceneBackgroundBitmap = bitmap;
+        _sceneBackgroundSelection = _selectedObject;
+    }
+
+    private void InvalidateSceneBackground()
+    {
+        _sceneBackgroundBitmap?.Dispose();
+        _sceneBackgroundBitmap = null;
+        _sceneBackgroundSelection = null;
+    }
+
+    private void DrawSelectedSceneObject(SKCanvas canvas)
+    {
+        if (_selectedObject is null)
+            return;
+
+        DrawRaisedObject(canvas, _selectedObject);
+        if (_selectedObject.IsUserCreated)
+            DrawResizeHandle(canvas, _selectedObject);
     }
 
     private void DrawSceneObject(SKCanvas canvas, SceneObjectState sceneObject)
@@ -678,6 +741,8 @@ public partial class MainWindow : Window
 
     private void SelectObject(SceneObjectState? sceneObject)
     {
+        if (!ReferenceEquals(_selectedObject, sceneObject))
+            InvalidateSceneBackground();
         _selectedObject = sceneObject;
         if (sceneObject is null)
         {
