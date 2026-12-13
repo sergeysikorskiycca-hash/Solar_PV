@@ -54,7 +54,9 @@ public partial class MainWindow : Window
         ConnectionStatus.Changed += ConnectionStatus_Changed;
         _deviceClockTimer.Tick += (_, _) =>
         {
-            UpdateDeviceClock();
+            UpdateConnectionIndicator();
+            UpdateGatewayIndicator();
+            UpdatePanelsIndicator();
             RefreshLiveMeasurementObjects();
         };
         _deviceClockTimer.Start();
@@ -167,24 +169,6 @@ public partial class MainWindow : Window
             _ => ConnectionStatus.SelectedPortName is null ? "Нет соединения" : $"USB {ConnectionStatus.SelectedPortName}"
         };
 
-        UpdateDeviceClock();
-
-        ConnectionStatusLamp.ToolTip = ConnectionStatus.State switch
-        {
-            ConnectionIndicatorState.Connected when ConnectionStatus.DeviceIdentified
-                => $"Транспорт подключён. Контроллер: {ConnectionStatus.DeviceModel}; прошивка {ConnectionStatus.FirmwareVersion}.",
-            ConnectionIndicatorState.Connected
-                => "Транспорт открыт, но идентификация совместимого контроллера ещё не подтверждена.",
-            ConnectionIndicatorState.Failed => "Ошибка транспортного соединения.",
-            _ => "Контроллер не подключён."
-        };
-    }
-
-    private void UpdateDeviceClock()
-    {
-        if (!IsInitialized)
-            return;
-
         if (ConnectionStatus.DeviceTimeUtc is DateTimeOffset rtcTime
             && ConnectionStatus.DeviceTimeReceivedTimestamp is long receivedAt
             && Stopwatch.GetElapsedTime(receivedAt).TotalSeconds <= 10)
@@ -198,6 +182,15 @@ public partial class MainWindow : Window
             DeviceClockText.Text = "--:--:--";
         }
 
+        ConnectionStatusLamp.ToolTip = ConnectionStatus.State switch
+        {
+            ConnectionIndicatorState.Connected when ConnectionStatus.DeviceIdentified
+                => $"Транспорт подключён. Контроллер: {ConnectionStatus.DeviceModel}; прошивка {ConnectionStatus.FirmwareVersion}.",
+            ConnectionIndicatorState.Connected
+                => "Транспорт открыт, но идентификация совместимого контроллера ещё не подтверждена.",
+            ConnectionIndicatorState.Failed => "Ошибка транспортного соединения.",
+            _ => "Контроллер не подключён."
+        };
         DeviceClockText.ToolTip = DeviceClockText.Text == "--:--:--"
             ? "Время DS3231 ещё не получено или данные устарели."
             : ConnectionStatus.DeviceTimeQualityValid

@@ -280,11 +280,16 @@ public sealed class ConnectionDiagnosticsView : UserControl
         }
     }
 
-    private void OnFrameSent(ProtocolFrame frame) => AddFrameEntry("↑ ОТПРАВЛЕНО", frame, outgoing: true);
+    private void OnFrameSent(ProtocolFrame frame)
+    {
+        if (IsVisible)
+            AddFrameEntry("↑ ОТПРАВЛЕНО", frame, outgoing: true);
+    }
 
     private void OnFrameReceived(ProtocolFrame frame)
     {
-        AddFrameEntry("↓ ПОЛУЧЕНО", frame, outgoing: false);
+        if (IsVisible)
+            AddFrameEntry("↓ ПОЛУЧЕНО", frame, outgoing: false);
         if ((frame.Type is "GATEWAY_RESPONSE" or "RESPONSE")
             && _pendingPingResponse is not null
             && _pendingPingRequestId is not null
@@ -300,10 +305,17 @@ public sealed class ConnectionDiagnosticsView : UserControl
         }
     }
 
-    private void OnDiagnostic(string message) => AddSystemEntry(message);
+    private void OnDiagnostic(string message)
+    {
+        if (IsVisible)
+            AddSystemEntry(message);
+    }
 
     private void OnConnectionStatusChanged(object? sender, EventArgs e)
     {
+        if (!IsVisible)
+            return;
+
         if (Dispatcher.CheckAccess())
             RefreshConnectionSummary();
         else
@@ -339,6 +351,9 @@ public sealed class ConnectionDiagnosticsView : UserControl
 
     private void AddFrameEntry(string direction, ProtocolFrame frame, bool outgoing)
     {
+        if (!IsVisible)
+            return;
+
         var shortId = frame.MessageId.Length > 12 ? frame.MessageId[..12] : frame.MessageId;
         var text = $"{DateTime.Now:HH:mm:ss.fff}  {direction}  {frame.Type}  |  " +
                    $"устройство: {frame.DeviceId}  |  seq: {frame.Sequence}  |  ID: {shortId}{Environment.NewLine}" +
@@ -348,6 +363,9 @@ public sealed class ConnectionDiagnosticsView : UserControl
 
     private void AddSystemEntry(string message)
     {
+        if (!IsVisible)
+            return;
+
         AddEntry(new LogEntry($"{DateTime.Now:HH:mm:ss.fff}  •  {message}", null, false));
     }
 

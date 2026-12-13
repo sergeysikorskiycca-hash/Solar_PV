@@ -215,6 +215,7 @@ public static class ConnectionStatus
         _deviceTimeUtc = utcTime.ToUniversalTime();
         _deviceTimeReceivedTimestamp = Stopwatch.GetTimestamp();
         _deviceTimeQualityValid = qualityValid;
+        Changed?.Invoke(null, EventArgs.Empty);
     }
 
     /// <summary>
