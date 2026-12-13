@@ -141,7 +141,8 @@
             <Border Grid.Column="4" Background="{DynamicResource System.panel.background}"
                     BorderBrush="{DynamicResource System.border}" BorderThickness="1,0,0,0">
                 <DockPanel Margin="10">
-                    <StackPanel DockPanel.Dock="Top">
+                    <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
                         <TextBlock Text="НАСТРОЙКИ АГЕНТА" FontWeight="Bold" Margin="4,4,4,8" />
                         <TextBlock Text="Модель" Margin="4,4,4,3" />
                         <ComboBox x:Name="ModelCombo" DisplayMemberPath="Name"
