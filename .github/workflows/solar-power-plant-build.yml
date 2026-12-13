@@ -75,8 +75,31 @@ jobs:
           git commit -m "Bump Solar Power Plant version to $nextVersion"
           if ($LASTEXITCODE -ne 0) { throw "Не удалось создать коммит с новой версией." }
 
-          git push origin HEAD:main
-          if ($LASTEXITCODE -ne 0) { throw "Не удалось отправить новую версию в main." }
+          # main может измениться, пока выполняются проверки. Подтягиваем новые
+          # коммиты и переносим коммит версии поверх актуальной ветки.
+          $pushSucceeded = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            git fetch origin main
+            if ($LASTEXITCODE -ne 0) { throw "Не удалось получить актуальную main." }
+
+            git rebase origin/main
+            if ($LASTEXITCODE -ne 0) {
+              git rebase --abort
+              throw "Не удалось перенести коммит версии поверх актуальной main. Возможен конфликт в файле проекта."
+            }
+
+            git push origin HEAD:main
+            if ($LASTEXITCODE -eq 0) {
+              $pushSucceeded = $true
+              break
+            }
+
+            Write-Host "main снова изменилась во время отправки (попытка $attempt из 3). Повторяем синхронизацию."
+          }
+
+          if (-not $pushSucceeded) {
+            throw "Не удалось отправить новую версию в main после трёх попыток синхронизации."
+          }
 
       - name: Read release version
         id: version
