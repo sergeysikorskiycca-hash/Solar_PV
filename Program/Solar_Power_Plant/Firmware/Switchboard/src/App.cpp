@@ -57,6 +57,7 @@ struct PendingGatewayRoute {
   char requestId[65] = {};
   InputTransport target = InputTransport::Usb;
   uint8_t clientIndex = 0;
+  uint32_t clientToken = 0;
   bool active = false;
 };
 PendingGatewayRoute pendingGatewayRoutes[8];
@@ -80,11 +81,11 @@ String createFrame(const char* type, JsonVariantConst payload, const String& tim
 }
 
 void transmit(const String& frame, InputTransport target, bool broadcast,
-              uint8_t clientIndex = 0) {
+              uint8_t clientIndex = 0, uint32_t clientToken = 0) {
   if (!frame.length()) return;
   if (broadcast || target == InputTransport::Usb) usb.send(frame);
   if (broadcast) tcp.sendAll(frame);
-  else if (target == InputTransport::Tcp) tcp.sendTo(frame, clientIndex);
+  else if (target == InputTransport::Tcp) tcp.sendTo(frame, clientIndex, clientToken);
 }
 
 void sendTime();
@@ -134,12 +135,13 @@ void rememberCommand(const char* id) {
   handledCommandIndex = static_cast<uint8_t>((handledCommandIndex + 1) % 8);
 }
 
-void rememberGatewayRoute(const String& requestId, InputTransport target, uint8_t clientIndex) {
+void rememberGatewayRoute(const String& requestId, InputTransport target, uint8_t clientIndex, uint32_t clientToken) {
   for (uint8_t i = 0; i < 8; ++i) {
     if (pendingGatewayRoutes[i].active &&
         requestId == pendingGatewayRoutes[i].requestId) {
       pendingGatewayRoutes[i].target = target;
       pendingGatewayRoutes[i].clientIndex = clientIndex;
+      pendingGatewayRoutes[i].clientToken = clientToken;
       return;
     }
   }
@@ -148,17 +150,19 @@ void rememberGatewayRoute(const String& requestId, InputTransport target, uint8_
   requestId.toCharArray(route.requestId, sizeof(route.requestId));
   route.target = target;
   route.clientIndex = clientIndex;
+  route.clientToken = clientToken;
   route.active = true;
   pendingGatewayRouteIndex = static_cast<uint8_t>((pendingGatewayRouteIndex + 1) % 8);
 }
 
-bool takeGatewayRoute(const char* requestId, InputTransport& target, uint8_t& clientIndex) {
+bool takeGatewayRoute(const char* requestId, InputTransport& target, uint8_t& clientIndex, uint32_t& clientToken) {
   if (!requestId || !requestId[0]) return false;
   for (uint8_t i = 0; i < 8; ++i) {
     PendingGatewayRoute& route = pendingGatewayRoutes[i];
     if (route.active && strcmp(route.requestId, requestId) == 0) {
       target = route.target;
       clientIndex = route.clientIndex;
+      clientToken = route.clientToken;
       route.active = false;
       route.requestId[0] = '\0';
       return true;
@@ -185,7 +189,8 @@ bool sendGatewayCommand(const char* command, JsonVariantConst extraPayload,
     "COMMAND", "esp8266-gateway", gatewayRequestSequence++, stamp,
     payload.as<JsonVariantConst>());
   if (!gatewayUart.send(frame)) return false;
-  rememberGatewayRoute(requestId, source, clientIndex);
+  rememberGatewayRoute(requestId, source, clientIndex,
+      source == InputTransport::Tcp ? tcp.connectionToken(clientIndex) : 0);
   return true;
 }
 
@@ -362,10 +367,11 @@ void handleGatewayFrame(const String& line) {
     payload.set(decoded["payload"]);
     InputTransport responseTarget = InputTransport::Usb;
     uint8_t responseClientIndex = 0;
+    uint32_t responseClientToken = 0;
     const char* requestId = decoded["payload"]["request_id"] | "";
-    if (takeGatewayRoute(requestId, responseTarget, responseClientIndex)) {
+    if (takeGatewayRoute(requestId, responseTarget, responseClientIndex, responseClientToken)) {
       transmit(createFrame("GATEWAY_RESPONSE", payload.as<JsonVariantConst>(), stamp),
-               responseTarget, false, responseClientIndex);
+               responseTarget, false, responseClientIndex, responseClientToken);
     } else {
       // Preserve visibility of unsolicited Gateway responses without losing the frame.
       transmit(createFrame("GATEWAY_RESPONSE", payload.as<JsonVariantConst>(), stamp),
