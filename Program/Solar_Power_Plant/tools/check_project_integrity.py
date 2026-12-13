@@ -250,6 +250,8 @@ def main() -> int:
         updater_contract = [
             'solar-power-plant-v',
             'Solar-Power-Plant-win-x64.zip',
+            'Solar-Power-Plant-win-x86.zip',
+            'Environment.Is64BitProcess',
             'Solar_Power_Plant.exe',
             'SHA256.HashData',
             'ConfirmSuccessfulStartup',
