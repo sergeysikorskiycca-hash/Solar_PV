@@ -60,6 +60,7 @@
                         <Separator Margin="4,8" />
                         <TextBlock Text="ФАЙЛЫ И ПАПКИ" FontWeight="Bold" Margin="4,4,4,8" />
                     </StackPanel>
+                    </ScrollViewer>
                     <TreeView x:Name="WorkspaceTree" SelectedItemChanged="WorkspaceTree_SelectedItemChanged"
                               MouseDoubleClick="WorkspaceTree_MouseDoubleClick" />
                 </DockPanel>
