@@ -1,6 +1,6 @@
 #pragma once
 #define SPP_DEVICE_MODEL "Wemos D1 mini"
-#define SPP_FIRMWARE_VERSION "0.3.0"
+#define SPP_FIRMWARE_VERSION "0.3.1"
 #define SPP_PROTOCOL_VERSION 1
 #define SPP_USB_BAUD_RATE 115200
 #define SPP_UDP_DISCOVERY_PORT 8766
