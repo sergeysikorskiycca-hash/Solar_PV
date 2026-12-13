@@ -14,11 +14,20 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0" Margin="0,0,0,16">
-            <TextBlock Text="Solar Voice" FontSize="26" FontWeight="SemiBold"/>
-            <TextBlock Text="Отдельный прототип. Запись запускается только вручную."
-                       Margin="0,4,0,0" TextWrapping="Wrap"/>
-        </StackPanel>
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Solar Voice" FontSize="26" FontWeight="SemiBold"/>
+                <TextBlock Text="Отдельный прототип. Запись запускается только вручную."
+                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Обновление программы..."
+                    Padding="12,7" VerticalAlignment="Center"
+                    Click="Update_Click"/>
+        </Grid>
         <Grid Grid.Row="1" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
