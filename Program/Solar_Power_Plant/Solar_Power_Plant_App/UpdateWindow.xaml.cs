@@ -24,7 +24,7 @@ public partial class UpdateWindow : Window
             _availableRelease = await UpdaterService.CheckLatestReleaseAsync();
             if (_availableRelease is null)
             {
-                StatusText.Text = "Совместимый релиз пока не опубликован. Ожидается Solar-Power-Plant-win-x64.zip.";
+                StatusText.Text = $"Совместимый релиз пока не опубликован. Ожидается {UpdaterService.PackageName}.";
                 _canInstall = false;
             }
             else if (_availableRelease.Version <= UpdaterService.CurrentVersion)
