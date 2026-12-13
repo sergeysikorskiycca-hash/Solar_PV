@@ -41,7 +41,7 @@ jobs:
       - name: Check project integrity
         shell: pwsh
         run: |
-          python New_Program/Solar_Power_Plant/tools/check_project_integrity.py
+          python Program/Solar_Power_Plant/tools/check_project_integrity.py
           if ($LASTEXITCODE -ne 0) {
             throw "Проверка целостности проекта завершилась с ошибкой."
           }
@@ -49,7 +49,7 @@ jobs:
       - name: Check centralized color architecture
         shell: pwsh
         run: |
-          python New_Program/Solar_Power_Plant/tools/check_color_policy.py
+          python Program/Solar_Power_Plant/tools/check_color_policy.py
           if ($LASTEXITCODE -ne 0) {
             throw "Проверка цветовой архитектуры завершилась с ошибкой."
           }
@@ -57,7 +57,7 @@ jobs:
       - name: Automatically bump patch version
         shell: pwsh
         run: |
-          $projectPath = "New_Program/Solar_Power_Plant/Solar_Power_Plant_App/Solar_Power_Plant.csproj"
+          $projectPath = "Program/Solar_Power_Plant/Solar_Power_Plant_App/Solar_Power_Plant.csproj"
           [xml]$project = Get-Content $projectPath
           $currentVersion = [version]$project.Project.PropertyGroup.Version
           $nextVersion = "{0}.{1}.{2}" -f $currentVersion.Major, $currentVersion.Minor, ($currentVersion.Build + 1)
@@ -82,7 +82,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          [xml]$project = Get-Content "New_Program/Solar_Power_Plant/Solar_Power_Plant_App/Solar_Power_Plant.csproj"
+          [xml]$project = Get-Content "Program/Solar_Power_Plant/Solar_Power_Plant_App/Solar_Power_Plant.csproj"
           $appVersion = $project.Project.PropertyGroup.Version
           if ([string]::IsNullOrWhiteSpace($appVersion)) { throw "Версия Solar Power Plant не найдена." }
           "app_version=$appVersion" >> $env:GITHUB_OUTPUT
@@ -92,7 +92,7 @@ jobs:
       - name: Publish portable Windows x64
         shell: pwsh
         run: |
-          $projectRoot = Join-Path $env:GITHUB_WORKSPACE "New_Program/Solar_Power_Plant"
+          $projectRoot = Join-Path $env:GITHUB_WORKSPACE "Program/Solar_Power_Plant"
           $projectFile = Join-Path $projectRoot "Solar_Power_Plant_App/Solar_Power_Plant.csproj"
           $publishDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/publish/win-x64"
           New-Item -ItemType Directory -Force -Path $publishDir | Out-Null
