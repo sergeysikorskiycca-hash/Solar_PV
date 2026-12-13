@@ -47,10 +47,23 @@ public partial class MainWindow : Window
         ModelFolderTextBox.Text = _modelDirectory;
         UpdateModelUi();
         RefreshMicrophones();
+        UpdaterService.ConfirmSuccessfulStartup();
     }
 
     private static string GetModelDirectory() =>
-        Path.Combine(AppContext.BaseDirectory, "Data", "Voice", "Models", ModelName);
+        Path.Combine(UpdaterService.DataDirectory, "Voice", "Models", ModelName);
+
+    private void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_capture is not null || _downloadCancellation is not null)
+        {
+            StatusTextBlock.Text = "Сначала завершите запись или загрузку модели, затем откройте обновление программы.";
+            return;
+        }
+
+        var window = new UpdateWindow { Owner = this };
+        window.ShowDialog();
+    }
 
     private void UpdateModelUi()
     {
