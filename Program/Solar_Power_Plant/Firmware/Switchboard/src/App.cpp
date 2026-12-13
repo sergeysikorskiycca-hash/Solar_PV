@@ -180,7 +180,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source, uint8_t 
         gatewayCommunicationEnabled
             ? "Обмен с Gateway разрешён. Ожидается подтверждённый ответ шлюза."
             : "Обмен Switchboard ↔ Gateway приостановлен по команде Windows.",
-        source);
+        source, clientIndex);
     return;
   }
 
@@ -202,7 +202,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source, uint8_t 
     }
     sendResponse(requestId, true, "",
                  "Кадр отправлен UART-передатчиком коммутатора. Удалённое получение ещё не подтверждено; ожидается ответ датчика.",
-                 source);
+                 source, clientIndex);
     return;
   }
 
