@@ -9,6 +9,10 @@ on:
       - 'New_Program/Windows_programs/GPT_Workstation/**'
       - '.github/workflows/gpt-workstation-installer.yml'
 
+concurrency:
+  group: gpt-workstation-installer
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
