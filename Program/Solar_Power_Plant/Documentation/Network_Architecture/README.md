@@ -41,7 +41,7 @@ Switchboard отправляет `REQUEST / GET_TELEMETRY` примерно ра
 | Wi-Fi SoftAP | Прямое подключение ПК к Switchboard | UDP 8766, TCP 8765 |
 | Wi-Fi STA | Работа через домашний роутер | UDP 8766, TCP 8765 |
 
-После обнаружения Windows открывает USB Serial или TCP и выполняет `IDENTIFY`. Switchboard передаёт `TIME`, `DEVICE_STATUS` и `TELEMETRY` одинаково по USB и TCP. Подробный алгоритм автоподключения Windows описан в `Solar_Power_Plant_App/Connections/Transports/WiFi/README.md`.
+После обнаружения Windows открывает USB Serial или TCP и выполняет `IDENTIFY`. TCP-сервер Switchboard обслуживает до 5 Wi-Fi клиентов одновременно. В режиме SoftAP сама точка доступа допускает до 5 станций; в режиме STA предел в 5 TCP-клиентов действует независимо от количества устройств в домашней сети. Switchboard рассылает `TIME`, `DEVICE_STATUS` и `TELEMETRY` всем подключённым клиентам. Немедленные ответы на команды и `IDENTIFY` отправляются только инициатору; асинхронные ответы Gateway рассылаются клиентам для сопоставления по `request_id`. Шестой TCP-клиент отклоняется, активные подключения не сбрасываются. Подробный алгоритм автоподключения Windows описан в `Solar_Power_Plant_App/Connections/Transports/WiFi/README.md`.
 
 ## Время и устойчивость
 
