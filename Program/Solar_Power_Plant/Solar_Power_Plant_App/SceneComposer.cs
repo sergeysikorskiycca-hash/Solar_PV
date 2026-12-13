@@ -12,6 +12,14 @@ internal sealed record SceneLayer(string Id, string RelativePath, string SvgText
 internal static class SceneComposer
 {
     private static readonly Regex TokenPattern = new(@"\{\{(workspace|style)\.([a-zA-Z0-9_.-]+)\}\}", RegexOptions.Compiled);
+    private static readonly object ValuesCacheLock = new();
+    private static IReadOnlyDictionary<string, string>? _cachedValues;
+    private static string? _cachedWorkspacePalettePath;
+    private static string? _cachedStylesPath;
+    private static long _cachedWorkspaceWriteTicks;
+    private static long _cachedStylesWriteTicks;
+    private static long _cachedWorkspaceLength;
+    private static long _cachedStylesLength;
 
     private static readonly IReadOnlyDictionary<string, string> DisplayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -46,9 +54,7 @@ internal static class SceneComposer
         if (!File.Exists(workspacePalettePath))
             throw new FileNotFoundException("Не найдена палитра рабочей сцены.", workspacePalettePath);
 
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        ReadJsonValues(workspacePalettePath, "workspace", values);
-        ReadJsonValues(stylesPath, "style", values);
+        var values = GetSceneValues(workspacePalettePath, stylesPath);
 
         var normalizedProjectRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectRoot));
         var manifest = XDocument.Load(manifestPath, LoadOptions.PreserveWhitespace);
@@ -102,9 +108,9 @@ internal static class SceneComposer
         string appBaseDirectory,
         Func<MeasurementDefinition, string> measurementValueResolver)
     {
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        ReadJsonValues(Path.Combine(appBaseDirectory, "themes", "workspace", "colors.json"), "workspace", values);
-        ReadJsonValues(Path.Combine(projectRoot, "Styles", "styles.json"), "style", values);
+        var values = GetSceneValues(
+            Path.Combine(appBaseDirectory, "themes", "workspace", "colors.json"),
+            Path.Combine(projectRoot, "Styles", "styles.json"));
         var relativePath = Path.Combine("Objects", definition.Id + ".svg").Replace('\\', '/');
         return ResolveTokens(
             UserObjectService.BuildSvg(definition, measurementValueResolver), values, relativePath);
@@ -177,6 +183,42 @@ internal static class SceneComposer
         XComment comment => new XComment(comment.Value),
         _ => throw new InvalidDataException($"Неподдерживаемый тип SVG-узла: {node.NodeType}")
     };
+
+    private static IReadOnlyDictionary<string, string> GetSceneValues(string workspacePalettePath, string stylesPath)
+    {
+        var workspacePath = Path.GetFullPath(workspacePalettePath);
+        var normalizedStylesPath = Path.GetFullPath(stylesPath);
+        var workspaceInfo = new FileInfo(workspacePath);
+        var stylesInfo = new FileInfo(normalizedStylesPath);
+        if (!workspaceInfo.Exists || !stylesInfo.Exists)
+            throw new FileNotFoundException("Не найдена палитра рабочей сцены или общий файл стилей.");
+
+        var workspaceTicks = workspaceInfo.LastWriteTimeUtc.Ticks;
+        var stylesTicks = stylesInfo.LastWriteTimeUtc.Ticks;
+        lock (ValuesCacheLock)
+        {
+            if (_cachedValues is not null
+                && string.Equals(_cachedWorkspacePalettePath, workspacePath, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(_cachedStylesPath, normalizedStylesPath, StringComparison.OrdinalIgnoreCase)
+                && _cachedWorkspaceWriteTicks == workspaceTicks
+                && _cachedStylesWriteTicks == stylesTicks
+                && _cachedWorkspaceLength == workspaceInfo.Length
+                && _cachedStylesLength == stylesInfo.Length)
+                return _cachedValues;
+
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            ReadJsonValues(workspacePath, "workspace", values);
+            ReadJsonValues(normalizedStylesPath, "style", values);
+            _cachedWorkspacePalettePath = workspacePath;
+            _cachedStylesPath = normalizedStylesPath;
+            _cachedWorkspaceWriteTicks = workspaceTicks;
+            _cachedStylesWriteTicks = stylesTicks;
+            _cachedWorkspaceLength = workspaceInfo.Length;
+            _cachedStylesLength = stylesInfo.Length;
+            _cachedValues = values;
+            return values;
+        }
+    }
 
     private static void ReadJsonValues(string path, string prefix, IDictionary<string, string> values)
     {

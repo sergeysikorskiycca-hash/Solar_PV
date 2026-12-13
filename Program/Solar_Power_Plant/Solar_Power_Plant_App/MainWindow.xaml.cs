@@ -35,6 +35,10 @@ public partial class MainWindow : Window
     private SKColor _canvasBackground;
     private SKColor _selectionShadow;
     private SKColor _resizeHandleColor;
+    private SKColorFilter? _selectionShadowFilter;
+    private SKPaint? _selectionShadowPaint;
+    private SKPaint? _resizeHandleFillPaint;
+    private SKPaint? _resizeHandleOutlinePaint;
     private SceneObjectState? _selectedObject;
     private ConnectionWindow? _connectionWindow;
     private ConnectionDiagnosticsView? _diagnosticsView;
@@ -63,6 +67,7 @@ public partial class MainWindow : Window
             ConnectionStatus.Changed -= ConnectionStatus_Changed;
             _deviceClockTimer.Stop();
             DisposeScene();
+            DisposeRenderingResources();
         };
         UpdateConnectionIndicator();
         UpdateGatewayIndicator();
@@ -287,7 +292,9 @@ public partial class MainWindow : Window
             return;
 
         var changed = false;
-        foreach (var sceneObject in _sceneObjects.Where(item => item.IsUserCreated && item.UserDefinition is not null))
+        foreach (var sceneObject in _sceneObjects.Where(item => item.IsUserCreated
+            && item.UserDefinition is { Measurements: not null } definition
+            && definition.Measurements.Any(measurement => !MeasurementSourceCatalog.IsManual(measurement.SourceKey))))
         {
             try
             {
@@ -387,6 +394,43 @@ public partial class MainWindow : Window
         _canvasBackground = SKColor.Parse(root.GetProperty("background").GetProperty("canvas").GetString()!);
         _selectionShadow = SKColor.Parse(root.GetProperty("shadow").GetProperty("color").GetString()!);
         _resizeHandleColor = SKColor.Parse(root.GetProperty("user_objects").GetProperty("handle").GetString()!);
+
+        _selectionShadowPaint?.Dispose();
+        _resizeHandleFillPaint?.Dispose();
+        _resizeHandleOutlinePaint?.Dispose();
+        _selectionShadowFilter?.Dispose();
+
+        _selectionShadowFilter = SKColorFilter.CreateBlendMode(_selectionShadow, SKBlendMode.SrcIn);
+        _selectionShadowPaint = new SKPaint
+        {
+            IsAntialias = true,
+            ColorFilter = _selectionShadowFilter
+        };
+        _resizeHandleFillPaint = new SKPaint
+        {
+            Color = _resizeHandleColor,
+            IsAntialias = true,
+            Style = SKPaintStyle.Fill
+        };
+        _resizeHandleOutlinePaint = new SKPaint
+        {
+            Color = _selectionShadow,
+            IsAntialias = true,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = 2
+        };
+    }
+
+    private void DisposeRenderingResources()
+    {
+        _selectionShadowPaint?.Dispose();
+        _selectionShadowPaint = null;
+        _resizeHandleFillPaint?.Dispose();
+        _resizeHandleFillPaint = null;
+        _resizeHandleOutlinePaint?.Dispose();
+        _resizeHandleOutlinePaint = null;
+        _selectionShadowFilter?.Dispose();
+        _selectionShadowFilter = null;
     }
 
     private static string FindProjectRoot()
@@ -462,12 +506,9 @@ public partial class MainWindow : Window
 
     private void DrawRaisedObject(SKCanvas canvas, SceneObjectState sceneObject)
     {
-        using var shadowFilter = SKColorFilter.CreateBlendMode(_selectionShadow, SKBlendMode.SrcIn);
-        using var shadowPaint = new SKPaint
-        {
-            IsAntialias = true,
-            ColorFilter = shadowFilter
-        };
+        var shadowPaint = _selectionShadowPaint;
+        if (shadowPaint is null)
+            return;
 
         // Силуэт остаётся в исходном положении, а сам объект приподнимается на 8 пикселей.
         if (sceneObject.IsUserCreated)
@@ -490,8 +531,10 @@ public partial class MainWindow : Window
 
     private void DrawResizeHandle(SKCanvas canvas, SceneObjectState sceneObject)
     {
-        using var fill = new SKPaint { Color = _resizeHandleColor, IsAntialias = true, Style = SKPaintStyle.Fill };
-        using var outline = new SKPaint { Color = _selectionShadow, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+        var fill = _resizeHandleFillPaint;
+        var outline = _resizeHandleOutlinePaint;
+        if (fill is null || outline is null)
+            return;
         var handle = new SKRect(
             sceneObject.X + sceneObject.Width - 7,
             sceneObject.Y + sceneObject.Height - 7,
@@ -583,7 +626,6 @@ public partial class MainWindow : Window
             _dragObject.X = Math.Clamp(_dragStartX + dx, 0, SceneWidth - _dragObject.Width);
             _dragObject.Y = Math.Clamp(_dragStartY + dy, 0, SceneHeight - _dragObject.Height);
         }
-        _dragObject.UpdateHitBounds();
         SceneCanvas.InvalidateVisual();
     }
 

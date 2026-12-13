@@ -215,7 +215,18 @@ public sealed class ConnectionWindow : Window
 
         _deviceScanTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _deviceScanTimer.Tick += (_, _) => RefreshPortsIfChanged();
-        _deviceScanTimer.Start();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                RefreshPortsIfChanged();
+                _deviceScanTimer.Start();
+            }
+            else
+            {
+                _deviceScanTimer.Stop();
+            }
+        };
 
         Closing += (_, e) =>
         {

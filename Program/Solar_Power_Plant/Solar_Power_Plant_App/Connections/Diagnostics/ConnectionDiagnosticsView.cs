@@ -182,7 +182,6 @@ public sealed class ConnectionDiagnosticsView : UserControl
 
         _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _refreshTimer.Tick += (_, _) => RefreshConnectionSummary();
-        _refreshTimer.Start();
 
         // Batch log rendering so a burst of incoming frames does not redraw the TextBox per frame.
         _logRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -194,7 +193,23 @@ public sealed class ConnectionDiagnosticsView : UserControl
             _logRefreshPending = false;
             RefreshLog();
         };
-        _logRefreshTimer.Start();
+
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                RefreshConnectionSummary();
+                _refreshTimer.Start();
+                _logRefreshTimer.Start();
+                if (_logRefreshPending)
+                    RefreshLog();
+            }
+            else
+            {
+                _refreshTimer.Stop();
+                _logRefreshTimer.Stop();
+            }
+        };
 
         Loaded += (_, _) =>
         {
