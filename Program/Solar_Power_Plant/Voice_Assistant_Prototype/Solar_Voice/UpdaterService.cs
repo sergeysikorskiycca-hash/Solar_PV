@@ -133,6 +133,9 @@ internal static class UpdaterService
                 await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                 progress?.Report(total);
             }
+            await destination.FlushAsync(cancellationToken);
+            await destination.DisposeAsync();
+
             var actual = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
             if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actual), Encoding.ASCII.GetBytes(release.Sha256)))
                 throw new InvalidDataException($"SHA-256 не совпадает. Ожидался {release.Sha256}, получен {actual}.");
