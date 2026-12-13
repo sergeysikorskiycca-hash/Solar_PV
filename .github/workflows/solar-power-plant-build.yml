@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build, verify and publish portable Windows x64
+    name: Build, verify and publish portable Windows x64 and x86
     runs-on: windows-latest
 
     steps:
@@ -97,7 +97,7 @@ jobs:
           $publishDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/publish/win-x64"
           New-Item -ItemType Directory -Force -Path $publishDir | Out-Null
 
-          dotnet publish $projectFile -c Release -r win-x64 --self-contained true -o $publishDir
+          dotnet publish $projectFile -c Release -r win-x64 --self-contained true -p:PlatformTarget=x64 -o $publishDir
           if ($LASTEXITCODE -ne 0) { throw "dotnet publish завершился с ошибкой: $LASTEXITCODE" }
 
           if (-not (Test-Path (Join-Path $publishDir "Solar_Power_Plant.exe"))) {
@@ -123,13 +123,49 @@ jobs:
             }
           }
 
-      - name: Create portable ZIP
+      - name: Publish portable Windows x86
         shell: pwsh
         run: |
-          $publishDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/publish/win-x64"
-          $zipPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar-Power-Plant-win-x64.zip"
-          Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force
-          if (-not (Test-Path $zipPath)) { throw "ZIP-архив не был создан." }
+          $projectRoot = Join-Path $env:GITHUB_WORKSPACE "Program/Solar_Power_Plant"
+          $projectFile = Join-Path $projectRoot "Solar_Power_Plant_App/Solar_Power_Plant.csproj"
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/publish/win-x86"
+          New-Item -ItemType Directory -Force -Path $publishDir | Out-Null
+
+          dotnet publish $projectFile -c Release -r win-x86 --self-contained true -p:PlatformTarget=x86 -o $publishDir
+          if ($LASTEXITCODE -ne 0) { throw "Публикация win-x86 завершилась с ошибкой: $LASTEXITCODE" }
+
+          if (-not (Test-Path (Join-Path $publishDir "Solar_Power_Plant.exe"))) {
+            throw "После публикации win-x86 не найден Solar_Power_Plant.exe"
+          }
+
+          Copy-Item (Join-Path $projectRoot "Objects") -Destination $publishDir -Recurse
+          Copy-Item (Join-Path $projectRoot "Styles") -Destination $publishDir -Recurse
+          Copy-Item (Join-Path $projectRoot "energy_map_viewer.svg") -Destination $publishDir
+          Copy-Item (Join-Path $projectRoot "Запуск Solar Power Plant.cmd") -Destination $publishDir
+          Copy-Item (Join-Path $projectRoot "README.md") -Destination $publishDir
+
+          foreach ($required in @(
+            "Objects/Background.svg",
+            "Styles/styles.json",
+            "energy_map_viewer.svg",
+            "themes/system/colors.json",
+            "themes/workspace/colors.json",
+            "Запуск Solar Power Plant.cmd"
+          )) {
+            if (-not (Test-Path (Join-Path $publishDir $required))) {
+              throw "В win-x86 сборку не попал обязательный ресурс: $required"
+            }
+          }
+
+      - name: Create portable ZIP archives
+        shell: pwsh
+        run: |
+          foreach ($arch in @("win-x64", "win-x86")) {
+            $publishDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/publish/$arch"
+            $zipPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar-Power-Plant-$arch.zip"
+            Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force
+            if (-not (Test-Path $zipPath)) { throw "ZIP-архив $arch не был создан." }
+          }
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -144,16 +180,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $zipPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar-Power-Plant-win-x64.zip"
+          $x64Zip = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar-Power-Plant-win-x64.zip"
+          $x86Zip = Join-Path $env:GITHUB_WORKSPACE "artifacts/Solar-Power-Plant-win-x86.zip"
           $version = "${{ steps.version.outputs.app_version }}"
           $tag = "${{ steps.version.outputs.release_tag }}"
           $releaseCommit = "${{ steps.version.outputs.release_commit }}"
           $notes = @"
           Автоматически собранная переносимая версия Solar Power Plant $version.
 
-          Архив: Solar-Power-Plant-win-x64.zip
-          Платформа: Windows x64, self-contained .NET 10.
+          Архивы:
+          - Solar-Power-Plant-win-x64.zip — Windows x64.
+          - Solar-Power-Plant-win-x86.zip — Windows x86 (32-bit).
+          Обе сборки self-contained .NET 10 и сохраняют пользовательские данные в Data.
           "@
 
-          gh release create $tag $zipPath --repo "$env:GITHUB_REPOSITORY" --target $releaseCommit --title "Solar Power Plant v$version" --notes $notes
+          gh release create $tag $x64Zip $x86Zip --repo "$env:GITHUB_REPOSITORY" --target $releaseCommit --title "Solar Power Plant v$version" --notes $notes
           if ($LASTEXITCODE -ne 0) { throw "Не удалось опубликовать GitHub Release $tag" }
