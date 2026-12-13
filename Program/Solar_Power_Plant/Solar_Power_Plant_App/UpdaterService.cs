@@ -15,7 +15,11 @@ internal static class UpdaterService
     private const string ReleaseApi =
         "https://api.github.com/repos/sergeysikorskiycca-hash/Solar_PV/releases?per_page=100";
     private const string ReleasePrefix = "solar-power-plant-v";
-    private const string AssetName = "Solar-Power-Plant-win-x64.zip";
+    public static string PackageName => Environment.Is64BitProcess
+        ? "Solar-Power-Plant-win-x64.zip"
+        : "Solar-Power-Plant-win-x86.zip";
+
+    private static string AssetName => PackageName;
     private const string ExecutableName = "Solar_Power_Plant.exe";
     private const long MaximumArchiveSize = 500L * 1024 * 1024;
 
@@ -158,8 +162,8 @@ internal static class UpdaterService
             }
 
             Log(latest is null
-                ? "Совместимый релиз Solar Power Plant не найден."
-                : $"Найден релиз {latest.Tag}; текущая версия {CurrentVersion}.");
+                ? $"Совместимый релиз Solar Power Plant не найден (ожидается {AssetName})."
+                : $"Найден релиз {latest.Tag} с пакетом {AssetName}; текущая версия {CurrentVersion}.");
             return latest;
         }
         catch (Exception ex)
