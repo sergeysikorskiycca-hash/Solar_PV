@@ -1,0 +1,55 @@
+name: GPT Workstation Installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-installer:
+    name: Build Windows installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Publish self-contained application
+        shell: pwsh
+        run: dotnet publish "New_Program/Windows_programs/GPT_Workstation/GPT_Workstation.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o "New_Program/Windows_programs/GPT_Workstation/publish"
+
+      - name: Verify published executable and theme files
+        shell: pwsh
+        run: |
+          $publish = "New_Program/Windows_programs/GPT_Workstation/publish"
+          if (!(Test-Path "$publish/GPT_Workstation.exe")) { throw "Application executable was not produced." }
+          if (!(Test-Path "$publish/themes/system/colors.json")) { throw "System theme file is missing." }
+          if (!(Test-Path "$publish/themes/workspace/colors.json")) { throw "Workspace theme file is missing." }
+
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $project = "New_Program/Windows_programs/GPT_Workstation"
+          $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+          & $iscc "$project/installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+      - name: Publish installer release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gpt-workstation-v0.1.0-build-\${{ github.run_number }}
+          name: GPT Workstation 0.1.0 (build \${{ github.run_number }})
+          draft: false
+          prerelease: true
+          files: New_Program/Windows_programs/GPT_Workstation/installer-output/GPT_Workstation_Setup.exe
+          fail_on_unmatched_files: true
