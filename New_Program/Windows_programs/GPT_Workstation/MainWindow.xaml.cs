@@ -1,0 +1,1029 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Microsoft.Win32;
+using GPTWorkstation.Models;
+using GPTWorkstation.Services;
+
+namespace GPTWorkstation;
+
+public partial class MainWindow : Window
+{
+    public ObservableCollection<ChatMessage> Messages { get; } = new();
+    private readonly ObservableCollection<string> _activities = new();
+    private readonly UserSettings _settings;
+    private CodexAppServerClient? _client;
+    private string? _codexExecutable;
+    private string? _threadId;
+    private string? _activeTurnId;
+    private ChatMessage? _currentAssistantMessage;
+    private bool _loadingHistory;
+    private bool _closing;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        DataContext = this;
+        ActivityList.ItemsSource = _activities;
+        _settings = LoadSettings();
+        AutonomousCheck.IsChecked = _settings.AutonomousMode;
+        if (!string.IsNullOrWhiteSpace(_settings.WorkspacePath) &&
+            Directory.Exists(_settings.WorkspacePath))
+            SetWorkspace(_settings.WorkspacePath);
+
+        if (AppPaths.IsFallbackStorage)
+            DataLocationText.Text = "Данные: " + AppPaths.DataRoot + " (резервное хранилище)";
+        else
+            DataLocationText.Text = "Данные рядом с программой";
+
+        Messages.Add(new ChatMessage("system",
+            "Добро пожаловать в GPT Workstation. Выбери папку проекта, подключи Codex через аккаунт ChatGPT и поручай GPT работу с файлами, командами и сборками."));
+        Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
+        AutonomousCheck.Checked += (_, _) => UpdatePermissionDescription();
+        AutonomousCheck.Unchecked += (_, _) => UpdatePermissionDescription();
+        UpdatePermissionDescription();
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        _codexExecutable = CodexInstaller.FindExecutable();
+        if (_codexExecutable is null)
+        {
+            RuntimeStatusText.Text = "Codex Runtime не найден. Установи официальный движок.";
+            AddActivity("Codex Runtime не найден.");
+            InstallButton.IsEnabled = true;
+            ConnectButton.IsEnabled = false;
+            return;
+        }
+
+        RuntimeStatusText.Text = "Найден Codex: " + Path.GetFileName(_codexExecutable);
+        await StartServerAndCheckAccountAsync();
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        _closing = true;
+        SaveSettings();
+        if (_client is not null)
+            _ = _client.DisposeAsync();
+    }
+
+    private async Task<bool> EnsureServerAsync()
+    {
+        if (_client?.IsRunning == true) return true;
+
+        _codexExecutable ??= CodexInstaller.FindExecutable();
+        if (_codexExecutable is null)
+        {
+            RuntimeStatusText.Text = "Codex Runtime не установлен.";
+            return false;
+        }
+
+        string workspace = GetWorkspaceOrDefault();
+        CodexInstaller.EnsureConfiguration();
+        var client = new CodexAppServerClient();
+        client.NotificationReceived += Client_NotificationReceived;
+        client.ServerRequestReceived += Client_ServerRequestReceived;
+        client.StandardErrorReceived += Client_StandardErrorReceived;
+
+        try
+        {
+            SetStatus("Запуск Codex App Server…");
+            await client.StartAsync(_codexExecutable, AppPaths.CodexHome, workspace);
+            _client = client;
+            RuntimeStatusText.Text = "Codex App Server работает";
+            AddActivity("Codex App Server запущен.");
+            return true;
+        }
+        catch
+        {
+            await client.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task StartServerAndCheckAccountAsync()
+    {
+        try
+        {
+            if (!await EnsureServerAsync()) return;
+            await CheckAccountAsync();
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Не удалось подключиться к Codex App Server", ex);
+            RuntimeStatusText.Text = "Ошибка запуска Codex";
+            SetStatus(ex.Message);
+            AddActivity("Ошибка подключения: " + ex.Message);
+        }
+    }
+
+    private async Task CheckAccountAsync()
+    {
+        if (_client is null) return;
+        JsonNode? response = await _client.RequestAsync("account/read",
+            new JsonObject { ["refreshToken"] = false });
+        JsonNode? account = response?["account"];
+        bool authenticated = account is not null;
+        if (!authenticated)
+        {
+            HeaderAccountText.Text = "Не авторизовано";
+            AccountDetailsText.Text = "Войди через свой аккаунт ChatGPT. API-ключ не требуется.";
+            LoginButton.IsEnabled = true;
+            HeaderLoginButton.IsEnabled = true;
+            LoginButton.Content = "Войти через ChatGPT";
+            return;
+        }
+
+        string authType = account?["type"]?.ToString() ?? "подключено";
+        string plan = account?["planType"]?.ToString() ?? "план не указан";
+        string email = account?["email"]?.ToString() ?? "";
+        HeaderAccountText.Text = "ChatGPT: " + plan;
+        AccountDetailsText.Text = $"{authType} · {plan}" +
+                                  (string.IsNullOrWhiteSpace(email) ? "" : Environment.NewLine + email);
+        LoginButton.IsEnabled = false;
+        HeaderLoginButton.IsEnabled = false;
+        await LoadModelsAsync();
+        await LoadHistoryAsync();
+    }
+
+    private async Task LoadModelsAsync()
+    {
+        if (_client is null) return;
+        try
+        {
+            JsonNode? response = await _client.RequestAsync("model/list",
+                new JsonObject { ["limit"] = 100, ["includeHidden"] = false });
+            var models = new List<ModelOption>();
+            if (response?["data"] is JsonArray data)
+            {
+                foreach (JsonNode? entry in data)
+                {
+                    if (entry is null) continue;
+                    string id = entry["id"]?.ToString() ?? entry["model"]?.ToString() ?? "";
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+
+                    var efforts = new List<string>();
+                    if (entry["supportedReasoningEfforts"] is JsonArray effortArray)
+                    {
+                        foreach (JsonNode? effort in effortArray)
+                        {
+                            string? value = effort?["reasoningEffort"]?.ToString();
+                            if (!string.IsNullOrWhiteSpace(value)) efforts.Add(value);
+                        }
+                    }
+
+                    models.Add(new ModelOption
+                    {
+                        Id = id,
+                        Name = entry["displayName"]?.ToString() ?? id,
+                        DefaultEffort = entry["defaultReasoningEffort"]?.ToString() ?? "medium",
+                        Efforts = efforts,
+                        IsDefault = entry["isDefault"]?.GetValue<bool>() ?? false
+                    });
+                }
+            }
+
+            ModelCombo.ItemsSource = models;
+            ModelOption? selected = models.FirstOrDefault(m => m.Id == _settings.ModelId)
+                                    ?? models.FirstOrDefault(m => m.IsDefault)
+                                    ?? models.FirstOrDefault();
+            if (selected is not null)
+            {
+                ModelCombo.SelectedItem = selected;
+                UpdateEffortOptions(selected);
+            }
+
+            AddActivity($"Получен список моделей: {models.Count}.");
+            if (models.Count == 0)
+                SetStatus("Codex подключён, но доступные модели не получены.");
+            else
+                SetStatus($"Codex готов. Доступно моделей: {models.Count}.");
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Не удалось получить список моделей", ex);
+            AddActivity("Ошибка списка моделей: " + ex.Message);
+        }
+    }
+
+    private async void Connect_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (await EnsureServerAsync())
+                await CheckAccountAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось подключить Codex", ex);
+        }
+    }
+
+    private async void Login_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await EnsureServerAsync() || _client is null) return;
+            JsonNode? response = await _client.RequestAsync("account/login/start",
+                new JsonObject
+                {
+                    ["type"] = "chatgpt",
+                    ["useHostedLoginSuccessPage"] = true,
+                    ["appBrand"] = "chatgpt"
+                });
+
+            string? authUrl = response?["authUrl"]?.ToString();
+            if (string.IsNullOrWhiteSpace(authUrl))
+                throw new InvalidOperationException("Codex не вернул адрес авторизации.");
+
+            Process.Start(new ProcessStartInfo(authUrl) { UseShellExecute = true });
+            LoginButton.IsEnabled = false;
+            HeaderLoginButton.IsEnabled = false;
+            AccountDetailsText.Text = "Заверши вход в открывшемся браузере. Приложение дождётся подтверждения.";
+            SetStatus("Ожидание входа через ChatGPT…");
+            AddActivity("Открыта официальная авторизация ChatGPT.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось начать вход через ChatGPT", ex);
+        }
+    }
+
+    private async void InstallCodex_Click(object sender, RoutedEventArgs e)
+    {
+        InstallButton.IsEnabled = false;
+        RuntimeStatusText.Text = "Установка официального Codex Runtime…";
+        var progress = new Progress<string>(line =>
+        {
+            AddActivity(line);
+            RuntimeStatusText.Text = line;
+        });
+
+        try
+        {
+            await CodexInstaller.InstallAsync(progress, CancellationToken.None);
+            _codexExecutable = CodexInstaller.FindExecutable();
+            RuntimeStatusText.Text = _codexExecutable is null
+                ? "Установка завершена, но исполняемый файл не найден."
+                : "Codex Runtime установлен.";
+            AddActivity("Установка Codex Runtime завершена.");
+            ConnectButton.IsEnabled = _codexExecutable is not null;
+            if (_codexExecutable is not null)
+                await StartServerAndCheckAccountAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось установить Codex Runtime", ex);
+            RuntimeStatusText.Text = "Ошибка установки Codex Runtime";
+        }
+        finally
+        {
+            InstallButton.IsEnabled = true;
+        }
+    }
+
+
+    private void OpenCodexConfig_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            CodexInstaller.EnsureConfiguration();
+            string path = Path.Combine(AppPaths.CodexHome, "config.toml");
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            AddActivity("Открыта конфигурация Codex. Изменения применятся после перезапуска Codex App Server.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось открыть конфигурацию Codex", ex);
+        }
+    }
+
+    private void OpenAgentsFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string path = Path.Combine(AppPaths.CodexHome, "agents");
+            Directory.CreateDirectory(path);
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось открыть папку помощников", ex);
+        }
+    }
+
+    private void ChooseWorkspace_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Выбери рабочую папку проекта",
+            Multiselect = false,
+            InitialDirectory = Directory.Exists(_settings.WorkspacePath)
+                ? _settings.WorkspacePath
+                : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+        };
+
+        if (dialog.ShowDialog(this) == true)
+            SetWorkspace(dialog.FolderName);
+    }
+
+    private void SetWorkspace(string path)
+    {
+        if (!Directory.Exists(path)) return;
+        _settings.WorkspacePath = Path.GetFullPath(path);
+        WorkspacePathText.Text = _settings.WorkspacePath;
+        WorkspaceTreeBuilder.Populate(WorkspaceTree, _settings.WorkspacePath);
+        SaveSettings();
+        AddActivity("Рабочая папка: " + _settings.WorkspacePath);
+        SetStatus("Выбрана рабочая папка.");
+    }
+
+    private void RefreshWorkspace_Click(object sender, RoutedEventArgs e)
+    {
+        if (Directory.Exists(_settings.WorkspacePath))
+            WorkspaceTreeBuilder.Populate(WorkspaceTree, _settings.WorkspacePath);
+    }
+
+
+    private async void RefreshHistory_Click(object sender, RoutedEventArgs e)
+    {
+        await LoadHistoryAsync();
+    }
+
+    private async void HistoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingHistory || HistoryList.SelectedItem is not ThreadOption option ||
+            option.Id == _threadId) return;
+        try
+        {
+            await ResumeThreadAsync(option);
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось открыть диалог", ex);
+        }
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        if (_client?.IsRunning != true) return;
+        try
+        {
+            JsonNode? response = await _client.RequestAsync("thread/list", new JsonObject
+            {
+                ["limit"] = 40,
+                ["sortKey"] = "updated_at",
+                ["sourceKinds"] = new JsonArray { JsonValue.Create("appServer") }
+            });
+            var items = new List<ThreadOption>();
+            if (response?["data"] is JsonArray data)
+            {
+                foreach (JsonNode? item in data)
+                {
+                    if (item is null) continue;
+                    string id = item["id"]?.ToString() ?? "";
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    string preview = item["preview"]?.ToString() ?? "";
+                    string title = item["name"]?.ToString() ?? preview;
+                    if (string.IsNullOrWhiteSpace(title)) title = "Новый разговор";
+                    long updated = 0;
+                    long.TryParse(item["updatedAt"]?.ToString(), out updated);
+                    items.Add(new ThreadOption
+                    {
+                        Id = id,
+                        Title = title,
+                        Preview = preview,
+                        UpdatedAt = updated
+                    });
+                }
+            }
+
+            _loadingHistory = true;
+            HistoryList.ItemsSource = items;
+            HistoryList.SelectedItem = items.FirstOrDefault(x => x.Id == _threadId)
+                                       ?? items.FirstOrDefault(x => x.Id == _settings.ThreadId);
+            _loadingHistory = false;
+
+            if (string.IsNullOrWhiteSpace(_threadId) &&
+                !string.IsNullOrWhiteSpace(_settings.ThreadId))
+            {
+                ThreadOption? previous = items.FirstOrDefault(x => x.Id == _settings.ThreadId);
+                if (previous is not null)
+                    await ResumeThreadAsync(previous);
+            }
+        }
+        catch (Exception ex)
+        {
+            _loadingHistory = false;
+            AppPaths.Log("Не удалось загрузить историю диалогов", ex);
+            AddActivity("История диалогов недоступна: " + ex.Message);
+        }
+    }
+
+    private async Task ResumeThreadAsync(ThreadOption option)
+    {
+        if (_client is null) return;
+        await InterruptActiveTurnIfNeededAsync();
+        await _client.RequestAsync("thread/resume", new JsonObject
+        {
+            ["threadId"] = option.Id,
+            ["excludeTurns"] = true
+        });
+
+        _threadId = option.Id;
+        _activeTurnId = null;
+        _currentAssistantMessage = null;
+        Messages.Clear();
+        ChatTitleText.Text = option.Title;
+
+        JsonNode? history = await _client.RequestAsync("thread/turns/list", new JsonObject
+        {
+            ["threadId"] = option.Id,
+            ["limit"] = 50,
+            ["sortDirection"] = "desc",
+            ["itemsView"] = "full"
+        });
+
+        if (history?["data"] is JsonArray turns)
+        {
+            foreach (JsonNode? turn in turns.Reverse())
+            {
+                if (turn?["items"] is not JsonArray items) continue;
+                foreach (JsonNode? item in items)
+                {
+                    if (item is null) continue;
+                    string type = item["type"]?.ToString() ?? "";
+                    if (type == "userMessage")
+                    {
+                        string text = "";
+                        if (item["content"] is JsonArray content)
+                            text = string.Join(Environment.NewLine, content
+                                .Where(x => x?["type"]?.ToString() == "text")
+                                .Select(x => x?["text"]?.ToString() ?? ""));
+                        if (!string.IsNullOrWhiteSpace(text))
+                            Messages.Add(new ChatMessage("user", text));
+                    }
+                    else if (type == "agentMessage")
+                    {
+                        string text = item["text"]?.ToString() ?? "";
+                        if (!string.IsNullOrWhiteSpace(text))
+                            Messages.Add(new ChatMessage("assistant", text));
+                    }
+                }
+            }
+        }
+
+        SaveSettings();
+        SetStatus("Диалог восстановлен.");
+        AddActivity("Восстановлен диалог: " + option.Title);
+        ScrollChatToEnd();
+    }
+
+    private void WorkspaceTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (e.NewValue is TreeViewItem item && item.Tag is string path)
+            SetStatus(path);
+    }
+
+    private void WorkspaceTree_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (WorkspaceTree.SelectedItem is not TreeViewItem item || item.Tag is not string path)
+            return;
+        try
+        {
+            if (File.Exists(path))
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            else if (Directory.Exists(path))
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось открыть выбранный объект", ex);
+        }
+    }
+
+    private async void NewChat_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await EnsureServerAsync()) return;
+            await InterruptActiveTurnIfNeededAsync();
+            if (ModelCombo.SelectedItem is not ModelOption model)
+            {
+                await CheckAccountAsync();
+                if (ModelCombo.SelectedItem is not ModelOption) return;
+                model = (ModelOption)ModelCombo.SelectedItem;
+            }
+
+            JsonNode? response = await _client!.RequestAsync("thread/start",
+                new JsonObject
+                {
+                    ["model"] = model.Id,
+                    ["cwd"] = GetWorkspaceOrDefault(),
+                    ["serviceName"] = "gpt_workstation"
+                });
+            _threadId = response?["thread"]?["id"]?.ToString();
+            if (string.IsNullOrWhiteSpace(_threadId))
+                throw new InvalidOperationException("Codex не вернул идентификатор нового диалога.");
+
+            Messages.Clear();
+            _currentAssistantMessage = null;
+            ChatTitleText.Text = "Новый разговор · " + model.Name;
+            AddActivity("Создан новый диалог Codex: " + _threadId);
+            await LoadHistoryAsync();
+            SetStatus("Новый диалог готов.");
+            SaveSettings();
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось создать новый диалог", ex);
+        }
+    }
+
+    private async void Send_Click(object sender, RoutedEventArgs e)
+    {
+        string prompt = PromptBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(prompt)) return;
+
+        try
+        {
+            if (!await EnsureServerAsync()) return;
+            if (ModelCombo.SelectedItem is not ModelOption model)
+            {
+                await CheckAccountAsync();
+                if (ModelCombo.SelectedItem is not ModelOption) return;
+                model = (ModelOption)ModelCombo.SelectedItem;
+            }
+            if (string.IsNullOrWhiteSpace(_threadId))
+                await StartThreadAsync(model);
+
+            Messages.Add(new ChatMessage("user", prompt));
+            PromptBox.Clear();
+            _currentAssistantMessage = new ChatMessage("assistant", "");
+            Messages.Add(_currentAssistantMessage);
+            SendButton.IsEnabled = true;
+            StopButton.IsEnabled = true;
+            SetStatus("GPT выполняет задачу…");
+
+            if (!string.IsNullOrWhiteSpace(_activeTurnId))
+            {
+                await _client!.RequestAsync("turn/steer", new JsonObject
+                {
+                    ["threadId"] = _threadId,
+                    ["expectedTurnId"] = _activeTurnId,
+                    ["input"] = new JsonArray
+                    {
+                        new JsonObject { ["type"] = "text", ["text"] = prompt }
+                    }
+                });
+            }
+            else
+            {
+                JsonObject sandboxPolicy = BuildSandboxPolicy();
+                string approvalPolicy = AutonomousCheck.IsChecked == true ? "never" : "on-request";
+                JsonObject parameters = new()
+                {
+                    ["threadId"] = _threadId,
+                    ["input"] = new JsonArray
+                    {
+                        new JsonObject { ["type"] = "text", ["text"] = prompt }
+                    },
+                    ["cwd"] = GetWorkspaceOrDefault(),
+                    ["model"] = model.Id,
+                    ["approvalPolicy"] = approvalPolicy,
+                    ["sandboxPolicy"] = sandboxPolicy
+                };
+                if (EffortCombo.SelectedItem is string effort)
+                    parameters["effort"] = effort;
+
+                JsonNode? response = await _client!.RequestAsync("turn/start", parameters);
+                _activeTurnId = response?["turn"]?["id"]?.ToString();
+            }
+
+            ScrollChatToEnd();
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось отправить задачу GPT", ex);
+            StopButton.IsEnabled = false;
+        }
+    }
+
+    private async Task StartThreadAsync(ModelOption model)
+    {
+        JsonNode? response = await _client!.RequestAsync("thread/start", new JsonObject
+        {
+            ["model"] = model.Id,
+            ["cwd"] = GetWorkspaceOrDefault(),
+            ["serviceName"] = "gpt_workstation"
+        });
+        _threadId = response?["thread"]?["id"]?.ToString();
+        if (string.IsNullOrWhiteSpace(_threadId))
+            throw new InvalidOperationException("Codex не вернул идентификатор диалога.");
+        ChatTitleText.Text = "Разговор · " + model.Name;
+    }
+
+    private JsonObject BuildSandboxPolicy()
+    {
+        if (AutonomousCheck.IsChecked == true)
+            return new JsonObject { ["type"] = "dangerFullAccess" };
+
+        return new JsonObject
+        {
+            ["type"] = "workspaceWrite",
+            ["writableRoots"] = new JsonArray { GetWorkspaceOrDefault() },
+            ["networkAccess"] = true
+        };
+    }
+
+
+    private async Task InterruptActiveTurnIfNeededAsync()
+    {
+        if (_client is null || string.IsNullOrWhiteSpace(_threadId) ||
+            string.IsNullOrWhiteSpace(_activeTurnId)) return;
+
+        string threadId = _threadId;
+        string turnId = _activeTurnId;
+        await _client.RequestAsync("turn/interrupt", new JsonObject
+        {
+            ["threadId"] = threadId,
+            ["turnId"] = turnId
+        });
+        _activeTurnId = null;
+        StopButton.IsEnabled = false;
+        AddActivity("Предыдущая задача остановлена перед переключением диалога.");
+    }
+
+    private async void Stop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null || string.IsNullOrWhiteSpace(_threadId) ||
+            string.IsNullOrWhiteSpace(_activeTurnId)) return;
+        try
+        {
+            await _client.RequestAsync("turn/interrupt", new JsonObject
+            {
+                ["threadId"] = _threadId,
+                ["turnId"] = _activeTurnId
+            });
+            SetStatus("Запрошена остановка задачи.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось остановить задачу", ex);
+        }
+    }
+
+    private async void RunTerminalCommand_Click(object sender, RoutedEventArgs e)
+    {
+        string commandText = TerminalCommandBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(commandText)) return;
+
+        try
+        {
+            if (!await EnsureServerAsync()) return;
+            AddActivity("> " + commandText);
+            var command = new JsonArray
+            {
+                JsonValue.Create("powershell.exe"),
+                JsonValue.Create("-NoLogo"),
+                JsonValue.Create("-NoProfile"),
+                JsonValue.Create("-Command"),
+                JsonValue.Create(commandText)
+            };
+            JsonNode? response = await _client!.RequestAsync("command/exec", new JsonObject
+            {
+                ["command"] = command,
+                ["cwd"] = GetWorkspaceOrDefault(),
+                ["sandboxPolicy"] = BuildSandboxPolicy(),
+                ["timeoutMs"] = 120000,
+                ["streamStdoutStderr"] = true
+            }, timeout: TimeSpan.FromMinutes(3));
+
+            string stdout = response?["stdout"]?.ToString() ?? "";
+            string stderr = response?["stderr"]?.ToString() ?? "";
+            string exitCode = response?["exitCode"]?.ToString() ?? "?";
+            if (!string.IsNullOrWhiteSpace(stdout)) AddActivity(stdout);
+            if (!string.IsNullOrWhiteSpace(stderr)) AddActivity(stderr);
+            AddActivity("Код завершения: " + exitCode);
+            TerminalCommandBox.Clear();
+        }
+        catch (Exception ex)
+        {
+            ShowError("Ошибка выполнения команды", ex);
+        }
+    }
+
+    private void PromptBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            e.Handled = true;
+            Send_Click(sender, e);
+        }
+    }
+
+    private void ModelCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ModelCombo.SelectedItem is not ModelOption model) return;
+        UpdateEffortOptions(model);
+        _settings.ModelId = model.Id;
+        SaveSettings();
+    }
+
+    private void UpdateEffortOptions(ModelOption model)
+    {
+        var values = model.Efforts.Count > 0
+            ? model.Efforts
+            : new[] { model.DefaultEffort };
+        EffortCombo.ItemsSource = values;
+        EffortCombo.SelectedItem = values.Contains(model.DefaultEffort)
+            ? model.DefaultEffort
+            : values.FirstOrDefault();
+    }
+
+    private void Client_NotificationReceived(object? sender, AppServerNotificationEventArgs e)
+    {
+        Dispatcher.InvokeAsync(() => HandleNotification(e));
+    }
+
+    private void HandleNotification(AppServerNotificationEventArgs e)
+    {
+        JsonObject p = e.Parameters;
+        switch (e.Method)
+        {
+            case "item/agentMessage/delta":
+            {
+                string delta = p["delta"]?.ToString() ?? "";
+                if (delta.Length == 0) break;
+                _currentAssistantMessage ??= AddAssistantMessage();
+                _currentAssistantMessage.Text += delta;
+                ScrollChatToEnd();
+                break;
+            }
+            case "item/commandExecution/outputDelta":
+            {
+                string delta = p["delta"]?.ToString() ?? "";
+                if (delta.Length > 0) AddActivity(delta.TrimEnd());
+                break;
+            }
+            case "item/started":
+            {
+                JsonObject? item = p["item"] as JsonObject;
+                if (item is not null) DescribeItem(item, "Начато");
+                break;
+            }
+            case "item/completed":
+            {
+                JsonObject? item = p["item"] as JsonObject;
+                if (item is not null)
+                {
+                    DescribeItem(item, "Завершено");
+                    if (item["type"]?.ToString() == "agentMessage" &&
+                        string.IsNullOrWhiteSpace(_currentAssistantMessage?.Text))
+                    {
+                        _currentAssistantMessage ??= AddAssistantMessage();
+                        _currentAssistantMessage.Text = item["text"]?.ToString() ?? "";
+                    }
+                }
+                break;
+            }
+            case "turn/started":
+                TurnStatusText.Text = "Выполняется";
+                StopButton.IsEnabled = true;
+                break;
+            case "turn/completed":
+            {
+                string state = p["turn"]?["status"]?.ToString() ?? "завершено";
+                string error = p["turn"]?["error"]?["message"]?.ToString() ?? "";
+                _activeTurnId = null;
+                StopButton.IsEnabled = false;
+                TurnStatusText.Text = state;
+                SetStatus(state == "completed" ? "Задача выполнена." : "Задача завершилась: " + state);
+                if (!string.IsNullOrWhiteSpace(error)) AddActivity("Ошибка: " + error);
+                SaveSettings();
+                _ = LoadHistoryAsync();
+                break;
+            }
+            case "turn/plan/updated":
+                if (p["plan"] is JsonArray plan)
+                    foreach (JsonNode? step in plan)
+                        if (step is not null)
+                            AddActivity($"План: {step["step"]} — {step["status"]}");
+                break;
+            case "account/updated":
+            {
+                string? authMode = p["authMode"]?.ToString();
+                string? plan = p["planType"]?.ToString();
+                if (authMode == "chatgpt")
+                {
+                    HeaderAccountText.Text = "ChatGPT: " + (plan ?? "подключено");
+                    AccountDetailsText.Text = "Аккаунт ChatGPT подключён. Доступные модели загружаются…";
+                    LoginButton.IsEnabled = false;
+                    HeaderLoginButton.IsEnabled = false;
+                    _ = LoadModelsAsync();
+                    _ = LoadHistoryAsync();
+                }
+                else if (string.IsNullOrWhiteSpace(authMode))
+                {
+                    HeaderAccountText.Text = "Не авторизовано";
+                    LoginButton.IsEnabled = true;
+                    HeaderLoginButton.IsEnabled = true;
+                }
+                break;
+            }
+            case "account/login/completed":
+                if (p["success"]?.GetValue<bool>() == true)
+                    _ = CheckAccountAsync();
+                else
+                {
+                    string reason = p["error"]?.ToString() ?? "Вход отменён.";
+                    AddActivity("Авторизация не завершена: " + reason);
+                    LoginButton.IsEnabled = true;
+                    HeaderLoginButton.IsEnabled = true;
+                }
+                break;
+            case "model/rerouted":
+                AddActivity($"Модель перенаправлена: {p["fromModel"]} → {p["toModel"]}. Причина: {p["reason"]}");
+                break;
+            case "warning":
+            case "error":
+                AddActivity(p["message"]?.ToString() ?? p.ToJsonString());
+                break;
+        }
+    }
+
+    private void DescribeItem(JsonObject item, string state)
+    {
+        string type = item["type"]?.ToString() ?? "действие";
+        string detail = type switch
+        {
+            "commandExecution" => item["command"]?.ToJsonString() ?? "команда",
+            "fileChange" => item["changes"]?.ToJsonString() ?? "изменение файлов",
+            "mcpToolCall" => $"{item["server"]}/{item["tool"]}",
+            "collabToolCall" => $"{item["tool"]} · помощник {item["agentStatus"]}",
+            "webSearch" => item["query"]?.ToString() ?? "поиск",
+            "plan" => item["text"]?.ToString() ?? "план",
+            _ => type
+        };
+        string status = item["status"]?.ToString() ?? state;
+        AddActivity($"{state}: {detail} [{status}]");
+    }
+
+    private ChatMessage AddAssistantMessage()
+    {
+        var message = new ChatMessage("assistant", "");
+        Messages.Add(message);
+        return message;
+    }
+
+    private async void Client_ServerRequestReceived(object? sender, AppServerRequestEventArgs e)
+    {
+        try
+        {
+            if (e.Method is "item/commandExecution/requestApproval" or "item/fileChange/requestApproval")
+            {
+                bool accept;
+                if (AutonomousCheck.IsChecked == true)
+                    accept = true;
+                else
+                {
+                    string detail = e.Parameters["command"]?.ToString()
+                                    ?? e.Parameters["reason"]?.ToString()
+                                    ?? e.Parameters["grantRoot"]?.ToString()
+                                    ?? "Codex запрашивает разрешение на действие.";
+                    var result = MessageBox.Show(this,
+                        "GPT запрашивает разрешение:\n\n" + detail + "\n\nРазрешить действие?",
+                        "Запрос разрешения Codex", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    accept = result == MessageBoxResult.Yes;
+                }
+
+                await _client!.RespondToServerRequestAsync(e.Id, new JsonObject
+                {
+                    ["decision"] = accept ? "accept" : "decline"
+                });
+                AddActivity(accept ? "Разрешение выдано." : "Действие отклонено.");
+                return;
+            }
+
+            if (e.Method == "item/permissions/requestApproval")
+            {
+                await _client!.RespondToServerRequestAsync(e.Id, new JsonObject
+                {
+                    ["permissions"] = new JsonArray(),
+                    ["scope"] = "turn"
+                });
+                AddActivity("Запрошенные дополнительные разрешения не выданы автоматически.");
+                return;
+            }
+
+            await _client!.RejectServerRequestAsync(e.Id, -32601,
+                "Этот запрос пока не поддерживается клиентом GPT Workstation.");
+            AddActivity("Получен неподдерживаемый запрос Codex: " + e.Method);
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Ошибка обработки запроса разрешения Codex", ex);
+            AddActivity("Ошибка разрешения: " + ex.Message);
+        }
+    }
+
+    private void Client_StandardErrorReceived(object? sender, AppServerTextEventArgs e)
+    {
+        Dispatcher.InvokeAsync(() => AddActivity("Codex: " + e.Text));
+    }
+
+    private void UpdatePermissionDescription()
+    {
+        PermissionDescription.Text = AutonomousCheck.IsChecked == true
+            ? "Полный доступ к компьютеру и сети. Команды и изменения выполняются без отдельных подтверждений."
+            : "Запись ограничена выбранной папкой. Чтение доступно для анализа зависимостей; расширенные действия требуют подтверждения.";
+    }
+
+    private string GetWorkspaceOrDefault()
+    {
+        if (Directory.Exists(_settings.WorkspacePath))
+            return _settings.WorkspacePath;
+        return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    }
+
+    private void AddActivity(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(() => AddActivity(text));
+            return;
+        }
+
+        _activities.Add($"[{DateTime.Now:HH:mm:ss}] {text}");
+        while (_activities.Count > 400)
+            _activities.RemoveAt(0);
+        if (ActivityList.Items.Count > 0)
+            ActivityList.ScrollIntoView(ActivityList.Items[^1]);
+    }
+
+    private void ScrollChatToEnd()
+    {
+        Dispatcher.InvokeAsync(() => ChatScrollViewer.ScrollToEnd());
+    }
+
+    private void SetStatus(string text)
+    {
+        StatusText.Text = text;
+        AppPaths.Log(text);
+    }
+
+    private void ShowError(string title, Exception exception)
+    {
+        AppPaths.Log(title, exception);
+        AddActivity(title + ": " + exception.Message);
+        SetStatus(exception.Message);
+        MessageBox.Show(this, exception.Message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+
+    private UserSettings LoadSettings()
+    {
+        try
+        {
+            if (File.Exists(AppPaths.SettingsFile))
+                return JsonSerializer.Deserialize<UserSettings>(
+                           File.ReadAllText(AppPaths.SettingsFile)) ?? new UserSettings();
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Не удалось прочитать настройки", ex);
+        }
+        return new UserSettings();
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            _settings.ThreadId = _threadId;
+            _settings.AutonomousMode = AutonomousCheck.IsChecked == true;
+            File.WriteAllText(AppPaths.SettingsFile,
+                JsonSerializer.Serialize(_settings, new JsonSerializerOptions { WriteIndented = true }),
+                new UTF8Encoding(false));
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Не удалось сохранить настройки", ex);
+        }
+    }
+
+    private sealed class UserSettings
+    {
+        public string WorkspacePath { get; set; } = "";
+        public string? ThreadId { get; set; }
+        public string? ModelId { get; set; }
+        public bool AutonomousMode { get; set; } = true;
+    }
+}
