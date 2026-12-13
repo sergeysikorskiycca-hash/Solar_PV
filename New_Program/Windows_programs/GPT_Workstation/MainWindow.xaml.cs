@@ -1311,10 +1311,10 @@ public partial class MainWindow : Window
             case "account/updated":
             {
                 string? authMode = p["authMode"]?.ToString();
-                string? plan = p["planType"]?.ToString();
+                string? accountPlanType = p["planType"]?.ToString();
                 if (authMode == "chatgpt")
                 {
-                    HeaderAccountText.Text = "ChatGPT: " + (plan ?? "подключено");
+                    HeaderAccountText.Text = "ChatGPT: " + (accountPlanType ?? "подключено");
                     _accountSummary = "Аккаунт ChatGPT подключён. Доступные модели загружаются…";
                     AccountDetailsText.Text = _accountSummary;
                     LoginButton.IsEnabled = false;
