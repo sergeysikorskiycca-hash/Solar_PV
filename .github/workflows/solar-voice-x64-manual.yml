@@ -1,0 +1,49 @@
+name: Solar Voice — manual x64 build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solar-voice-x64-manual
+  cancel-in-progress: false
+
+jobs:
+  build-x64:
+    name: Build Solar Voice for Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj -r win-x64
+
+      - name: Publish Windows x64
+        run: dotnet publish Program/Solar_Power_Plant/Voice_Assistant_Prototype/Solar_Voice/Solar_Voice.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=false -o artifacts/Solar_Voice-win-x64
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = "artifacts/Solar_Voice-win-x64/Solar_Voice.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Solar_Voice.exe was not produced."
+          }
+          Get-Item $exe | Format-List Name,Length,LastWriteTime
+
+      - name: Upload x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Solar_Voice-win-x64
+          path: artifacts/Solar_Voice-win-x64/
+          if-no-files-found: error
+          retention-days: 14
