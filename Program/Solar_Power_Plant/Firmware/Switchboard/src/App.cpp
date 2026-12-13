@@ -70,15 +70,17 @@ String createFrame(const char* type, JsonVariantConst payload, const String& tim
   return ProtocolV1::encode(type, deviceId.c_str(), sequenceNumber++, timestamp, payload);
 }
 
-void transmit(const String& frame, InputTransport target, bool broadcast) {
+void transmit(const String& frame, InputTransport target, bool broadcast,
+              uint8_t clientIndex = 0) {
   if (!frame.length()) return;
   if (broadcast || target == InputTransport::Usb) usb.send(frame);
-  if (broadcast || target == InputTransport::Tcp) tcp.send(frame);
+  if (broadcast) tcp.sendAll(frame);
+  else if (target == InputTransport::Tcp) tcp.sendTo(frame, clientIndex);
 }
 
 void sendTime();
 
-void sendIdentification(InputTransport target) {
+void sendIdentification(InputTransport target, uint8_t clientIndex) {
   StaticJsonDocument<512> payload;
   payload["protocol_version"] = SPP_PROTOCOL_VERSION;
   payload["model"] = SPP_DEVICE_MODEL;
@@ -96,11 +98,11 @@ void sendIdentification(InputTransport target) {
   capabilities.add("tcp");
   bool quality = false;
   const String stamp = timestampUtc(quality);
-  transmit(createFrame("IDENTIFICATION_RESPONSE", payload.as<JsonVariantConst>(), stamp), target, false);
+  transmit(createFrame("IDENTIFICATION_RESPONSE", payload.as<JsonVariantConst>(), stamp), target, false, clientIndex);
 }
 
 void sendResponse(const String& requestId, bool success, const char* errorCode,
-                  const char* message, InputTransport target) {
+                  const char* message, InputTransport target, uint8_t clientIndex) {
   StaticJsonDocument<384> payload;
   payload["request_id"] = requestId;
   payload["result"] = success ? "success" : "error";
@@ -108,7 +110,7 @@ void sendResponse(const String& requestId, bool success, const char* errorCode,
   payload["message"] = message;
   bool quality = false;
   const String stamp = timestampUtc(quality);
-  transmit(createFrame("RESPONSE", payload.as<JsonVariantConst>(), stamp), target, false);
+  transmit(createFrame("RESPONSE", payload.as<JsonVariantConst>(), stamp), target, false, clientIndex);
 }
 
 bool wasCommandHandled(const char* id) {
@@ -143,14 +145,14 @@ bool sendGatewayCommand(const char* command, JsonVariantConst extraPayload,
   return gatewayUart.send(frame);
 }
 
-void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
+void handleCommand(DynamicJsonDocument& decoded, InputTransport source, uint8_t clientIndex) {
   const char* messageId = decoded["id"] | "";
   const char* command = decoded["payload"]["command"] | "";
   const String requestId(messageId);
 
   if (!messageId[0] || !command[0]) {
     sendResponse(requestId, false, "INVALID_COMMAND",
-                 "Не указаны ID сообщения или команда.", source);
+                 "Не указаны ID сообщения или команда.", source, clientIndex);
     return;
   }
   const bool repeatedRequest = wasCommandHandled(messageId);
@@ -159,7 +161,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
   // without applying the same calibration twice.
   if (repeatedRequest && strcmp(command, "SENSOR_CALIBRATION") != 0) {
     sendResponse(requestId, false, "DUPLICATE_REQUEST",
-                 "Повторная команда не выполнялась.", source);
+                 "Повторная команда не выполнялась.", source, clientIndex);
     return;
   }
   if (!repeatedRequest) rememberCommand(messageId);
@@ -167,7 +169,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
   if (strcmp(command, "GATEWAY_LINK_CONTROL") == 0) {
     if (!decoded["payload"]["enabled"].is<bool>()) {
       sendResponse(requestId, false, "INVALID_GATEWAY_LINK_CONTROL",
-                   "Для управления связью Gateway требуется логическое поле enabled.", source);
+                   "Для управления связью Gateway требуется логическое поле enabled.", source, clientIndex);
       return;
     }
     gatewayCommunicationEnabled = decoded["payload"]["enabled"].as<bool>();
@@ -187,7 +189,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
     if (sensorId < 1 || sensorId > 2 ||
         !decoded["payload"]["enabled"].is<bool>()) {
       sendResponse(requestId, false, "INVALID_SENSOR_LINK_CONTROL",
-                   "Укажите ID датчика 1 или 2 и логическое поле enabled.", source);
+                   "Укажите ID датчика 1 или 2 и логическое поле enabled.", source, clientIndex);
       return;
     }
     StaticJsonDocument<64> extra;
@@ -195,7 +197,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
     extra["enabled"] = decoded["payload"]["enabled"].as<bool>();
     if (!sendGatewayCommand("SENSOR_LINK_CONTROL", extra.as<JsonVariantConst>(), requestId)) {
       sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE",
-                   "Не удалось передать команду управления датчиком шлюзу.", source);
+                   "Не удалось передать команду управления датчиком шлюзу.", source, clientIndex);
       return;
     }
     sendResponse(requestId, true, "",
@@ -208,15 +210,15 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
     const char* utc = decoded["payload"]["utc"] | "";
     if (!utc[0]) {
       sendResponse(requestId, false, "INVALID_VALUE",
-                   "Для RTC_SET требуется поле utc в формате ISO-8601 UTC.", source);
+                   "Для RTC_SET требуется поле utc в формате ISO-8601 UTC.", source, clientIndex);
       return;
     }
     if (!rtc.writeUtc(String(utc))) {
       sendResponse(requestId, false, "RTC_WRITE_FAILED",
-                   "DS3231 не принял время или проверка записи завершилась ошибкой.", source);
+                   "DS3231 не принял время или проверка записи завершилась ошибкой.", source, clientIndex);
       return;
     }
-    sendResponse(requestId, true, "", "Дата и время записаны в DS3231 и проверены повторным чтением.", source);
+    sendResponse(requestId, true, "", "Дата и время записаны в DS3231 и проверены повторным чтением.", source, clientIndex);
     sendTime();
     return;
   }
@@ -224,16 +226,16 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
   if (strcmp(command, "SENSOR_OTA") == 0) {
     const int sensorId = decoded["payload"]["sensor_id"] | 0;
     if (sensorId < 1 || sensorId > 2) {
-      sendResponse(requestId, false, "INVALID_SENSOR_ID", "Допустимы ID датчиков 1 и 2.", source);
+      sendResponse(requestId, false, "INVALID_SENSOR_ID", "Допустимы ID датчиков 1 и 2.", source, clientIndex);
       return;
     }
     StaticJsonDocument<64> extra;
     extra["sensor_id"] = sensorId;
     if (!sendGatewayCommand("SENSOR_OTA", extra.as<JsonVariantConst>(), requestId)) {
-      sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source);
+      sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source, clientIndex);
       return;
     }
-    sendResponse(requestId, true, "", "Команда OTA передана шлюзу. Результат отправки датчику придёт отдельно.", source);
+    sendResponse(requestId, true, "", "Команда OTA передана шлюзу. Результат отправки датчику придёт отдельно.", source, clientIndex);
     return;
   }
 
@@ -244,7 +246,7 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
     if (sensorId < 1 || sensorId > 2 || !isfinite(currentFactor) ||
         !isfinite(voltageFactor) || currentFactor <= 0.0f || voltageFactor <= 0.0f) {
       sendResponse(requestId, false, "INVALID_CALIBRATION",
-                   "Укажите ID датчика 1 или 2 и положительные коэффициенты калибровки.", source);
+                   "Укажите ID датчика 1 или 2 и положительные коэффициенты калибровки.", source, clientIndex);
       return;
     }
     StaticJsonDocument<128> extra;
@@ -252,10 +254,10 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
     extra["current_factor"] = currentFactor;
     extra["voltage_factor"] = voltageFactor;
     if (!sendGatewayCommand("SENSOR_CALIBRATION", extra.as<JsonVariantConst>(), requestId)) {
-      sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source);
+      sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE", "Не удалось передать команду шлюзу по UART.", source, clientIndex);
       return;
     }
-    sendResponse(requestId, true, "", "Кадр отправлен UART-передатчиком коммутатора. Ожидается ответ Gateway и окончательное подтверждение записи EEPROM от датчика.", source);
+    sendResponse(requestId, true, "", "Кадр отправлен UART-передатчиком коммутатора. Ожидается ответ Gateway и окончательное подтверждение записи EEPROM от датчика.", source, clientIndex);
     return;
   }
 
@@ -263,25 +265,25 @@ void handleCommand(DynamicJsonDocument& decoded, InputTransport source) {
     StaticJsonDocument<16> extra;
     if (!sendGatewayCommand("PING", extra.as<JsonVariantConst>(), requestId)) {
       sendResponse(requestId, false, "GATEWAY_UART_UNAVAILABLE",
-                   "Не удалось передать запрос PING шлюзу по UART.", source);
+                   "Не удалось передать запрос PING шлюзу по UART.", source, clientIndex);
       return;
     }
-    sendResponse(requestId, true, "", "Запрос PING передан шлюзу. Ожидается ответ Gateway.", source);
+    sendResponse(requestId, true, "", "Запрос PING передан шлюзу. Ожидается ответ Gateway.", source, clientIndex);
     return;
   }
 
   sendResponse(requestId, false, "UNSUPPORTED_COMMAND",
-               "Эта команда пока не поддерживается прошивкой.", source);
+               "Эта команда пока не поддерживается прошивкой.", source, clientIndex);
 }
 
-void handleIncoming(const String& line, InputTransport source) {
+void handleIncoming(const String& line, InputTransport source, uint8_t clientIndex = 0) {
   DynamicJsonDocument decoded(SPP_JSON_DOCUMENT_CAPACITY);
   String type;
   if (!ProtocolV1::decode(line, decoded, type)) return;
   const char* target = decoded["device"] | "";
   if (strcmp(target, "broadcast") != 0 && strcmp(target, deviceId.c_str()) != 0) return;
-  if (type == "IDENTIFY") { sendIdentification(source); return; }
-  if (type == "COMMAND") handleCommand(decoded, source);
+  if (type == "IDENTIFY") { sendIdentification(source, clientIndex); return; }
+  if (type == "COMMAND") handleCommand(decoded, source, clientIndex);
 }
 
 void handleGatewayFrame(const String& line) {
@@ -375,11 +377,11 @@ void pollNetwork() {
   if (wifiMode() == "STA") router.poll();
   discovery.poll(deviceId.c_str(), SPP_DEVICE_MODEL, SPP_FIRMWARE_VERSION,
                  SPP_TCP_PORT, SPP_WIFI_MODE);
-  tcp.poll([](const String& line) { handleIncoming(line, InputTransport::Tcp); });
+  tcp.poll([](const String& line, uint8_t clientIndex) { handleIncoming(line, InputTransport::Tcp, clientIndex); });
 }
 
 void pollUsb() {
-  usb.poll([](const String& line) { handleIncoming(line, InputTransport::Usb); });
+  usb.poll([](const String& line) { handleIncoming(line, InputTransport::Usb, 0); });
 }
 
 void pollGateway() {
