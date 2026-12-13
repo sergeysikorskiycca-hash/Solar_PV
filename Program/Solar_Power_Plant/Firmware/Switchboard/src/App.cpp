@@ -160,7 +160,7 @@ bool takeGatewayRoute(const char* requestId, InputTransport& target, uint8_t& cl
       target = route.target;
       clientIndex = route.clientIndex;
       route.active = false;
-      route.requestId[0] = '\\0';
+      route.requestId[0] = '\0';
       return true;
     }
   }
