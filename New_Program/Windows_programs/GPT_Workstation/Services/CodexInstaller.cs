@@ -44,12 +44,16 @@ public static class CodexInstaller
         if (File.Exists(configPath)) return;
 
         string defaults = """
-            cli_auth_credentials_store = "keyring"
+            cli_auth_credentials_store = "auto"
             web_search = "live"
+            mcp_oauth_credentials_store = "auto"
 
             [agents]
-            enabled = true
             max_concurrent_threads_per_session = 6
+
+            [features]
+            apps = true
+            multi_agent = true
 
             [mcp_servers.openaiDeveloperDocs]
             url = "https://developers.openai.com/mcp"

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -21,9 +22,12 @@ public partial class MainWindow : Window
     private string? _codexExecutable;
     private string? _threadId;
     private string? _activeTurnId;
+    private string? _terminalProcessId;
+    private string _latestDiff = "";
     private ChatMessage? _currentAssistantMessage;
     private bool _loadingHistory;
-    private bool _closing;
+    private bool _allowClose;
+    private string _accountSummary = "Ожидание авторизации";
 
     public MainWindow()
     {
@@ -44,9 +48,8 @@ public partial class MainWindow : Window
         Messages.Add(new ChatMessage("system",
             "Добро пожаловать в GPT Workstation. Выбери папку проекта, подключи Codex через аккаунт ChatGPT и поручай GPT работу с файлами, командами и сборками."));
         Loaded += MainWindow_Loaded;
-        Closed += MainWindow_Closed;
-        AutonomousCheck.Checked += (_, _) => UpdatePermissionDescription();
-        AutonomousCheck.Unchecked += (_, _) => UpdatePermissionDescription();
+        AutonomousCheck.Checked += (_, _) => AutonomousModeChanged();
+        AutonomousCheck.Unchecked += (_, _) => AutonomousModeChanged();
         UpdatePermissionDescription();
     }
 
@@ -63,15 +66,26 @@ public partial class MainWindow : Window
         }
 
         RuntimeStatusText.Text = "Найден Codex: " + Path.GetFileName(_codexExecutable);
+        HeaderLoginButton.IsEnabled = true;
         await StartServerAndCheckAccountAsync();
     }
 
-    private void MainWindow_Closed(object? sender, EventArgs e)
+    protected override async void OnClosing(CancelEventArgs e)
     {
-        _closing = true;
+        if (!_allowClose && _client is not null)
+        {
+            e.Cancel = true;
+            SaveSettings();
+            await CloseTerminalAsync();
+            await _client.DisposeAsync();
+            _client = null;
+            _allowClose = true;
+            Close();
+            return;
+        }
+
         SaveSettings();
-        if (_client is not null)
-            _ = _client.DisposeAsync();
+        base.OnClosing(e);
     }
 
     private async Task<bool> EnsureServerAsync()
@@ -134,7 +148,8 @@ public partial class MainWindow : Window
         if (!authenticated)
         {
             HeaderAccountText.Text = "Не авторизовано";
-            AccountDetailsText.Text = "Войди через свой аккаунт ChatGPT. API-ключ не требуется.";
+            _accountSummary = "Войди через свой аккаунт ChatGPT. API-ключ не требуется.";
+            AccountDetailsText.Text = _accountSummary;
             LoginButton.IsEnabled = true;
             HeaderLoginButton.IsEnabled = true;
             LoginButton.Content = "Войти через ChatGPT";
@@ -145,12 +160,51 @@ public partial class MainWindow : Window
         string plan = account?["planType"]?.ToString() ?? "план не указан";
         string email = account?["email"]?.ToString() ?? "";
         HeaderAccountText.Text = "ChatGPT: " + plan;
-        AccountDetailsText.Text = $"{authType} · {plan}" +
-                                  (string.IsNullOrWhiteSpace(email) ? "" : Environment.NewLine + email);
+        _accountSummary = $"{authType} · {plan}" +
+                          (string.IsNullOrWhiteSpace(email) ? "" : Environment.NewLine + email);
+        AccountDetailsText.Text = _accountSummary;
         LoginButton.IsEnabled = false;
         HeaderLoginButton.IsEnabled = false;
         await LoadModelsAsync();
         await LoadHistoryAsync();
+        await UpdateRateLimitsAsync();
+        await LoadMcpServersAsync();
+    }
+
+
+    private async Task UpdateRateLimitsAsync()
+    {
+        if (_client?.IsRunning != true) return;
+        try
+        {
+            JsonNode? response = await _client.RequestAsync("account/rateLimits/read", new JsonObject());
+            JsonNode? primary = response?["rateLimits"]?["primary"];
+            if (primary is null) return;
+
+            double used = 0;
+            double.TryParse(primary["usedPercent"]?.ToString(),
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out used);
+            string window = primary["windowDurationMins"]?.ToString() ?? "?";
+            string reset = "";
+            if (long.TryParse(primary["resetsAt"]?.ToString(), out long timestamp))
+            {
+                try
+                {
+                    reset = " · сброс " +
+                        DateTimeOffset.FromUnixTimeSeconds(timestamp).ToLocalTime().ToString("HH:mm");
+                }
+                catch (ArgumentOutOfRangeException) { }
+            }
+
+            AccountDetailsText.Text = _accountSummary +
+                Environment.NewLine +
+                $"Лимит Codex: использовано {used:0.#}% · окно {window} мин{reset}.";
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Не удалось получить сведения о лимитах Codex", ex);
+        }
     }
 
     private async Task LoadModelsAsync()
@@ -275,6 +329,7 @@ public partial class MainWindow : Window
                 : "Codex Runtime установлен.";
             AddActivity("Установка Codex Runtime завершена.");
             ConnectButton.IsEnabled = _codexExecutable is not null;
+            HeaderLoginButton.IsEnabled = _codexExecutable is not null;
             if (_codexExecutable is not null)
                 await StartServerAndCheckAccountAsync();
         }
@@ -296,12 +351,256 @@ public partial class MainWindow : Window
         {
             CodexInstaller.EnsureConfiguration();
             string path = Path.Combine(AppPaths.CodexHome, "config.toml");
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-            AddActivity("Открыта конфигурация Codex. Изменения применятся после перезапуска Codex App Server.");
+            var editor = new ProcessStartInfo("notepad.exe") { UseShellExecute = false };
+            editor.ArgumentList.Add(path);
+            Process.Start(editor);
+            AddActivity("Открыта конфигурация Codex. После изменения нажми «Перезагрузить MCP»; для новых OAuth-разрешений может потребоваться перезапуск Codex.");
         }
         catch (Exception ex)
         {
             ShowError("Не удалось открыть конфигурацию Codex", ex);
+        }
+    }
+
+
+    private async void RestartCodex_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            SaveSettings();
+            await CloseTerminalAsync();
+            if (_client is not null)
+            {
+                await _client.DisposeAsync();
+                _client = null;
+            }
+            _activeTurnId = null;
+            _threadId = null;
+            StopButton.IsEnabled = false;
+            AddActivity("Перезапуск Codex App Server…");
+            await StartServerAndCheckAccountAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось перезапустить Codex", ex);
+        }
+    }
+
+
+    private async Task LoadMcpServersAsync()
+    {
+        if (_client?.IsRunning != true) return;
+        try
+        {
+            var parameters = new JsonObject
+            {
+                ["detail"] = "toolsAndAuthOnly",
+                ["limit"] = 100
+            };
+            if (!string.IsNullOrWhiteSpace(_threadId))
+                parameters["threadId"] = _threadId;
+
+            JsonNode? response = await _client.RequestAsync("mcpServerStatus/list", parameters);
+            string? selected = (McpServerCombo.SelectedItem as McpServerOption)?.Name;
+            var servers = new List<McpServerOption>();
+            if (response?["data"] is JsonArray serverData)
+            {
+                foreach (JsonNode? item in serverData)
+                {
+                    string? name = item?["name"]?.ToString();
+                    if (string.IsNullOrWhiteSpace(name)) continue;
+                    servers.Add(new McpServerOption
+                    {
+                        Name = name,
+                        AuthStatus = item?["authStatus"]?.ToString() ?? "unknown",
+                        RuntimeStatus = item?["runtimeStatus"]?.ToString() ?? "unknown"
+                    });
+                }
+            }
+            McpServerCombo.ItemsSource = servers;
+            McpServerCombo.SelectedItem = servers.FirstOrDefault(x => x.Name == selected)
+                                          ?? servers.FirstOrDefault();
+            AddActivity($"MCP: найдено серверов — {servers.Count}.");
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Не удалось получить список MCP-серверов", ex);
+            AddActivity("Список MCP недоступен: " + ex.Message);
+        }
+    }
+
+    private async void ReloadMcp_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await EnsureServerAsync()) return;
+            await _client!.RequestAsync("config/mcpServer/reload", new JsonObject());
+            await LoadMcpServersAsync();
+            AddActivity("Конфигурация MCP перезагружена.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось перезагрузить MCP", ex);
+        }
+    }
+
+    private async void LoginMcp_Click(object sender, RoutedEventArgs e)
+    {
+        if (McpServerCombo.SelectedItem is not McpServerOption server)
+        {
+            MessageBox.Show(this, "Сначала выбери MCP-сервер. Если список пуст, добавь его в конфигурацию Codex и нажми «Перезагрузить MCP».",
+                "MCP", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            if (!await EnsureServerAsync()) return;
+            var parameters = new JsonObject { ["name"] = server.Name };
+            if (!string.IsNullOrWhiteSpace(_threadId))
+                parameters["threadId"] = _threadId;
+
+            JsonNode? response = await _client!.RequestAsync("mcpServer/oauth/login", parameters);
+            string? url = response?["authorizationUrl"]?.ToString();
+            if (string.IsNullOrWhiteSpace(url) ||
+                !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ||
+                (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+                throw new InvalidOperationException("MCP-сервер не вернул безопасную HTTP(S) ссылку авторизации.");
+
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            AddActivity("Открыта авторизация MCP-сервера: " + server.Name);
+            SetStatus("Заверши авторизацию MCP в браузере.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось авторизовать MCP-сервер", ex);
+        }
+    }
+
+
+    private async void LoadApps_Click(object sender, RoutedEventArgs e)
+    {
+        await LoadAppsAsync();
+    }
+
+    private async Task LoadAppsAsync()
+    {
+        if (!await EnsureServerAsync() || _client is null) return;
+        try
+        {
+            var parameters = new JsonObject
+            {
+                ["limit"] = 100,
+                ["forceRefetch"] = true
+            };
+            if (!string.IsNullOrWhiteSpace(_threadId))
+                parameters["threadId"] = _threadId;
+
+            JsonNode? available = await _client.RequestAsync("app/list", parameters);
+            var appIds = new List<string>();
+            var appOptions = new List<AppOption>();
+            if (available?["data"] is JsonArray apps)
+            {
+                foreach (JsonNode? app in apps)
+                {
+                    if (app is null) continue;
+                    string id = app["id"]?.ToString() ?? "";
+                    string name = app["name"]?.ToString() ?? id;
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    bool accessible = app["isAccessible"]?.GetValue<bool>() ?? false;
+                    bool enabled = app["isEnabled"]?.GetValue<bool>() ?? false;
+                    appIds.Add(id);
+                    AddActivity($"Приложение ChatGPT: {name} · доступно: {accessible} · включено: {enabled}");
+                    appOptions.Add(new AppOption
+                    {
+                        Id = id,
+                        Name = name,
+                        Description = app["description"]?.ToString() ?? "",
+                        IsAccessible = accessible,
+                        IsEnabled = enabled
+                    });
+                }
+            }
+            AppCombo.ItemsSource = appOptions.Where(x => x.IsAccessible && x.IsEnabled).ToList();
+            AppCombo.SelectedItem = null;
+
+            var installedParameters = new JsonObject { ["forceRefresh"] = true };
+            if (!string.IsNullOrWhiteSpace(_threadId))
+                installedParameters["threadId"] = _threadId;
+            JsonNode? installed = await _client.RequestAsync("app/installed", installedParameters);
+            if (installed?["apps"] is JsonArray installedApps)
+            {
+                foreach (JsonNode? app in installedApps)
+                {
+                    if (app is null) continue;
+                    AddActivity($"Подключение {app["runtimeName"] ?? app["id"]}: включено {app["enabled"]}, доступно GPT {app["callable"]}.");
+                }
+            }
+
+            if (appIds.Count == 0)
+                AddActivity("Доступные приложения ChatGPT не найдены или не включены для этого аккаунта.");
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Не удалось получить список приложений ChatGPT", ex);
+            AddActivity("Приложения ChatGPT недоступны: " + ex.Message);
+        }
+    }
+
+
+    private void ShowDiff_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_latestDiff)) return;
+        new DiffDialog(_latestDiff) { Owner = this }.ShowDialog();
+    }
+
+    private async void ReviewChanges_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await EnsureServerAsync()) return;
+            await InterruptActiveTurnIfNeededAsync();
+            if (string.IsNullOrWhiteSpace(_threadId))
+            {
+                ModelOption? model = ModelCombo.SelectedItem as ModelOption;
+                if (model is null)
+                {
+                    await CheckAccountAsync();
+                    model = ModelCombo.SelectedItem as ModelOption;
+                }
+                if (model is null) return;
+                await StartThreadAsync(model);
+            }
+
+            JsonNode? response = await _client!.RequestAsync("review/start", new JsonObject
+            {
+                ["threadId"] = _threadId,
+                ["delivery"] = "inline",
+                ["target"] = new JsonObject { ["type"] = "uncommittedChanges" }
+            });
+            _activeTurnId = response?["turn"]?["id"]?.ToString();
+            StopButton.IsEnabled = !string.IsNullOrWhiteSpace(_activeTurnId);
+            SetStatus("Codex выполняет независимую проверку изменений…");
+            AddActivity("Запущен встроенный Codex Code Review.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось запустить проверку изменений", ex);
+        }
+    }
+
+
+    private void OpenSkillsFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string path = Path.Combine(AppPaths.CodexHome, "skills");
+            Directory.CreateDirectory(path);
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось открыть папку skills", ex);
         }
     }
 
@@ -337,6 +636,8 @@ public partial class MainWindow : Window
     private void SetWorkspace(string path)
     {
         if (!Directory.Exists(path)) return;
+        if (!string.Equals(_settings.WorkspacePath, path, StringComparison.OrdinalIgnoreCase))
+            _ = CloseTerminalAsync();
         _settings.WorkspacePath = Path.GetFullPath(path);
         WorkspacePathText.Text = _settings.WorkspacePath;
         WorkspaceTreeBuilder.Populate(WorkspaceTree, _settings.WorkspacePath);
@@ -440,6 +741,8 @@ public partial class MainWindow : Window
         _threadId = option.Id;
         _activeTurnId = null;
         _currentAssistantMessage = null;
+        _latestDiff = "";
+        DiffButton.IsEnabled = false;
         Messages.Clear();
         ChatTitleText.Text = option.Title;
 
@@ -515,12 +818,13 @@ public partial class MainWindow : Window
         {
             if (!await EnsureServerAsync()) return;
             await InterruptActiveTurnIfNeededAsync();
-            if (ModelCombo.SelectedItem is not ModelOption model)
+            ModelOption? model = ModelCombo.SelectedItem as ModelOption;
+            if (model is null)
             {
                 await CheckAccountAsync();
-                if (ModelCombo.SelectedItem is not ModelOption) return;
-                model = (ModelOption)ModelCombo.SelectedItem;
+                model = ModelCombo.SelectedItem as ModelOption;
             }
+            if (model is null) return;
 
             JsonNode? response = await _client!.RequestAsync("thread/start",
                 new JsonObject
@@ -535,9 +839,12 @@ public partial class MainWindow : Window
 
             Messages.Clear();
             _currentAssistantMessage = null;
+            _latestDiff = "";
+            DiffButton.IsEnabled = false;
             ChatTitleText.Text = "Новый разговор · " + model.Name;
             AddActivity("Создан новый диалог Codex: " + _threadId);
             await LoadHistoryAsync();
+            await LoadMcpServersAsync();
             SetStatus("Новый диалог готов.");
             SaveSettings();
         }
@@ -555,15 +862,18 @@ public partial class MainWindow : Window
         try
         {
             if (!await EnsureServerAsync()) return;
-            if (ModelCombo.SelectedItem is not ModelOption model)
+            ModelOption? model = ModelCombo.SelectedItem as ModelOption;
+            if (model is null)
             {
                 await CheckAccountAsync();
-                if (ModelCombo.SelectedItem is not ModelOption) return;
-                model = (ModelOption)ModelCombo.SelectedItem;
+                model = ModelCombo.SelectedItem as ModelOption;
             }
+            if (model is null) return;
             if (string.IsNullOrWhiteSpace(_threadId))
                 await StartThreadAsync(model);
 
+            JsonArray userInput = BuildUserInput(prompt);
+            AppCombo.SelectedItem = null;
             Messages.Add(new ChatMessage("user", prompt));
             PromptBox.Clear();
             _currentAssistantMessage = new ChatMessage("assistant", "");
@@ -591,10 +901,7 @@ public partial class MainWindow : Window
                 JsonObject parameters = new()
                 {
                     ["threadId"] = _threadId,
-                    ["input"] = new JsonArray
-                    {
-                        new JsonObject { ["type"] = "text", ["text"] = prompt }
-                    },
+                    ["input"] = userInput,
                     ["cwd"] = GetWorkspaceOrDefault(),
                     ["model"] = model.Id,
                     ["approvalPolicy"] = approvalPolicy,
@@ -627,7 +934,10 @@ public partial class MainWindow : Window
         _threadId = response?["thread"]?["id"]?.ToString();
         if (string.IsNullOrWhiteSpace(_threadId))
             throw new InvalidOperationException("Codex не вернул идентификатор диалога.");
+        _latestDiff = "";
+        DiffButton.IsEnabled = false;
         ChatTitleText.Text = "Разговор · " + model.Name;
+        await LoadMcpServersAsync();
     }
 
     private JsonObject BuildSandboxPolicy()
@@ -661,6 +971,31 @@ public partial class MainWindow : Window
         AddActivity("Предыдущая задача остановлена перед переключением диалога.");
     }
 
+
+    private JsonArray BuildUserInput(string prompt)
+    {
+        var input = new JsonArray();
+        if (AppCombo.SelectedItem is AppOption app && app.IsAccessible && app.IsEnabled)
+        {
+            input.Add(new JsonObject
+            {
+                ["type"] = "text",
+                ["text"] = "$" + app.Id + " " + prompt
+            });
+            input.Add(new JsonObject
+            {
+                ["type"] = "mention",
+                ["name"] = app.Name,
+                ["path"] = "app://" + app.Id
+            });
+        }
+        else
+        {
+            input.Add(new JsonObject { ["type"] = "text", ["text"] = prompt });
+        }
+        return input;
+    }
+
     private async void Stop_Click(object sender, RoutedEventArgs e)
     {
         if (_client is null || string.IsNullOrWhiteSpace(_threadId) ||
@@ -680,6 +1015,7 @@ public partial class MainWindow : Window
         }
     }
 
+
     private async void RunTerminalCommand_Click(object sender, RoutedEventArgs e)
     {
         string commandText = TerminalCommandBox.Text.Trim();
@@ -688,35 +1024,154 @@ public partial class MainWindow : Window
         try
         {
             if (!await EnsureServerAsync()) return;
-            AddActivity("> " + commandText);
-            var command = new JsonArray
+            if (AutonomousCheck.IsChecked != true)
             {
-                JsonValue.Create("powershell.exe"),
-                JsonValue.Create("-NoLogo"),
-                JsonValue.Create("-NoProfile"),
-                JsonValue.Create("-Command"),
-                JsonValue.Create(commandText)
-            };
-            JsonNode? response = await _client!.RequestAsync("command/exec", new JsonObject
+                await RunOneShotTerminalCommandAsync(commandText);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(_terminalProcessId))
             {
-                ["command"] = command,
-                ["cwd"] = GetWorkspaceOrDefault(),
-                ["sandboxPolicy"] = BuildSandboxPolicy(),
-                ["timeoutMs"] = 120000,
-                ["streamStdoutStderr"] = true
-            }, timeout: TimeSpan.FromMinutes(3));
+                string processId = "gpt-workstation-terminal-" + Guid.NewGuid().ToString("N");
+                _terminalProcessId = processId;
+                Task<JsonNode?> terminalResponse = await _client!.BeginRequestAsync("command/exec",
+                    new JsonObject
+                    {
+                        ["processId"] = processId,
+                        ["command"] = new JsonArray
+                        {
+                            JsonValue.Create("powershell.exe"),
+                            JsonValue.Create("-NoLogo"),
+                            JsonValue.Create("-NoExit")
+                        },
+                        ["cwd"] = GetWorkspaceOrDefault(),
+                        ["sandboxPolicy"] = BuildSandboxPolicy(),
+                        ["tty"] = true,
+                        ["streamStdoutStderr"] = true,
+                        ["timeoutMs"] = 43200000
+                    }, timeout: TimeSpan.FromHours(12));
 
-            string stdout = response?["stdout"]?.ToString() ?? "";
-            string stderr = response?["stderr"]?.ToString() ?? "";
-            string exitCode = response?["exitCode"]?.ToString() ?? "?";
-            if (!string.IsNullOrWhiteSpace(stdout)) AddActivity(stdout);
-            if (!string.IsNullOrWhiteSpace(stderr)) AddActivity(stderr);
-            AddActivity("Код завершения: " + exitCode);
+                _ = ObserveTerminalSessionAsync(terminalResponse, processId);
+                TerminalOutputBox.Clear();
+                AddActivity("Запущен интерактивный PowerShell в рабочей папке.");
+            }
+
+            string payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(commandText + Environment.NewLine));
+            await _client!.RequestAsync("command/exec/write", new JsonObject
+            {
+                ["processId"] = _terminalProcessId,
+                ["deltaBase64"] = payload
+            }, timeout: TimeSpan.FromSeconds(30));
+
             TerminalCommandBox.Clear();
         }
         catch (Exception ex)
         {
-            ShowError("Ошибка выполнения команды", ex);
+            _terminalProcessId = null;
+            ShowError("Ошибка терминала PowerShell", ex);
+        }
+    }
+
+
+    private async Task RunOneShotTerminalCommandAsync(string commandText)
+    {
+        AddActivity("> " + commandText);
+        var command = new JsonArray
+        {
+            JsonValue.Create("powershell.exe"),
+            JsonValue.Create("-NoLogo"),
+            JsonValue.Create("-NoProfile"),
+            JsonValue.Create("-Command"),
+            JsonValue.Create(commandText)
+        };
+        JsonNode? response = await _client!.RequestAsync("command/exec", new JsonObject
+        {
+            ["command"] = command,
+            ["cwd"] = GetWorkspaceOrDefault(),
+            ["sandboxPolicy"] = BuildSandboxPolicy(),
+            ["timeoutMs"] = 600000
+        }, timeout: TimeSpan.FromMinutes(12));
+
+        string stdout = response?["stdout"]?.ToString() ?? "";
+        string stderr = response?["stderr"]?.ToString() ?? "";
+        if (!string.IsNullOrWhiteSpace(stdout)) AppendTerminalOutput(stdout + Environment.NewLine);
+        if (!string.IsNullOrWhiteSpace(stderr)) AppendTerminalOutput(stderr + Environment.NewLine);
+        AddActivity("Команда завершена. Код: " + (response?["exitCode"]?.ToString() ?? "?"));
+        TerminalCommandBox.Clear();
+    }
+
+    private async Task ObserveTerminalSessionAsync(Task<JsonNode?> responseTask, string processId)
+    {
+        try
+        {
+            JsonNode? response = await responseTask;
+            if (_terminalProcessId == processId)
+                _terminalProcessId = null;
+            AddActivity("Терминал PowerShell завершился. Код: " +
+                        (response?["exitCode"]?.ToString() ?? "?"));
+        }
+        catch (Exception ex)
+        {
+            if (_terminalProcessId == processId)
+                _terminalProcessId = null;
+            AddActivity("Терминал PowerShell остановлен: " + ex.Message);
+        }
+    }
+
+    private async void CloseTerminal_Click(object sender, RoutedEventArgs e)
+    {
+        await CloseTerminalAsync();
+    }
+
+    private async Task CloseTerminalAsync()
+    {
+        if (_client?.IsRunning != true || string.IsNullOrWhiteSpace(_terminalProcessId))
+        {
+            _terminalProcessId = null;
+            return;
+        }
+
+        string processId = _terminalProcessId;
+        _terminalProcessId = null;
+        try
+        {
+            await _client.RequestAsync("command/exec/terminate",
+                new JsonObject { ["processId"] = processId },
+                timeout: TimeSpan.FromSeconds(15));
+            AddActivity("Терминал PowerShell закрыт.");
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("Не удалось закрыть терминал", ex);
+            AddActivity("Терминал завершён или уже не отвечает: " + ex.Message);
+        }
+    }
+
+    private void AppendTerminalOutput(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(() => AppendTerminalOutput(text));
+            return;
+        }
+
+        TerminalOutputBox.AppendText(text);
+        TerminalOutputBox.ScrollToEnd();
+    }
+
+    private void AutonomousModeChanged()
+    {
+        UpdatePermissionDescription();
+        _ = CloseTerminalAsync();
+    }
+
+
+    private void TerminalCommandBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            RunTerminalCommand_Click(sender, e);
         }
     }
 
@@ -773,6 +1228,16 @@ public partial class MainWindow : Window
                 if (delta.Length > 0) AddActivity(delta.TrimEnd());
                 break;
             }
+            case "command/exec/outputDelta":
+            {
+                string encoded = p["deltaBase64"]?.ToString() ?? "";
+                if (encoded.Length > 0)
+                {
+                    try { AppendTerminalOutput(Encoding.UTF8.GetString(Convert.FromBase64String(encoded))); }
+                    catch (FormatException ex) { AppPaths.Log("Некорректный блок вывода терминала", ex); }
+                }
+                break;
+            }
             case "item/started":
             {
                 JsonObject? item = p["item"] as JsonObject;
@@ -785,6 +1250,13 @@ public partial class MainWindow : Window
                 if (item is not null)
                 {
                     DescribeItem(item, "Завершено");
+                    if (item["type"]?.ToString() == "exitedReviewMode" &&
+                        !string.IsNullOrWhiteSpace(item["review"]?.ToString()))
+                    {
+                        Messages.Add(new ChatMessage("assistant",
+                            "Результат проверки изменений:\n\n" + item["review"]!.ToString()));
+                        ScrollChatToEnd();
+                    }
                     if (item["type"]?.ToString() == "agentMessage" &&
                         string.IsNullOrWhiteSpace(_currentAssistantMessage?.Text))
                     {
@@ -794,6 +1266,25 @@ public partial class MainWindow : Window
                 }
                 break;
             }
+            case "turn/diff/updated":
+                _latestDiff = p["diff"]?.ToString() ?? "";
+                DiffButton.IsEnabled = !string.IsNullOrWhiteSpace(_latestDiff);
+                if (Directory.Exists(_settings.WorkspacePath))
+                    WorkspaceTreeBuilder.Populate(WorkspaceTree, _settings.WorkspacePath);
+                AddActivity("Получен diff изменений файлов.");
+                break;
+            case "item/plan/delta":
+                if (!string.IsNullOrWhiteSpace(p["delta"]?.ToString()))
+                    AddActivity("План GPT: " + p["delta"]!.ToString());
+                break;
+            case "model/verification":
+                AddActivity("OpenAI требует дополнительную проверку аккаунта.");
+                SetStatus("Требуется проверка аккаунта ChatGPT.");
+                break;
+            case "configWarning":
+                AddActivity("Предупреждение конфигурации: " +
+                    (p["summary"]?.ToString() ?? p["details"]?.ToString() ?? "см. журнал"));
+                break;
             case "turn/started":
                 TurnStatusText.Text = "Выполняется";
                 StopButton.IsEnabled = true;
@@ -824,15 +1315,19 @@ public partial class MainWindow : Window
                 if (authMode == "chatgpt")
                 {
                     HeaderAccountText.Text = "ChatGPT: " + (plan ?? "подключено");
-                    AccountDetailsText.Text = "Аккаунт ChatGPT подключён. Доступные модели загружаются…";
+                    _accountSummary = "Аккаунт ChatGPT подключён. Доступные модели загружаются…";
+                    AccountDetailsText.Text = _accountSummary;
                     LoginButton.IsEnabled = false;
                     HeaderLoginButton.IsEnabled = false;
                     _ = LoadModelsAsync();
                     _ = LoadHistoryAsync();
+                    _ = UpdateRateLimitsAsync();
                 }
                 else if (string.IsNullOrWhiteSpace(authMode))
                 {
                     HeaderAccountText.Text = "Не авторизовано";
+                    _accountSummary = "Войди через свой аккаунт ChatGPT. API-ключ не требуется.";
+                    AccountDetailsText.Text = _accountSummary;
                     LoginButton.IsEnabled = true;
                     HeaderLoginButton.IsEnabled = true;
                 }
@@ -849,6 +1344,29 @@ public partial class MainWindow : Window
                     HeaderLoginButton.IsEnabled = true;
                 }
                 break;
+            case "account/rateLimits/updated":
+                _ = UpdateRateLimitsAsync();
+                break;
+            case "mcpServer/oauthLogin/completed":
+            {
+                string name = p["name"]?.ToString() ?? "MCP";
+                bool success = p["success"]?.GetValue<bool>() ?? false;
+                string error = p["error"]?.ToString() ?? "";
+                AddActivity(success
+                    ? $"Авторизация MCP завершена: {name}. Перезапусти Codex, чтобы применить новую сессию."
+                    : $"Авторизация MCP не завершена: {name}. {error}");
+                _ = LoadMcpServersAsync();
+                break;
+            }
+            case "mcpServer/startupStatus/updated":
+            {
+                string name = p["name"]?.ToString() ?? "MCP";
+                string state = p["status"]?.ToString() ?? "unknown";
+                string failure = p["failureReason"]?.ToString() ?? "";
+                AddActivity($"MCP {name}: {state}" +
+                    (string.IsNullOrWhiteSpace(failure) ? "" : " · " + failure));
+                break;
+            }
             case "model/rerouted":
                 AddActivity($"Модель перенаправлена: {p["fromModel"]} → {p["toModel"]}. Причина: {p["reason"]}");
                 break;
@@ -870,6 +1388,8 @@ public partial class MainWindow : Window
             "collabToolCall" => $"{item["tool"]} · помощник {item["agentStatus"]}",
             "webSearch" => item["query"]?.ToString() ?? "поиск",
             "plan" => item["text"]?.ToString() ?? "план",
+            "enteredReviewMode" => item["review"]?.ToString() ?? "проверка изменений",
+            "exitedReviewMode" => item["review"]?.ToString() ?? "проверка завершена",
             _ => type
         };
         string status = item["status"]?.ToString() ?? state;
@@ -883,7 +1403,12 @@ public partial class MainWindow : Window
         return message;
     }
 
-    private async void Client_ServerRequestReceived(object? sender, AppServerRequestEventArgs e)
+    private void Client_ServerRequestReceived(object? sender, AppServerRequestEventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(async () => await HandleServerRequestAsync(e)));
+    }
+
+    private async Task HandleServerRequestAsync(AppServerRequestEventArgs e)
     {
         try
         {
@@ -912,14 +1437,128 @@ public partial class MainWindow : Window
                 return;
             }
 
+
+            if (e.Method is "item/tool/requestUserInput" or "tool/requestUserInput")
+            {
+                var answers = new JsonObject();
+                if (e.Parameters["questions"] is JsonArray questions)
+                {
+                    foreach (JsonNode? question in questions)
+                    {
+                        if (question is null) continue;
+                        string id = question["id"]?.ToString() ?? Guid.NewGuid().ToString("N");
+                        string header = question["header"]?.ToString() ?? "Вопрос GPT";
+                        string prompt = question["question"]?.ToString() ?? "Уточни, пожалуйста.";
+                        var options = new List<(string Label, string Description, bool IsOther)>();
+                        if (question["options"] is JsonArray choices)
+                        {
+                            foreach (JsonNode? choice in choices)
+                            {
+                                if (choice is null) continue;
+                                options.Add((
+                                    choice["label"]?.ToString() ?? "",
+                                    choice["description"]?.ToString() ?? "",
+                                    choice["isOther"]?.GetValue<bool>() ?? false));
+                            }
+                        }
+
+                        string optionText = string.Join(Environment.NewLine, options.Select(x =>
+                            x.Label + (string.IsNullOrWhiteSpace(x.Description) ? "" : " — " + x.Description) +
+                            (x.IsOther ? " (свой ответ)" : "")));
+                        var dialog = new QuestionDialog(header, prompt,
+                            string.IsNullOrWhiteSpace(optionText)
+                                ? Array.Empty<string>()
+                                : optionText.Split(Environment.NewLine))
+                        {
+                            Owner = this
+                        };
+
+                        bool accepted = dialog.ShowDialog() == true;
+                        string answer = accepted ? dialog.Answer : "";
+                        var selectedAnswers = new JsonArray();
+                        if (accepted && answer.Length > 0)
+                        {
+                            var match = options.FirstOrDefault(x =>
+                                string.Equals(x.Label, answer, StringComparison.OrdinalIgnoreCase));
+                            selectedAnswers.Add(string.IsNullOrWhiteSpace(match.Label) ? answer : match.Label);
+                        }
+
+                        answers[id] = new JsonObject
+                        {
+                            ["answers"] = selectedAnswers
+                        };
+                    }
+                }
+
+                await _client!.RespondToServerRequestAsync(e.Id,
+                    new JsonObject { ["answers"] = answers });
+                AddActivity("GPT получил ответы на уточняющие вопросы.");
+                return;
+            }
+
+            if (e.Method == "mcpServer/elicitation/request")
+            {
+                string mode = e.Parameters["mode"]?.ToString() ?? "";
+                if (mode == "url")
+                {
+                    string url = e.Parameters["url"]?.ToString() ?? "";
+                    string message = e.Parameters["message"]?.ToString()
+                                     ?? "MCP-сервер запрашивает переход по ссылке.";
+                    bool accepted = MessageBox.Show(this,
+                        message + "\n\nОткрыть ссылку авторизации?",
+                        "Запрос внешнего инструмента", MessageBoxButton.YesNo,
+                        MessageBoxImage.Question) == MessageBoxResult.Yes;
+                    if (accepted && Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) &&
+                        (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+                    {
+                        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+                        await _client!.RespondToServerRequestAsync(e.Id,
+                            new JsonObject { ["action"] = "accept", ["content"] = new JsonObject() });
+                    }
+                    else
+                    {
+                        await _client!.RespondToServerRequestAsync(e.Id,
+                            new JsonObject { ["action"] = "decline", ["content"] = null });
+                    }
+                }
+                else
+                {
+                    await _client!.RespondToServerRequestAsync(e.Id,
+                        new JsonObject { ["action"] = "decline", ["content"] = null });
+                    AddActivity("Форму MCP отклонили: универсальный редактор форм ещё не подключён.");
+                }
+                return;
+            }
+
             if (e.Method == "item/permissions/requestApproval")
             {
+                JsonObject requested = e.Parameters["permissions"] as JsonObject ?? new JsonObject();
+                bool accept;
+                if (AutonomousCheck.IsChecked == true)
+                    accept = true;
+                else
+                {
+                    string reason = e.Parameters["reason"]?.ToString() ??
+                                    "GPT запрашивает дополнительные разрешения на файлы или сеть.";
+                    var result = MessageBox.Show(this,
+                        reason + "\n\nЗапрошенные разрешения:\n" + requested.ToJsonString() +
+                        "\n\nВыдать эти разрешения на текущий ход?",
+                        "Дополнительные разрешения Codex", MessageBoxButton.YesNo,
+                        MessageBoxImage.Question);
+                    accept = result == MessageBoxResult.Yes;
+                }
+
+                JsonObject granted = accept
+                    ? (JsonObject)requested.DeepClone()
+                    : new JsonObject();
                 await _client!.RespondToServerRequestAsync(e.Id, new JsonObject
                 {
-                    ["permissions"] = new JsonArray(),
+                    ["permissions"] = granted,
                     ["scope"] = "turn"
                 });
-                AddActivity("Запрошенные дополнительные разрешения не выданы автоматически.");
+                AddActivity(accept
+                    ? "Дополнительные разрешения выданы на текущий ход."
+                    : "Дополнительные разрешения отклонены.");
                 return;
             }
 
@@ -966,7 +1605,7 @@ public partial class MainWindow : Window
         while (_activities.Count > 400)
             _activities.RemoveAt(0);
         if (ActivityList.Items.Count > 0)
-            ActivityList.ScrollIntoView(ActivityList.Items[^1]);
+            ActivityList.ScrollIntoView(ActivityList.Items[ActivityList.Items.Count - 1]);
     }
 
     private void ScrollChatToEnd()

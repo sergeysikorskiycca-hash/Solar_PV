@@ -20,12 +20,15 @@
                     <Button Content="Новый чат" Click="NewChat_Click" />
                     <Button Content="Открыть проект" Click="ChooseWorkspace_Click" />
                     <Button Content="Обновить файлы" Click="RefreshWorkspace_Click" />
+                    <Button Content="Проверить изменения" Click="ReviewChanges_Click" />
+                    <Button x:Name="DiffButton" Content="Показать diff"
+                            IsEnabled="False" Click="ShowDiff_Click" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                     <TextBlock x:Name="HeaderAccountText" Text="Не подключено"
                                VerticalAlignment="Center" Margin="12,0" />
                     <Button x:Name="HeaderLoginButton" Content="Войти через ChatGPT"
-                            Click="Login_Click" />
+                            IsEnabled="False" Click="Login_Click" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -42,7 +45,9 @@
             <Border Grid.Column="0" Background="{DynamicResource System.navigation.background}"
                     BorderBrush="{DynamicResource System.border}" BorderThickness="0,0,1,0">
                 <DockPanel Margin="10">
-                    <StackPanel DockPanel.Dock="Top">
+                    <ScrollViewer DockPanel.Dock="Top" MaxHeight="410"
+                                  VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
                         <TextBlock Text="РАБОЧИЙ ПРОЕКТ" FontWeight="Bold" Margin="4,4,4,8" />
                         <TextBlock x:Name="WorkspacePathText" Text="Папка не выбрана"
                                    TextWrapping="Wrap" Margin="4,0,4,8" />
@@ -158,8 +163,23 @@
                                 Click="Connect_Click" />
                         <Button Content="Настроить MCP и инструменты"
                                 Click="OpenCodexConfig_Click" />
+                        <Button Content="Перезагрузить MCP"
+                                Click="ReloadMcp_Click" />
+                        <TextBlock Text="MCP сервер для авторизации" Margin="4,6,4,3" />
+                        <ComboBox x:Name="McpServerCombo" DisplayMemberPath="DisplayName" />
+                        <Button Content="Обновить приложения ChatGPT"
+                                Click="LoadApps_Click" />
+                        <TextBlock Text="Приложение ChatGPT для следующего запроса (необязательно)"
+                                   Margin="4,6,4,3" TextWrapping="Wrap" />
+                        <ComboBox x:Name="AppCombo" DisplayMemberPath="DisplayName" />
+                        <Button Content="Войти в MCP сервер"
+                                Click="LoginMcp_Click" />
+                        <Button Content="Перезапустить Codex"
+                                Click="RestartCodex_Click" />
                         <Button Content="Папка помощников"
                                 Click="OpenAgentsFolder_Click" />
+                        <Button Content="Папка skills"
+                                Click="OpenSkillsFolder_Click" />
                         <Button x:Name="LoginButton" Content="Войти через ChatGPT"
                                 Click="Login_Click" IsEnabled="False" />
                         <TextBlock x:Name="AccountDetailsText" Text="Ожидание авторизации"
@@ -167,14 +187,23 @@
                         <Separator Margin="4,5" />
                         <TextBlock Text="АКТИВНОСТЬ АГЕНТА" FontWeight="Bold" Margin="4,4,4,6" />
                     </StackPanel>
+                    </ScrollViewer>
 
                     <DockPanel LastChildFill="True">
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                            <TextBlock Text="Команда PowerShell" FontWeight="SemiBold" Margin="4,3" />
-                            <TextBox x:Name="TerminalCommandBox" MinHeight="54"
+                            <TextBlock Text="ТЕРМИНАЛ POWERSHELL" FontWeight="SemiBold" Margin="4,3" />
+                            <TextBox x:Name="TerminalOutputBox" Height="145" IsReadOnly="True"
+                                     AcceptsReturn="True" TextWrapping="NoWrap"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     FontFamily="Consolas" />
+                            <TextBox x:Name="TerminalCommandBox" MinHeight="48"
                                      AcceptsReturn="True" TextWrapping="Wrap"
-                                     ToolTip="Команда будет выполнена в выбранной рабочей папке." />
-                            <Button Content="Выполнить команду" Click="RunTerminalCommand_Click" />
+                                     KeyDown="TerminalCommandBox_KeyDown"
+                                     ToolTip="Команда выполняется в выбранной рабочей папке. Enter отправляет команду." />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Выполнить" Click="RunTerminalCommand_Click" />
+                                <Button Content="Закрыть терминал" Click="CloseTerminal_Click" />
+                            </StackPanel>
                         </StackPanel>
                         <ListBox x:Name="ActivityList" />
                     </DockPanel>

@@ -121,6 +121,47 @@ public sealed class CodexAppServerClient : IAsyncDisposable
         }
     }
 
+
+    public async Task<Task<JsonNode?>> BeginRequestAsync(string method, JsonObject? parameters = null,
+        CancellationToken cancellationToken = default, TimeSpan? timeout = null)
+    {
+        if (!IsRunning)
+            throw new InvalidOperationException("Codex App Server не запущен.");
+
+        long id = Interlocked.Increment(ref _nextId);
+        string key = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var completion = new TaskCompletionSource<JsonNode?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_pending.TryAdd(key, completion))
+            throw new InvalidOperationException("Не удалось зарегистрировать JSON-RPC запрос.");
+
+        var message = new JsonObject
+        {
+            ["method"] = method,
+            ["id"] = id,
+            ["params"] = parameters?.DeepClone() ?? new JsonObject()
+        };
+
+        try
+        {
+            await WriteAsync(message, cancellationToken);
+            Task<JsonNode?> responseTask = completion.Task.WaitAsync(
+                timeout ?? TimeSpan.FromHours(12), cancellationToken);
+            _ = responseTask.ContinueWith(task =>
+            {
+                if (task.IsCanceled || task.IsFaulted)
+                    _pending.TryRemove(key, out _);
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            return responseTask;
+        }
+        catch
+        {
+            _pending.TryRemove(key, out _);
+            throw;
+        }
+    }
+
     public Task SendNotificationAsync(string method, JsonObject? parameters = null,
         CancellationToken cancellationToken = default)
     {
