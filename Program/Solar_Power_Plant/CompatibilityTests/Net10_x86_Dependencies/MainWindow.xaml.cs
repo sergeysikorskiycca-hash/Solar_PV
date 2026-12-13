@@ -12,6 +12,7 @@ namespace SolarPowerPlant.DependenciesTest;
 
 public partial class MainWindow : Window
 {
+    private SKSvg? _svg;
     private SKPicture? _picture;
 
     public MainWindow()
@@ -22,7 +23,11 @@ public partial class MainWindow : Window
             $"Процесс: {(Environment.Is64BitProcess ? "64-bit" : "32-bit")} / {RuntimeInformation.ProcessArchitecture}\n" +
             $"ОС: {(Environment.Is64BitOperatingSystem ? "64-bit" : "32-bit")} / {Environment.OSVersion.Version}";
         Loaded += (_, _) => RunChecks();
-        Closed += (_, _) => _picture?.Dispose();
+        Closed += (_, _) =>
+        {
+            _svg?.Dispose();
+            _picture?.Dispose();
+        };
     }
 
     private void RunChecks_Click(object sender, RoutedEventArgs e) => RunChecks();
@@ -47,11 +52,18 @@ public partial class MainWindow : Window
         {
             const string svgText = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"60\"><rect x=\"2\" y=\"2\" width=\"116\" height=\"56\" rx=\"8\" fill=\"#2878b8\"/><circle cx=\"32\" cy=\"30\" r=\"14\" fill=\"#f5d547\"/></svg>";
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svgText));
-            using var svg = new SKSvg();
-            var picture = svg.Load(stream) ?? throw new InvalidOperationException("Svg.Skia вернула пустой рисунок.");
+            var svg = new SKSvg();
+            var picture = svg.Load(stream);
+            if (picture is null)
+            {
+                svg.Dispose();
+                throw new InvalidOperationException("Svg.Skia вернула пустой рисунок.");
+            }
             if (picture.CullRect.Width <= 0 || picture.CullRect.Height <= 0)
                 throw new InvalidOperationException("SVG имеет нулевой размер.");
+            _svg?.Dispose();
             _picture?.Dispose();
+            _svg = svg;
             _picture = picture;
             SkiaCanvas.InvalidateVisual();
             return $"SVG загружен; размер {picture.CullRect.Width:0}x{picture.CullRect.Height:0}";
