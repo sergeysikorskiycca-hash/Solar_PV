@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1280" viewBox="0 0 1800 1280">
+<defs>
+ <style>
+  .bg{fill:#fff}.title{font: bold 34px Arial,sans-serif;fill:#172033}.sub{font:18px Arial,sans-serif;fill:#526078}
+  .head{font:bold 23px Arial,sans-serif;fill:#172033}.txt{font:18px Arial,sans-serif;fill:#172033}.small{font:15px Arial,sans-serif;fill:#42516a}
+  .chip{fill:#f4f7fb;stroke:#334155;stroke-width:3}.esp{fill:#eaf2ff;stroke:#2563eb;stroke-width:3}
+  .fram{fill:#f2ecff;stroke:#7c3aed;stroke-width:3}.ina{fill:#e9f8ef;stroke:#16834a;stroke-width:3}
+  .power{stroke:#d97706;stroke-width:5;fill:none}.gnd{stroke:#475569;stroke-width:4;fill:none}
+  .sda{stroke:#2563eb;stroke-width:5;fill:none}.scl{stroke:#0891b2;stroke-width:5;fill:none}
+  .sense{stroke:#16834a;stroke-width:5;fill:none}.thin{stroke:#64748b;stroke-width:2;fill:none}
+  .dot{fill:#172033}.pill{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+ </style>
+</defs>
+<rect class="bg" width="1800" height="1280"/>
+<text x="70" y="65" class="title">ESP8266 + 2× INA226 + MB85RC256V — электрическая схема</text>
+<text x="70" y="100" class="sub">Общая шина I²C, питание 3,3 В. Вид соединений; распиновка микросхем указана по выводам.</text>
+
+<!-- ESP controller -->
+<rect x="70" y="210" width="360" height="540" rx="22" class="esp"/>
+<text x="250" y="255" text-anchor="middle" class="head">Wemos D1 mini</text>
+<text x="250" y="286" text-anchor="middle" class="small">ESP8266 — мастер I²C</text>
+<rect x="105" y="330" width="290" height="66" rx="10" class="pill"/>
+<text x="130" y="371" class="txt">3V3</text><text x="365" y="371" text-anchor="end" class="small">+3,3 В</text>
+<rect x="105" y="420" width="290" height="66" rx="10" class="pill"/>
+<text x="130" y="461" class="txt">D2 / GPIO4</text><text x="365" y="461" text-anchor="end" class="small">SDA</text>
+<rect x="105" y="510" width="290" height="66" rx="10" class="pill"/>
+<text x="130" y="551" class="txt">D1 / GPIO5</text><text x="365" y="551" text-anchor="end" class="small">SCL</text>
+<rect x="105" y="600" width="290" height="66" rx="10" class="pill"/>
+<text x="130" y="641" class="txt">GND</text><text x="365" y="641" text-anchor="end" class="small">общая земля</text>
+<text x="250" y="710" text-anchor="middle" class="small">Логические уровни: 3,3 В</text>
+
+<!-- Bus lines -->
+<path d="M430 452 H1630" class="sda"/>
+<path d="M430 542 H1630" class="scl"/>
+<text x="455" y="438" class="small" fill="#2563eb">SDA</text>
+<text x="455" y="528" class="small" fill="#0891b2">SCL</text>
+<!-- power and ground rails -->
+<path d="M430 350 H1630" class="power"/>
+<path d="M430 660 H1630" class="gnd"/>
+<text x="455" y="335" class="small">+3,3 В</text><text x="455" y="688" class="small">GND</text>
+<!-- controller taps -->
+<path d="M395 363 H430 M395 453 H430 M395 543 H430 M395 633 H430" class="thin"/>
+
+<!-- Pullups -->
+<rect x="490" y="150" width="360" height="120" rx="14" class="pill"/>
+<text x="670" y="185" text-anchor="middle" class="head">Подтяжки I²C</text>
+<text x="520" y="220" class="txt">R1 = 4,7 кОм: SDA → 3,3 В</text>
+<text x="520" y="250" class="txt">R2 = 4,7 кОм: SCL → 3,3 В</text>
+<path d="M570 270 V452 M770 270 V542 M570 270 V350 M770 270 V350" class="thin" stroke-dasharray="7 7"/>
+
+<!-- FRAM -->
+<rect x="950" y="185" width="390" height="250" rx="18" class="fram"/>
+<text x="1145" y="225" text-anchor="middle" class="head">MB85RC256V (FRAM)</text>
+<text x="980" y="270" class="txt">1 A0 → GND</text><text x="980" y="305" class="txt">2 A1 → GND</text>
+<text x="980" y="340" class="txt">3 A2 → GND</text><text x="980" y="375" class="txt">4 VSS → GND</text>
+<text x="1170" y="270" class="txt">5 SDA</text><text x="1170" y="305" class="txt">6 SCL</text>
+<text x="1170" y="340" class="txt">7 WP → GND</text><text x="1170" y="375" class="txt">8 VDD → 3,3 В</text>
+<text x="1145" y="410" text-anchor="middle" class="small">7-битный адрес I²C: 0x50</text>
+<path d="M1080 435 V452 M1200 435 V542 M1000 435 V350 M1300 435 V660" class="thin"/>
+
+<!-- INA1 -->
+<rect x="600" y="760" width="450" height="360" rx="18" class="ina"/>
+<text x="825" y="802" text-anchor="middle" class="head">INA226 №1 — адрес 0x40</text>
+<text x="630" y="850" class="txt">1 A1 → GND</text><text x="630" y="885" class="txt">2 A0 → GND</text>
+<text x="630" y="920" class="txt">3 ALERT — не подключён*</text>
+<text x="630" y="955" class="txt">4 SDA → общая SDA</text>
+<text x="630" y="990" class="txt">5 SCL → общая SCL</text>
+<text x="630" y="1025" class="txt">6 VS → 3,3 В</text>
+<text x="850" y="850" class="txt">7 GND → GND</text>
+<text x="850" y="885" class="txt">8 VBUS → измеряемая шина +</text>
+<text x="850" y="920" class="txt">9 IN− ← нагрузка</text>
+<text x="850" y="955" class="txt">10 IN+ ← источник</text>
+<path d="M720 760 V452 M900 760 V542 M980 760 V350 M1020 1120 V660" class="thin"/>
+
+<!-- INA2 -->
+<rect x="1120" y="760" width="570" height="360" rx="18" class="ina"/>
+<text x="1405" y="802" text-anchor="middle" class="head">INA226 №2 — адрес 0x44</text>
+<text x="1150" y="850" class="txt">1 A1 → VS (3,3 В)</text><text x="1150" y="885" class="txt">2 A0 → GND</text>
+<text x="1150" y="920" class="txt">3 ALERT — не подключён*</text>
+<text x="1150" y="955" class="txt">4 SDA → общая SDA</text>
+<text x="1150" y="990" class="txt">5 SCL → общая SCL</text>
+<text x="1150" y="1025" class="txt">6 VS → 3,3 В</text>
+<text x="1430" y="850" class="txt">7 GND → GND</text>
+<text x="1430" y="885" class="txt">8 VBUS → измеряемая шина +</text>
+<text x="1430" y="920" class="txt">9 IN− ← нагрузка</text>
+<text x="1430" y="955" class="txt">10 IN+ ← источник</text>
+<path d="M1240 760 V452 M1420 760 V542 M1510 760 V350 M1600 1120 V660" class="thin"/>
+
+<!-- shunt circuits -->
+<rect x="70" y="825" width="470" height="290" rx="18" class="chip"/>
+<text x="305" y="865" text-anchor="middle" class="head">Два независимых измерительных канала</text>
+<text x="105" y="925" class="txt">Канал 1: ИСТОЧНИК+ → IN+ [ШУНТ] IN− → НАГРУЗКА+</text>
+<text x="105" y="970" class="txt">Канал 2: ИСТОЧНИК+ → IN+ [ШУНТ] IN− → НАГРУЗКА+</text>
+<text x="105" y="1025" class="small">VBUS каждого INA226 подключить к положительной</text>
+<text x="105" y="1052" class="small">шине соответствующего измеряемого канала.</text>
+<text x="105" y="1085" class="small">Общая земля ESP и измерительных цепей — по проекту.</text>
+
+<!-- notes -->
+<rect x="70" y="1160" width="1620" height="85" rx="14" fill="#fff8e7" stroke="#d97706" stroke-width="2"/>
+<text x="95" y="1195" class="txt">Важно: шунты и измеряемые напряжения выбираются под конкретную силовую схему. Не соединяйте IN+/IN− двух каналов вместе.</text>
+<text x="95" y="1225" class="small">* ALERT оставлен неподключённым. Установить по 100 нФ между VS/VDD и GND возле каждой микросхемы. Подтяжки 4,7 кОм — один комплект на всю шину, если на модулях их ещё нет.</text>
+</svg>
