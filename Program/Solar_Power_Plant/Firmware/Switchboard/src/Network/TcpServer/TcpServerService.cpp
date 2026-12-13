@@ -1,26 +1,94 @@
 #include "TcpServerService.h"
 #include "../../Core/DeviceIdentity.h"
-void TcpServerService::begin(){
-  _server.begin();_server.setNoDelay(true);_line.reserve(SPP_MAX_FRAME_BYTES);
+
+void TcpServerService::begin() {
+  _server.begin();
+  _server.setNoDelay(true);
 }
-void TcpServerService::poll(LineHandler handler){
-  if(!_client||!_client.connected()){
-    _client.stop();WiFiClient incoming=_server.accept();
-    if(incoming){_client=incoming;_client.setNoDelay(true);_line="";_discarding=false;}
-  }
-  if(!_client||!_client.connected())return;
-  while(_client.available()>0){
-    const char c=(char)_client.read();
-    if(c=='\n'){
-      if(!_discarding&&_line.length()&&handler)handler(_line);
-      _line="";_discarding=false;continue;
+
+void TcpServerService::poll(LineHandler handler) {
+  // Accept pending connections until the five client slots are occupied.
+  while (true) {
+    WiFiClient incoming = _server.accept();
+    if (!incoming) break;
+
+    int8_t freeSlot = -1;
+    for (uint8_t i = 0; i < SPP_WIFI_MAX_CLIENTS; ++i) {
+      if (!_clients[i].client || !_clients[i].client.connected()) {
+        _clients[i].client.stop();
+        _clients[i].line = "";
+        _clients[i].discarding = false;
+        freeSlot = static_cast<int8_t>(i);
+        break;
+      }
     }
-    if(c=='\r')continue;
-    if(!_discarding){
-      if(_line.length()<SPP_MAX_FRAME_BYTES-1)_line+=c;
-      else{_line="";_discarding=true;}
+
+    if (freeSlot < 0) {
+      // The configured limit is reached. Refuse the extra connection without
+      // disturbing any of the five active clients.
+      incoming.stop();
+      continue;
+    }
+
+    ClientSlot& slot = _clients[static_cast<uint8_t>(freeSlot)];
+    slot.client = incoming;
+    slot.client.setNoDelay(true);
+  }
+
+  for (uint8_t i = 0; i < SPP_WIFI_MAX_CLIENTS; ++i) {
+    ClientSlot& slot = _clients[i];
+    if (!slot.client || !slot.client.connected()) {
+      slot.client.stop();
+      slot.line = "";
+      slot.discarding = false;
+      continue;
+    }
+
+    while (slot.client.available() > 0) {
+      const char c = static_cast<char>(slot.client.read());
+      if (c == '\n') {
+        if (!slot.discarding && slot.line.length() && handler) {
+          handler(slot.line, i);
+        }
+        slot.line = "";
+        slot.discarding = false;
+        continue;
+      }
+      if (c == '\r') continue;
+
+      if (!slot.discarding) {
+        if (slot.line.length() < SPP_MAX_FRAME_BYTES - 1) {
+          slot.line += c;
+        } else {
+          slot.line = "";
+          slot.discarding = true;
+        }
+      }
     }
   }
 }
-void TcpServerService::send(const String& frame){if(_client&&_client.connected()&&frame.length())_client.print(frame);}
-bool TcpServerService::hasClient(){return _client&&_client.connected();}
+
+void TcpServerService::sendTo(const String& frame, uint8_t clientIndex) {
+  if (clientIndex >= SPP_WIFI_MAX_CLIENTS || !frame.length()) return;
+  ClientSlot& slot = _clients[clientIndex];
+  if (slot.client && slot.client.connected()) {
+    slot.client.print(frame);
+  }
+}
+
+void TcpServerService::sendAll(const String& frame) {
+  if (!frame.length()) return;
+  for (uint8_t i = 0; i < SPP_WIFI_MAX_CLIENTS; ++i) {
+    ClientSlot& slot = _clients[i];
+    if (slot.client && slot.client.connected()) {
+      slot.client.print(frame);
+    }
+  }
+}
+
+bool TcpServerService::hasClient() {
+  for (uint8_t i = 0; i < SPP_WIFI_MAX_CLIENTS; ++i) {
+    if (_clients[i].client && _clients[i].client.connected()) return true;
+  }
+  return false;
+}
