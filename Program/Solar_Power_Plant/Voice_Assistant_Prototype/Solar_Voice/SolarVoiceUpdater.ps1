@@ -1,5 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$ConfigBase64)
 $ErrorActionPreference = 'Stop'
+try { $Host.UI.RawUI.WindowTitle = 'Solar Voice — процесс обновления' } catch { }
+$script:UpdateSucceeded = $false
 $cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ConfigBase64)) | ConvertFrom-Json
 $stage = Join-Path $cfg.UpdaterRoot 'Stage'
 $backupReady = $false
@@ -141,6 +143,7 @@ try {
     $newProcess.Refresh()
     if ($newProcess.HasExited) { throw 'Новая версия завершилась сразу после подтверждения.' }
     Write-Log "Solar Voice $($cfg.TargetVersion) успешно обновлена. Data сохранён."
+    $script:UpdateSucceeded = $true
     Write-Progress -Activity 'Обновление Solar Voice' -Completed
 }
 catch {
@@ -169,3 +172,19 @@ finally {
     }
     Write-Log 'Работа помощника завершена.'
 }
+
+if ($script:UpdateSucceeded) {
+    Write-Host ''
+    Write-Host '============================================================' -ForegroundColor Green
+    Write-Host '       ОБНОВЛЕНИЕ SOLAR VOICE УСПЕШНО ЗАВЕРШЕНО' -ForegroundColor Green
+    Write-Host '       Пользовательская папка Data сохранена.' -ForegroundColor Green
+    Write-Host '============================================================' -ForegroundColor Green
+    Write-Host 'Для закрытия окна нажмите Enter. Журнал:'
+    Write-Host $cfg.LogPath
+} else {
+    Write-Host ''
+    Write-Host 'ОБНОВЛЕНИЕ НЕ ЗАВЕРШЕНО. Окно оставлено открытым для диагностики.' -ForegroundColor Red
+    if ($cfg -and $cfg.LogPath) { Write-Host "Журнал: $($cfg.LogPath)" }
+    Write-Host 'Выделите нужный текст мышью и скопируйте его через меню окна.'
+}
+try { Read-Host 'Нажмите Enter, чтобы закрыть окно PowerShell' | Out-Null } catch { }
