@@ -199,10 +199,19 @@ internal static class UpdaterService
         var helperPath = Path.Combine(UpdaterRoot, "apply-update.ps1");
         File.Copy(sourceScript, helperPath, true);
         var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(configuration)));
-        var info = new ProcessStartInfo { FileName = "powershell.exe", UseShellExecute = false,
-            CreateNoWindow = false, WindowStyle = ProcessWindowStyle.Normal, WorkingDirectory = InstallPath };
-        foreach (var arg in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", helperPath, "-ConfigBase64", encoded })
-            info.ArgumentList.Add(arg);
+        // WPF-приложение не имеет консоли. UseShellExecute=true заставляет Windows
+        // открыть отдельное видимое окно PowerShell, а -NoExit не даст ему исчезнуть
+        // при ранней ошибке разбора конфигурации или сбое самого скрипта.
+        var quotedHelperPath = "\"" + helperPath.Replace("\"", "\\\"") + "\"";
+        var info = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -NoExit -File {quotedHelperPath} -ConfigBase64 {encoded}",
+            UseShellExecute = true,
+            CreateNoWindow = false,
+            WindowStyle = ProcessWindowStyle.Normal,
+            WorkingDirectory = InstallPath
+        };
         using var helper = Process.Start(info) ?? throw new InvalidOperationException("Не удалось запустить помощник обновления.");
         Log($"Помощник обновления запущен. PID {helper.Id}.");
     }
