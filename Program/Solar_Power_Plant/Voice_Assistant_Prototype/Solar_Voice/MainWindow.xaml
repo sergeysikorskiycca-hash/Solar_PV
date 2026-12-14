@@ -36,7 +36,7 @@
             <StackPanel>
                 <TextBlock Text="Микрофон" Margin="0,0,0,5" FontWeight="SemiBold"/>
                 <ComboBox x:Name="MicrophoneComboBox" Height="32"
-                          DisplayMemberPath="Name" SelectedValuePath="DeviceNumber"/>
+                          DisplayMemberPath="Name" SelectedValuePath="DeviceId"/>
             </StackPanel>
             <Button Grid.Column="1" Content="Обновить список" Margin="10,23,0,0"
                     Padding="12,5" Click="RefreshMicrophones_Click"/>
@@ -91,9 +91,16 @@
                      HorizontalScrollBarVisibility="Disabled" Padding="8"/>
         </Grid>
         <StackPanel Grid.Row="6" Margin="0,12,0,0">
-            <TextBlock x:Name="StatusTextBlock"
-                       Text="Готово. Выберите микрофон и установите модель."
-                       TextWrapping="Wrap"/>
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Content="Копировать сообщение"
+                        Padding="10,4" Margin="10,0,0,0"
+                        Click="CopyStatus_Click"/>
+                <TextBox x:Name="StatusTextBlock" IsReadOnly="True"
+                         BorderThickness="0" Background="Transparent"
+                         Text="Готово. Выберите микрофон и установите модель."
+                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         MinHeight="30"/>
+            </DockPanel>
             <TextBlock x:Name="MetricsTextBlock" Margin="0,4,0,0" TextWrapping="Wrap"/>
         </StackPanel>
     </Grid>
