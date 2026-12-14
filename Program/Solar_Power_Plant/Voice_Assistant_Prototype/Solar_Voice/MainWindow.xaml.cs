@@ -342,6 +342,7 @@ public partial class MainWindow : Window
 
     private async Task FinalizeRecordingAsync(Exception? recordingError)
     {
+        var recordingFormat = _recordingFormat;
         _recordingTimer.Stop();
         _recordingClock?.Stop();
         CleanupCapture();
@@ -365,9 +366,9 @@ public partial class MainWindow : Window
         }
         try
         {
-            if (_recordingFormat is null)
+            if (recordingFormat is null)
                 throw new InvalidOperationException("Не удалось определить формат аудиопотока микрофона.");
-            audioBytes = ConvertToPcm16Mono16k(audioBytes, _recordingFormat);
+            audioBytes = ConvertToPcm16Mono16k(audioBytes, recordingFormat);
         }
         catch (Exception ex)
         {
