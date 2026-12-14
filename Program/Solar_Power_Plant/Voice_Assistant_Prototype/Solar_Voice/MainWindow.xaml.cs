@@ -1,4 +1,6 @@
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 using SherpaOnnx;
 using System.Diagnostics;
 using System.IO;
@@ -12,7 +14,6 @@ public partial class MainWindow : Window
 {
     private const int SampleRate = 16_000;
     private const int MaxRecordingSeconds = 8;
-    private const int MaxRecordingBytes = SampleRate * sizeof(short) * MaxRecordingSeconds;
     private const string ModelName = "sherpa-onnx-small-zipformer-ru-2024-09-18";
 
     private static readonly HttpClient ModelHttpClient = new()
@@ -29,9 +30,12 @@ public partial class MainWindow : Window
     ];
 
     private readonly object _audioLock = new();
+    private MMDevice? _captureDevice;
+    private WaveFormat? _recordingFormat;
+    private int _maxRawRecordingBytes;
     private readonly DispatcherTimer _recordingTimer;
     private MemoryStream? _audioBuffer;
-    private WaveInEvent? _capture;
+    private WasapiCapture? _capture;
     private Stopwatch? _recordingClock;
     private CancellationTokenSource? _downloadCancellation;
     private string? _modelDirectory;
@@ -79,15 +83,13 @@ public partial class MainWindow : Window
 
     private void RefreshMicrophones()
     {
-        var previousDevice = MicrophoneComboBox.SelectedValue as int?;
+        var previousDevice = MicrophoneComboBox.SelectedValue as string;
         var devices = new List<MicrophoneDevice>();
         try
         {
-            for (var index = 0; index < WaveIn.DeviceCount; index++)
-            {
-                var capabilities = WaveIn.GetCapabilities(index);
-                devices.Add(new MicrophoneDevice(index, capabilities.ProductName));
-            }
+            using var enumerator = new MMDeviceEnumerator();
+            foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+                devices.Add(new MicrophoneDevice(device.ID, device.FriendlyName));
         }
         catch (Exception ex)
         {
@@ -97,15 +99,15 @@ public partial class MainWindow : Window
         MicrophoneComboBox.ItemsSource = devices;
         if (devices.Count == 0)
         {
-            StatusTextBlock.Text = "Микрофоны не обнаружены. Проверьте подключение и разрешение Windows на доступ к микрофону.";
+            StatusTextBlock.Text = "Активные микрофоны не обнаружены. Проверьте разрешение Windows на доступ к микрофону.";
             return;
         }
 
-        var selected = previousDevice.HasValue
-            ? devices.FirstOrDefault(device => device.DeviceNumber == previousDevice.Value)
+        var selected = previousDevice is not null
+            ? devices.FirstOrDefault(device => device.DeviceId == previousDevice)
             : null;
         MicrophoneComboBox.SelectedItem = selected ?? devices[0];
-        StatusTextBlock.Text = $"Найдено микрофонов: {devices.Count}.";
+        StatusTextBlock.Text = $"Найдено активных микрофонов: {devices.Count}.";
     }
 
     private async void DownloadModel_Click(object sender, RoutedEventArgs e)
@@ -228,7 +230,7 @@ public partial class MainWindow : Window
 
     private void StartRecording_Click(object sender, RoutedEventArgs e)
     {
-        if (MicrophoneComboBox.SelectedValue is not int deviceNumber)
+        if (MicrophoneComboBox.SelectedValue is not string deviceId || string.IsNullOrWhiteSpace(deviceId))
         {
             StatusTextBlock.Text = "Сначала выберите доступный микрофон.";
             return;
@@ -239,17 +241,16 @@ public partial class MainWindow : Window
             lock (_audioLock)
             {
                 _audioBuffer?.Dispose();
-                _audioBuffer = new MemoryStream(MaxRecordingBytes);
+                _audioBuffer = new MemoryStream(4 * 1024 * 1024);
             }
 
+            using var enumerator = new MMDeviceEnumerator();
+            _captureDevice = enumerator.GetDevice(deviceId);
+            _capture = new WasapiCapture(_captureDevice);
+            _recordingFormat = _capture.WaveFormat;
+            _maxRawRecordingBytes = checked(_recordingFormat.AverageBytesPerSecond * MaxRecordingSeconds);
             _stopRequested = false;
             _recordingClock = Stopwatch.StartNew();
-            _capture = new WaveInEvent
-            {
-                DeviceNumber = deviceNumber,
-                WaveFormat = new WaveFormat(SampleRate, 16, 1),
-                BufferMilliseconds = 100
-            };
             _capture.DataAvailable += Capture_DataAvailable;
             _capture.RecordingStopped += Capture_RecordingStopped;
             _capture.StartRecording();
@@ -259,9 +260,10 @@ public partial class MainWindow : Window
             MicrophoneComboBox.IsEnabled = false;
             LevelProgressBar.Value = 0;
             LevelValueText.Text = "0 %";
+            RecordingTimeText.Text = "00:00";
             TranscriptTextBox.Clear();
             MetricsTextBlock.Text = string.Empty;
-            StatusTextBlock.Text = $"Идёт запись. Максимальная длительность — {MaxRecordingSeconds} секунд.";
+            StatusTextBlock.Text = $"Идёт запись через WASAPI ({_recordingFormat}). Максимальная длительность — {MaxRecordingSeconds} секунд.";
             _recordingTimer.Start();
         }
         catch (Exception ex)
@@ -318,22 +320,14 @@ public partial class MainWindow : Window
         {
             if (_audioBuffer is not null)
             {
-                var remaining = MaxRecordingBytes - (int)_audioBuffer.Length;
+                var remaining = _maxRawRecordingBytes - (int)_audioBuffer.Length;
                 var count = Math.Min(e.BytesRecorded, Math.Max(0, remaining));
                 if (count > 0)
                     _audioBuffer.Write(e.Buffer, 0, count);
             }
         }
 
-        var peak = 0;
-        for (var index = 0; index + 1 < e.BytesRecorded; index += 2)
-        {
-            var sample = Math.Abs((int)BitConverter.ToInt16(e.Buffer, index));
-            if (sample > peak)
-                peak = sample;
-        }
-
-        var level = Math.Min(100, peak * 100.0 / short.MaxValue);
+        var level = CalculateInputLevel(e.Buffer, e.BytesRecorded, _recordingFormat);
         Dispatcher.BeginInvoke(new Action(() =>
         {
             LevelProgressBar.Value = level;
@@ -369,6 +363,18 @@ public partial class MainWindow : Window
             StatusTextBlock.Text = $"Ошибка записи: {recordingError.Message}";
             return;
         }
+        try
+        {
+            if (_recordingFormat is null)
+                throw new InvalidOperationException("Не удалось определить формат аудиопотока микрофона.");
+            audioBytes = ConvertToPcm16Mono16k(audioBytes, _recordingFormat);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Не удалось обработать звук микрофона: {ex.Message}";
+            return;
+        }
+
         if (audioBytes.Length < SampleRate * sizeof(short) / 4)
         {
             StatusTextBlock.Text = "Получена слишком короткая запись. Проверьте микрофон и попробуйте ещё раз.";
@@ -481,14 +487,73 @@ public partial class MainWindow : Window
 
     private static double ToMegabytes(long bytes) => bytes / 1024.0 / 1024.0;
 
+    private static double CalculateInputLevel(byte[] buffer, int bytesRecorded, WaveFormat? format)
+    {
+        if (format is null || bytesRecorded <= 0)
+            return 0;
+        try
+        {
+            using var stream = new RawSourceWaveStream(
+                new MemoryStream(buffer, 0, bytesRecorded, writable: false), format);
+            ISampleProvider samples = stream.ToSampleProvider();
+            if (samples.WaveFormat.Channels > 1)
+                samples = samples.ToMono();
+            var values = new float[2048];
+            var peak = 0.0f;
+            int read;
+            while ((read = samples.Read(values, 0, values.Length)) > 0)
+                for (var i = 0; i < read; i++)
+                    peak = Math.Max(peak, Math.Abs(values[i]));
+            return Math.Min(100, peak * 100.0);
+        }
+        catch { return 0; }
+    }
+
+    private static byte[] ConvertToPcm16Mono16k(byte[] rawAudio, WaveFormat sourceFormat)
+    {
+        using var rawStream = new RawSourceWaveStream(
+            new MemoryStream(rawAudio, writable: false), sourceFormat);
+        ISampleProvider samples = rawStream.ToSampleProvider();
+        if (samples.WaveFormat.Channels > 1)
+            samples = samples.ToMono();
+        if (samples.WaveFormat.SampleRate != SampleRate)
+            samples = new WdlResamplingSampleProvider(samples, SampleRate);
+        using var output = new MemoryStream();
+        var floatBuffer = new float[4096];
+        int read;
+        while ((read = samples.Read(floatBuffer, 0, floatBuffer.Length)) > 0)
+        {
+            for (var i = 0; i < read; i++)
+            {
+                var value = (short)Math.Clamp((int)Math.Round(floatBuffer[i] * short.MaxValue),
+                    short.MinValue, short.MaxValue);
+                output.WriteByte((byte)(value & 0xFF));
+                output.WriteByte((byte)((value >> 8) & 0xFF));
+            }
+        }
+        return output.ToArray();
+    }
+
     private void CleanupCapture()
     {
-        if (_capture is null)
-            return;
-        _capture.DataAvailable -= Capture_DataAvailable;
-        _capture.RecordingStopped -= Capture_RecordingStopped;
-        _capture.Dispose();
-        _capture = null;
+        if (_capture is not null)
+        {
+            _capture.DataAvailable -= Capture_DataAvailable;
+            _capture.RecordingStopped -= Capture_RecordingStopped;
+            _capture.Dispose();
+            _capture = null;
+        }
+        _captureDevice?.Dispose();
+        _captureDevice = null;
+        _recordingFormat = null;
+        _maxRawRecordingBytes = 0;
+    }
+
+    private void CopyStatus_Click(object sender, RoutedEventArgs e)
+    {
+        var message = StatusTextBlock.Text;
+        if (!string.IsNullOrWhiteSpace(message))
+            Clipboard.SetText(message);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -512,7 +577,7 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private sealed record MicrophoneDevice(int DeviceNumber, string Name);
+    private sealed record MicrophoneDevice(string DeviceId, string Name);
     private sealed record ModelDownloadFile(string Name, string Url, long MinimumBytes);
     private readonly record struct ModelFiles(string Tokens, string Encoder, string Decoder, string Joiner);
 }
