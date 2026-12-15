@@ -231,6 +231,7 @@ public partial class MainWindow : Window
 
         DownloadModelButton.IsEnabled = true;
         DownloadModelButton.Content = "Отменить загрузку";
+        ModelComboBox.IsEnabled = false;
         ModelProgressBar.Value = 0;
         ModelProgressBar.IsIndeterminate = false;
 
@@ -245,6 +246,8 @@ public partial class MainWindow : Window
             await DownloadFileAsync(
                 new ModelDownloadFile("архив модели", model.ArchiveUrl, 1_000_000),
                 archivePath, progress, cancellation.Token);
+            if (new FileInfo(archivePath).Length < 1_000_000)
+                throw new InvalidDataException("Скачанный архив слишком мал и не похож на полный архив модели.");
 
             cancellation.Token.ThrowIfCancellationRequested();
             StatusTextBlock.Text = "Распаковка архива Sherpa-ONNX...";
@@ -321,6 +324,7 @@ public partial class MainWindow : Window
 
             _downloadCancellation = null;
             cancellation.Dispose();
+            ModelComboBox.IsEnabled = true;
             ModelProgressBar.IsIndeterminate = false;
             ModelProgressBar.Value = 0;
             UpdateModelUi();
