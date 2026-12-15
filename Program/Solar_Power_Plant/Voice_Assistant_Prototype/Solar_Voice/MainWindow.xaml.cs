@@ -665,6 +665,7 @@ public partial class MainWindow : Window
 
     private sealed class RecordingSettings
     {
+        public RecordingSettings() { }
         public RecordingMode Mode { get; set; } = RecordingMode.Manual;
         public int DurationSeconds { get; set; } = 60;
         public int SilenceSeconds { get; set; } = 2;
