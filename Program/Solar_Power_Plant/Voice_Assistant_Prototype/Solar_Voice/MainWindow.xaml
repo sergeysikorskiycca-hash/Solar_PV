@@ -82,6 +82,8 @@
                 <TextBox x:Name="RecordingDurationTextBox" Width="48" Text="60" VerticalContentAlignment="Center"/>
                 <TextBlock Text="Пауза, сек:" VerticalAlignment="Center" Margin="12,0,5,0"/>
                 <TextBox x:Name="SilenceDurationTextBox" Width="42" Text="2" VerticalContentAlignment="Center"/>
+                <TextBlock Text="Порог тишины, %:" VerticalAlignment="Center" Margin="12,0,5,0"/>
+                <TextBox x:Name="SilenceSensitivityTextBox" Width="38" Text="3" VerticalContentAlignment="Center"/>
             </WrapPanel>
             <StackPanel Orientation="Horizontal">
                 <Button x:Name="StartRecordingButton" Content="Начать запись"
