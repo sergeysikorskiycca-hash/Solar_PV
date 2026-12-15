@@ -74,7 +74,7 @@
                 <TextBlock Text="Режим записи:" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <ComboBox x:Name="RecordingModeComboBox" Width="190" 
                           SelectionChanged="RecordingModeComboBox_SelectionChanged">
-                    <ComboBoxItem Content="До ручной остановки"/>
+                    <ComboBoxItem Content="Вручную (до 10 минут)"/>
                     <ComboBoxItem Content="По времени"/>
                     <ComboBoxItem Content="По паузе (тишине)"/>
                 </ComboBox>
