@@ -1,9 +1,9 @@
 param([Parameter(Mandatory=$true)][string]$ConfigBase64)
 $ErrorActionPreference = 'Stop'
-if ([string]::IsNullOrWhiteSpace($cfg.AppName)) { $cfg | Add-Member -NotePropertyName AppName -NotePropertyValue 'My Application' -Force }
+$cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ConfigBase64)) | ConvertFrom-Json
+if ([string]::IsNullOrWhiteSpace($cfg.AppName)) { $cfg | Add-Member -NotePropertyName AppName -NotePropertyValue 'Моя программа' -Force }
 try { $Host.UI.RawUI.WindowTitle = ($cfg.AppName + ' — процесс обновления') } catch { }
 $script:UpdateSucceeded = $false
-$cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ConfigBase64)) | ConvertFrom-Json
 $stage = Join-Path $cfg.UpdaterRoot 'Stage'
 $backupReady = $false
 $installModified = $false
@@ -21,7 +21,7 @@ function Write-Log([string]$Message) {
 function Set-Step([string]$Message, [int]$Percent) {
     $script:step = $Message
     Write-Log $Message
-    Write-Progress -Activity 'Обновление ' + $cfg.AppName -Status $Message -PercentComplete $Percent
+    Write-Progress -Activity ($cfg.AppName + ' — обновление') -Status $Message -PercentComplete $Percent
 }
 function Copy-Payload([string]$Source, [string]$Destination) {
     New-Item -ItemType Directory -Force -Path $Destination | Out-Null
@@ -178,8 +178,8 @@ finally {
 if ($script:UpdateSucceeded) {
     Write-Host ''
     Write-Host '============================================================' -ForegroundColor Green
-    Write-Host '       ОБНОВЛЕНИЕ SOLAR VOICE УСПЕШНО ЗАВЕРШЕНО' -ForegroundColor Green
-    Write-Host '       Пользовательская папка Data сохранена.' -ForegroundColor Green
+    Write-Host '       ОБНОВЛЕНИЕ УСПЕШНО ЗАВЕРШЕНО' -ForegroundColor Green
+    Write-Host '       Папка Data сохранена.' -ForegroundColor Green
     Write-Host '============================================================' -ForegroundColor Green
     Write-Host 'Окно PowerShell закроется автоматически.'
 } else {
