@@ -181,6 +181,8 @@ if ($script:UpdateSucceeded) {
     Write-Host '       Пользовательская папка Data сохранена.' -ForegroundColor Green
     Write-Host '============================================================' -ForegroundColor Green
     Write-Host 'Окно PowerShell закроется автоматически.'
+    # Явно завершаем powershell.exe с кодом успеха: одного сообщения недостаточно.
+    exit 0
 } else {
     Write-Host ''
     Write-Host 'ОБНОВЛЕНИЕ НЕ ПОДТВЕРЖДЕНО. Окно оставлено открытым для диагностики.' -ForegroundColor Red
