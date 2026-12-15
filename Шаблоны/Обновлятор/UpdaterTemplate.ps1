@@ -146,7 +146,7 @@ try {
     if ($newProcess.HasExited) { throw 'Новая версия завершилась сразу после подтверждения.' }
     Write-Log "{{APP_NAME}} $($cfg.TargetVersion) успешно обновлена. Data сохранён."
     $script:UpdateSucceeded = $true
-    Write-Progress -Activity 'Обновление ' + $cfg.AppName -Completed
+    Write-Progress -Activity ($cfg.AppName + ' — обновление') -Completed
 }
 catch {
     Write-Log ("ОШИБКА на этапе '$step': " + ($_ | Out-String))
