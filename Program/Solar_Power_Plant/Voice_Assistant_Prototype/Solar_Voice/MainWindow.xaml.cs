@@ -249,6 +249,7 @@ public partial class MainWindow : Window
     {
         RecordingDurationTextBox.IsEnabled = RecordingModeComboBox.SelectedIndex == 1;
         SilenceDurationTextBox.IsEnabled = RecordingModeComboBox.SelectedIndex == 2;
+        SilenceSensitivityTextBox.IsEnabled = RecordingModeComboBox.SelectedIndex == 2;
     }
 
     private string RecordingSettingsPath => Path.Combine(UpdaterService.DataDirectory, "Voice", "recording-settings.json");
