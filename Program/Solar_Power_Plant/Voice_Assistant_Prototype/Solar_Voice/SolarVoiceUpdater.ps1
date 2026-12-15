@@ -83,6 +83,7 @@ try {
             $rollbackProcess.Refresh()
             if ($rollbackProcess.HasExited) { throw 'Восстановленная версия завершилась сразу после запуска.' }
             Write-Log 'Откат выполнен. Папка Data сохранена.'
+            $script:UpdateSucceeded = $true
             exit 0
         } catch {
             Write-Log ("Откат не удался: " + ($_ | Out-String))
@@ -179,12 +180,11 @@ if ($script:UpdateSucceeded) {
     Write-Host '       ОБНОВЛЕНИЕ SOLAR VOICE УСПЕШНО ЗАВЕРШЕНО' -ForegroundColor Green
     Write-Host '       Пользовательская папка Data сохранена.' -ForegroundColor Green
     Write-Host '============================================================' -ForegroundColor Green
-    Write-Host 'Для закрытия окна нажмите Enter. Журнал:'
-    Write-Host $cfg.LogPath
+    Write-Host 'Окно PowerShell закроется автоматически.'
 } else {
     Write-Host ''
-    Write-Host 'ОБНОВЛЕНИЕ НЕ ЗАВЕРШЕНО. Окно оставлено открытым для диагностики.' -ForegroundColor Red
+    Write-Host 'ОБНОВЛЕНИЕ НЕ ПОДТВЕРЖДЕНО. Окно оставлено открытым для диагностики.' -ForegroundColor Red
     if ($cfg -and $cfg.LogPath) { Write-Host "Журнал: $($cfg.LogPath)" }
     Write-Host 'Выделите нужный текст мышью и скопируйте его через меню окна.'
+    try { Read-Host 'Нажмите Enter, чтобы закрыть окно PowerShell' | Out-Null } catch { }
 }
-try { Read-Host 'Нажмите Enter, чтобы закрыть окно PowerShell' | Out-Null } catch { }
