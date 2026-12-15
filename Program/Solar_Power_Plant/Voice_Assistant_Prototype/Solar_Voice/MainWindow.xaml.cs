@@ -73,6 +73,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        InitializeDemoMode();
         UpdaterService.ConfirmSuccessfulStartup();
     }
 
@@ -737,6 +738,8 @@ public partial class MainWindow : Window
             TranscriptTextBox.Text = string.IsNullOrWhiteSpace(recognizedText)
                 ? "Речь не распознана. Попробуйте говорить ближе к микрофону и без фонового шума."
                 : recognizedText;
+            if (!string.IsNullOrWhiteSpace(recognizedText))
+                ProcessDemoCommand(recognizedText);
             MetricsTextBlock.Text =
                 $"Время распознавания с загрузкой модели: {stopwatch.Elapsed.TotalSeconds:0.00} с. " +
                 $"Рабочая память до/после: {ToMegabytes(memoryBefore):0} / {ToMegabytes(memoryAfter):0} МБ. " +
@@ -835,6 +838,7 @@ public partial class MainWindow : Window
             // Closing the test utility must not be blocked by a capture shutdown error.
         }
         CleanupCapture();
+        DisposeDemoSpeech();
         lock (_audioLock)
         {
             _recordingStream?.Dispose();
