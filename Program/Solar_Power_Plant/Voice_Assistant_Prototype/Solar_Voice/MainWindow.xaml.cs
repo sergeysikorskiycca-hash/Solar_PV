@@ -38,7 +38,8 @@ public partial class MainWindow : Window
     private WaveFormat? _recordingFormat;
     private int _maxRawRecordingBytes;
     private readonly DispatcherTimer _recordingTimer;
-    private MemoryStream? _audioBuffer;
+    private FileStream? _recordingStream;
+    private string? _recordingFilePath;
     private WasapiCapture? _capture;
     private Stopwatch? _recordingClock;
     private CancellationTokenSource? _downloadCancellation;
@@ -291,8 +292,12 @@ public partial class MainWindow : Window
             SaveRecordingSettings();
             lock (_audioLock)
             {
-                _audioBuffer?.Dispose();
-                _audioBuffer = new MemoryStream(4 * 1024 * 1024);
+                _recordingStream?.Dispose();
+                var recordingDirectory = Path.Combine(UpdaterService.DataDirectory, "Voice", "Recordings");
+                Directory.CreateDirectory(recordingDirectory);
+                _recordingFilePath = Path.Combine(recordingDirectory, "capture-" + Guid.NewGuid().ToString("N") + ".pcm");
+                _recordingStream = new FileStream(_recordingFilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read,
+                    65536, FileOptions.SequentialScan);
             }
 
             using var enumerator = new MMDeviceEnumerator();
@@ -353,8 +358,10 @@ public partial class MainWindow : Window
             CleanupCapture();
             lock (_audioLock)
             {
-                _audioBuffer?.Dispose();
-                _audioBuffer = null;
+                _recordingStream?.Dispose();
+                _recordingStream = null;
+                try { if (_recordingFilePath is not null && File.Exists(_recordingFilePath)) File.Delete(_recordingFilePath); } catch { }
+                _recordingFilePath = null;
             }
             StartRecordingButton.IsEnabled = true;
             StopRecordingButton.IsEnabled = false;
@@ -396,12 +403,12 @@ public partial class MainWindow : Window
     {
         lock (_audioLock)
         {
-            if (_audioBuffer is not null)
+            if (_recordingStream is not null)
             {
-                var remaining = _maxRawRecordingBytes - (int)_audioBuffer.Length;
+                var remaining = _maxRawRecordingBytes - (int)_recordingStream.Length;
                 var count = Math.Min(e.BytesRecorded, Math.Max(0, remaining));
                 if (count > 0)
-                    _audioBuffer.Write(e.Buffer, 0, count);
+                    _recordingStream.Write(e.Buffer, 0, count);
             }
         }
 
@@ -433,9 +440,18 @@ public partial class MainWindow : Window
         byte[] audioBytes;
         lock (_audioLock)
         {
-            audioBytes = _audioBuffer?.ToArray() ?? Array.Empty<byte>();
-            _audioBuffer?.Dispose();
-            _audioBuffer = null;
+            _recordingStream?.Flush();
+            _recordingStream?.Dispose();
+            _recordingStream = null;
+            audioBytes = _recordingFilePath is not null && File.Exists(_recordingFilePath)
+                ? File.ReadAllBytes(_recordingFilePath) : Array.Empty<byte>();
+            try
+            {
+                if (_recordingFilePath is not null && File.Exists(_recordingFilePath))
+                    File.Delete(_recordingFilePath);
+            }
+            catch { }
+            _recordingFilePath = null;
         }
 
         StartRecordingButton.IsEnabled = true;
@@ -655,8 +671,10 @@ public partial class MainWindow : Window
         CleanupCapture();
         lock (_audioLock)
         {
-            _audioBuffer?.Dispose();
-            _audioBuffer = null;
+            _recordingStream?.Dispose();
+            _recordingStream = null;
+            try { if (_recordingFilePath is not null && File.Exists(_recordingFilePath)) File.Delete(_recordingFilePath); } catch { }
+            _recordingFilePath = null;
         }
         base.OnClosed(e);
     }
