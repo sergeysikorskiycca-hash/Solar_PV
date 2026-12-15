@@ -226,6 +226,9 @@ internal sealed class DemoStationSimulator
             case DemoIntent.Repeat:
                 response = _lastResponse;
                 break;
+            case DemoIntent.Help:
+                response = "Я понимаю вопросы о мощности, напряжении, токе, температуре и состоянии станции. Можно задавать уточнения: «а вторая?», «а вместе?», «а ток?». Новые фразы можно обучать внизу демонстрационного блока.";
+                break;
             case DemoIntent.Greeting:
                 response = "Здравствуйте! Я Solar Voice. Могу рассказать о выработке, параметрах и состоянии виртуальной солнечной станции.";
                 break;
@@ -365,9 +368,10 @@ internal sealed class DemoCommandInterpreter
 
         var first = Has(command, "перв", "одна", "один", "номер один", "строка 1");
         var second = Has(command, "втор", "две", "два", "номер два", "строка 2");
-        var total = Has(command, "вместе", "общ", "суммар", "итог", "обе", "всего", "станц");
-        var asksPower = Has(command, "мощност", "выработ", "генер", "ватт", "дает", "дает", "производ") ||
+        var total = Has(command, "вместе", "общ", "суммар", "итог", "обе", "всего");
+        var asksPower = Has(command, "мощност", "выработ", "генер", "ватт", "дает", "даёт", "производ") ||
                         (Has(command, "сколько", "что там") && Has(command, "солнеч", "панел", "строк", "вырабатывает"));
+        if (asksPower && Has(command, "станц")) total = true;
 
         if (asksPower || first || second || total)
         {
