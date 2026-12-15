@@ -67,6 +67,10 @@ public partial class MainWindow : Window
         InitializeModelSelection();
         UpdateModelUi();
         RefreshMicrophones();
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
         UpdaterService.ConfirmSuccessfulStartup();
     }
 
