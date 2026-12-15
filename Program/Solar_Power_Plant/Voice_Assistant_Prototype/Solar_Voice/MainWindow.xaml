@@ -56,9 +56,11 @@
         <StackPanel Grid.Row="3" Margin="0,0,0,14">
             <TextBlock Text="Русская модель распознавания"
                        FontWeight="SemiBold" Margin="0,0,0,5"/>
+            <ComboBox x:Name="ModelComboBox" Height="32" Margin="0,0,0,7"
+                      SelectionChanged="ModelComboBox_SelectionChanged"/>
             <DockPanel>
                 <Button x:Name="DownloadModelButton" DockPanel.Dock="Right"
-                        Content="Скачать русскую модель" Padding="14,5"
+                        Content="Загрузить выбранную" Padding="14,5"
                         Margin="8,0,0,0" Click="DownloadModel_Click"/>
                 <TextBox x:Name="ModelFolderTextBox" Height="30" IsReadOnly="True"
                          VerticalContentAlignment="Center" TextWrapping="NoWrap"/>
