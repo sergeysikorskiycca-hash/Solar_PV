@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
     private const int SampleRate = 16_000;
     private const int MaxRecordingSeconds = 600;
+    private const float SilenceThresholdPercent = 2.5f;
     private const string ModelName = "sherpa-onnx-small-zipformer-ru-2024-09-18";
 
     private static readonly HttpClient ModelHttpClient = new()
@@ -30,6 +31,8 @@ public partial class MainWindow : Window
     ];
 
     private readonly object _audioLock = new();
+    private RecordingSettings _recordingSettings = new();
+    private DateTime _lastVoiceActivityUtc = DateTime.UtcNow;
     private MMDevice? _captureDevice;
     private WaveFormat? _recordingFormat;
     private int _maxRawRecordingBytes;
@@ -46,6 +49,12 @@ public partial class MainWindow : Window
         InitializeComponent();
         _recordingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _recordingTimer.Tick += RecordingTimer_Tick;
+
+        LoadRecordingSettings();
+        RecordingModeComboBox.SelectedIndex = (int)_recordingSettings.Mode;
+        RecordingDurationTextBox.Text = _recordingSettings.DurationSeconds.ToString();
+        SilenceDurationTextBox.Text = _recordingSettings.SilenceSeconds.ToString();
+        UpdateRecordingSettingsControls();
 
         _modelDirectory = GetModelDirectory();
         ModelFolderTextBox.Text = _modelDirectory;
@@ -228,6 +237,46 @@ public partial class MainWindow : Window
         progress.Report(100);
     }
 
+    private void RecordingModeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (RecordingModeComboBox is not null) UpdateRecordingSettingsControls();
+    }
+
+    private void UpdateRecordingSettingsControls()
+    {
+        RecordingDurationTextBox.IsEnabled = RecordingModeComboBox.SelectedIndex == 1;
+        SilenceDurationTextBox.IsEnabled = RecordingModeComboBox.SelectedIndex == 2;
+    }
+
+    private string RecordingSettingsPath => Path.Combine(UpdaterService.DataDirectory, "Voice", "recording-settings.json");
+
+    private void LoadRecordingSettings()
+    {
+        try
+        {
+            if (File.Exists(RecordingSettingsPath))
+                _recordingSettings = System.Text.Json.JsonSerializer.Deserialize<RecordingSettings>(File.ReadAllText(RecordingSettingsPath)) ?? new();
+        }
+        catch { _recordingSettings = new(); }
+        _recordingSettings.Mode = Enum.IsDefined(_recordingSettings.Mode) ? _recordingSettings.Mode : RecordingMode.Manual;
+        _recordingSettings.DurationSeconds = Math.Clamp(_recordingSettings.DurationSeconds, 5, 300);
+        _recordingSettings.SilenceSeconds = Math.Clamp(_recordingSettings.SilenceSeconds, 1, 10);
+    }
+
+    private void SaveRecordingSettings()
+    {
+        _recordingSettings.Mode = (RecordingMode)Math.Clamp(RecordingModeComboBox.SelectedIndex, 0, 2);
+        if (int.TryParse(RecordingDurationTextBox.Text, out var duration))
+            _recordingSettings.DurationSeconds = Math.Clamp(duration, 5, 300);
+        if (int.TryParse(SilenceDurationTextBox.Text, out var silence))
+            _recordingSettings.SilenceSeconds = Math.Clamp(silence, 1, 10);
+        Directory.CreateDirectory(Path.GetDirectoryName(RecordingSettingsPath)!);
+        File.WriteAllText(RecordingSettingsPath, System.Text.Json.JsonSerializer.Serialize(_recordingSettings,
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        RecordingDurationTextBox.Text = _recordingSettings.DurationSeconds.ToString();
+        SilenceDurationTextBox.Text = _recordingSettings.SilenceSeconds.ToString();
+    }
+
     private void StartRecording_Click(object sender, RoutedEventArgs e)
     {
         if (MicrophoneComboBox.SelectedValue is not string deviceId || string.IsNullOrWhiteSpace(deviceId))
@@ -238,6 +287,7 @@ public partial class MainWindow : Window
 
         try
         {
+            SaveRecordingSettings();
             lock (_audioLock)
             {
                 _audioBuffer?.Dispose();
@@ -249,6 +299,7 @@ public partial class MainWindow : Window
             _capture = new WasapiCapture(_captureDevice);
             _recordingFormat = _capture.WaveFormat;
             _maxRawRecordingBytes = checked(_recordingFormat.AverageBytesPerSecond * MaxRecordingSeconds);
+            _lastVoiceActivityUtc = DateTime.UtcNow;
             _stopRequested = false;
             _recordingClock = Stopwatch.StartNew();
             _capture.DataAvailable += Capture_DataAvailable;
@@ -263,7 +314,12 @@ public partial class MainWindow : Window
             RecordingTimeText.Text = "00:00";
             TranscriptTextBox.Clear();
             MetricsTextBlock.Text = string.Empty;
-            StatusTextBlock.Text = $"Идёт запись через WASAPI ({_recordingFormat}). Максимальная длительность — {MaxRecordingSeconds} секунд.";
+            StatusTextBlock.Text = _recordingSettings.Mode switch
+            {
+                RecordingMode.Manual => "Идёт запись до ручной остановки. Защитный предел — 10 минут.",
+                RecordingMode.Timed => $"Идёт запись. Автоматическая остановка через {_recordingSettings.DurationSeconds} секунд.",
+                _ => $"Идёт запись. Автоматическая остановка после {_recordingSettings.SilenceSeconds} секунд тишины."
+            };
             _recordingTimer.Start();
         }
         catch (Exception ex)
@@ -314,6 +370,23 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = "Достигнут защитный предел записи 10 минут.";
             StopRecording();
+            return;
+        }
+        if (_recordingSettings.Mode == RecordingMode.Timed && elapsed.TotalSeconds >= _recordingSettings.DurationSeconds)
+        {
+            StatusTextBlock.Text = "Заданное время записи истекло.";
+            StopRecording();
+            return;
+        }
+        if (_recordingSettings.Mode == RecordingMode.Silence)
+        {
+            var silence = DateTime.UtcNow - _lastVoiceActivityUtc;
+            if (silence.TotalSeconds >= _recordingSettings.SilenceSeconds)
+            {
+                StatusTextBlock.Text = $"Обнаружена пауза {_recordingSettings.SilenceSeconds} сек. Начинается распознавание.";
+                StopRecording();
+            }
+            else RecordingTimeText.Text += $" · тишина {silence.TotalSeconds:0.0} с";
         }
     }
 
@@ -331,6 +404,7 @@ public partial class MainWindow : Window
         }
 
         var level = CalculateInputLevel(e.Buffer, e.BytesRecorded, _recordingFormat);
+        if (level >= SilenceThresholdPercent) _lastVoiceActivityUtc = DateTime.UtcNow;
         Dispatcher.BeginInvoke(new Action(() =>
         {
             LevelProgressBar.Value = level;
@@ -579,6 +653,15 @@ public partial class MainWindow : Window
             _audioBuffer = null;
         }
         base.OnClosed(e);
+    }
+
+    private enum RecordingMode { Manual = 0, Timed = 1, Silence = 2 }
+
+    private sealed class RecordingSettings
+    {
+        public RecordingMode Mode { get; set; } = RecordingMode.Manual;
+        public int DurationSeconds { get; set; } = 60;
+        public int SilenceSeconds { get; set; } = 2;
     }
 
     private sealed record MicrophoneDevice(string DeviceId, string Name);
