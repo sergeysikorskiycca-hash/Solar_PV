@@ -14,19 +14,23 @@ public partial class MainWindow : Window
 {
     private const int SampleRate = 16_000;
     private const int MaxRecordingSeconds = 600;
-    private const string ModelName = "sherpa-onnx-small-zipformer-ru-2024-09-18";
 
     private static readonly HttpClient ModelHttpClient = new()
     {
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    private static readonly ModelDownloadFile[] ModelDownloadFiles =
+    // Official Sherpa-ONNX Russian transducer archives. Each model has its own folder.
+    private static readonly ModelDefinition[] AvailableModels =
     [
-        new("tokens.txt", "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main/lang/tokens.txt", 1_024),
-        new("encoder.int8.onnx", "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main/am/encoder.int8.onnx", 5 * 1024 * 1024),
-        new("decoder.onnx", "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main/am/decoder.onnx", 100 * 1024),
-        new("joiner.int8.onnx", "https://huggingface.co/alphacep/vosk-model-small-ru/resolve/main/am/joiner.int8.onnx", 50 * 1024)
+        new(
+            "sherpa-onnx-small-zipformer-ru-2024-09-18",
+            "Русская компактная (Small Zipformer, 2024)",
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-small-zipformer-ru-2024-09-18.tar.bz2"),
+        new(
+            "sherpa-onnx-zipformer-ru-2024-09-18",
+            "Русская большая (Zipformer, 2024)",
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ru-2024-09-18.tar.bz2")
     ];
 
     private readonly object _audioLock = new();
@@ -44,6 +48,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _downloadCancellation;
     private string? _modelDirectory;
     private bool _stopRequested;
+    private bool _initializingModelSelection;
 
     public MainWindow()
     {
@@ -59,15 +64,68 @@ public partial class MainWindow : Window
         SilenceSensitivityTextBox.Text = _recordingSettings.SilenceThresholdPercent.ToString();
         UpdateRecordingSettingsControls();
 
-        _modelDirectory = GetModelDirectory();
-        ModelFolderTextBox.Text = _modelDirectory;
+        InitializeModelSelection();
         UpdateModelUi();
         RefreshMicrophones();
         UpdaterService.ConfirmSuccessfulStartup();
     }
 
-    private static string GetModelDirectory() =>
-        Path.Combine(UpdaterService.DataDirectory, "Voice", "Models", ModelName);
+    private static string ModelsRootDirectory =>
+        Path.Combine(UpdaterService.DataDirectory, "Voice", "Models");
+
+    private static string SelectedModelPath =>
+        Path.Combine(UpdaterService.DataDirectory, "Voice", "selected-model.txt");
+
+    private static string GetModelDirectory(ModelDefinition model) =>
+        Path.Combine(ModelsRootDirectory, model.Id);
+
+    private void InitializeModelSelection()
+    {
+        _initializingModelSelection = true;
+        try
+        {
+            Directory.CreateDirectory(ModelsRootDirectory);
+            var savedId = File.Exists(SelectedModelPath)
+                ? File.ReadAllText(SelectedModelPath).Trim()
+                : string.Empty;
+            ModelComboBox.ItemsSource = AvailableModels;
+            ModelComboBox.DisplayMemberPath = nameof(ModelDefinition.Name);
+            ModelComboBox.SelectedValuePath = nameof(ModelDefinition.Id);
+            ModelComboBox.SelectedValue = AvailableModels.Any(model => model.Id == savedId)
+                ? savedId
+                : AvailableModels[0].Id;
+            var selected = ModelComboBox.SelectedItem as ModelDefinition ?? AvailableModels[0];
+            _modelDirectory = GetModelDirectory(selected);
+            ModelFolderTextBox.Text = _modelDirectory;
+            SaveSelectedModel(selected.Id);
+        }
+        finally
+        {
+            _initializingModelSelection = false;
+        }
+    }
+
+    private static void SaveSelectedModel(string modelId)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SelectedModelPath)!);
+        File.WriteAllText(SelectedModelPath, modelId);
+    }
+
+    private void ModelComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_initializingModelSelection || ModelComboBox.SelectedItem is not ModelDefinition model)
+            return;
+        if (_downloadCancellation is not null)
+        {
+            StatusTextBlock.Text = "Дождитесь завершения загрузки модели, прежде чем переключать выбор.";
+            return;
+        }
+
+        _modelDirectory = GetModelDirectory(model);
+        ModelFolderTextBox.Text = _modelDirectory;
+        SaveSelectedModel(model.Id);
+        UpdateModelUi();
+    }
 
     private void Update_Click(object sender, RoutedEventArgs e)
     {
@@ -83,12 +141,25 @@ public partial class MainWindow : Window
 
     private void UpdateModelUi()
     {
+        var selected = ModelComboBox.SelectedItem as ModelDefinition;
         var installed = TryValidateModel(out _, out _);
-        DownloadModelButton.IsEnabled = !installed && _downloadCancellation is null;
-        DownloadModelButton.Content = installed ? "Модель установлена" : "Скачать русскую модель";
-        ModelStatusTextBlock.Text = installed
-            ? "Русская модель готова. Распознавание будет выполняться локально."
-            : "Модель ещё не установлена. Для первого распознавания скачайте её из программы.";
+        DownloadModelButton.IsEnabled = !installed || _downloadCancellation is not null;
+        if (_downloadCancellation is null)
+        {
+            DownloadModelButton.IsEnabled = !installed;
+            DownloadModelButton.Content = installed ? "Модель установлена" : "Загрузить выбранную";
+        }
+        else
+        {
+            DownloadModelButton.IsEnabled = true;
+            DownloadModelButton.Content = "Отменить загрузку";
+        }
+
+        ModelStatusTextBlock.Text = selected is null
+            ? "Выберите модель распознавания."
+            : installed
+                ? $"{selected.Name} установлена. Можно переключиться на другую установленную модель."
+                : $"{selected.Name} ещё не установлена. Загрузите её — остальные модели останутся на компьютере.";
     }
 
     private void RefreshMicrophones_Click(object sender, RoutedEventArgs e) => RefreshMicrophones();
@@ -131,10 +202,32 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ModelComboBox.SelectedItem is not ModelDefinition model)
+        {
+            StatusTextBlock.Text = "Сначала выберите модель из списка.";
+            return;
+        }
+
+        var modelDirectory = GetModelDirectory(model);
+        if (TryValidateModelDirectory(modelDirectory, out _, out _))
+        {
+            _modelDirectory = modelDirectory;
+            UpdateModelUi();
+            StatusTextBlock.Text = "Эта модель уже установлена — повторная загрузка не требуется.";
+            return;
+        }
+        if (Directory.Exists(modelDirectory))
+        {
+            StatusTextBlock.Text = "Папка выбранной модели уже существует, но содержит неполные или повреждённые файлы. Она сохранена без изменений. Удалите или переименуйте её вручную, если хотите повторить установку.";
+            return;
+        }
+
         var cancellation = new CancellationTokenSource();
         _downloadCancellation = cancellation;
-        var modelDirectory = GetModelDirectory();
-        var temporaryDirectory = modelDirectory + ".download-" + Guid.NewGuid().ToString("N");
+        var stagingDirectory = Path.Combine(ModelsRootDirectory, ".install-" + Guid.NewGuid().ToString("N"));
+        var archivePath = Path.Combine(stagingDirectory, "model.tar.bz2");
+        var extractDirectory = Path.Combine(stagingDirectory, "extracted");
+        var readyDirectory = Path.Combine(stagingDirectory, "ready");
 
         DownloadModelButton.IsEnabled = true;
         DownloadModelButton.Content = "Отменить загрузку";
@@ -143,41 +236,72 @@ public partial class MainWindow : Window
 
         try
         {
-            var parentDirectory = Path.GetDirectoryName(modelDirectory)
-                ?? throw new InvalidOperationException("Не удалось определить папку для модели.");
-            Directory.CreateDirectory(parentDirectory);
-            Directory.CreateDirectory(temporaryDirectory);
+            Directory.CreateDirectory(ModelsRootDirectory);
+            Directory.CreateDirectory(stagingDirectory);
+            Directory.CreateDirectory(extractDirectory);
 
-            for (var index = 0; index < ModelDownloadFiles.Length; index++)
+            StatusTextBlock.Text = $"Загрузка архива: {model.Name}.";
+            var progress = new Progress<int>(value => ModelProgressBar.Value = value);
+            await DownloadFileAsync(
+                new ModelDownloadFile("архив модели", model.ArchiveUrl, 1_000_000),
+                archivePath, progress, cancellation.Token);
+
+            cancellation.Token.ThrowIfCancellationRequested();
+            StatusTextBlock.Text = "Распаковка архива Sherpa-ONNX...";
+            var startInfo = new ProcessStartInfo
             {
-                cancellation.Token.ThrowIfCancellationRequested();
-                var file = ModelDownloadFiles[index];
-                StatusTextBlock.Text = $"Загрузка модели: файл {index + 1} из {ModelDownloadFiles.Length} — {file.Name}.";
+                FileName = "tar.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            startInfo.ArgumentList.Add("-xjf");
+            startInfo.ArgumentList.Add(archivePath);
+            startInfo.ArgumentList.Add("-C");
+            startInfo.ArgumentList.Add(extractDirectory);
 
-                var progress = new Progress<int>(value => ModelProgressBar.Value = value);
-                var downloadedPath = Path.Combine(temporaryDirectory, file.Name);
-                await DownloadFileAsync(file, downloadedPath, progress, cancellation.Token);
-
-                var downloadedLength = new FileInfo(downloadedPath).Length;
-                if (downloadedLength < file.MinimumBytes)
-                    throw new InvalidDataException($"Файл {file.Name} загружен не полностью или имеет неверный размер.");
+            using (var extractor = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Не удалось запустить встроенную утилиту tar.exe для распаковки модели."))
+            {
+                var stderrTask = extractor.StandardError.ReadToEndAsync(cancellation.Token);
+                var stdoutTask = extractor.StandardOutput.ReadToEndAsync(cancellation.Token);
+                await extractor.WaitForExitAsync(cancellation.Token);
+                var errorText = await stderrTask;
+                _ = await stdoutTask;
+                if (extractor.ExitCode != 0)
+                    throw new InvalidDataException($"Не удалось распаковать архив модели: {errorText}");
             }
 
-            if (!ValidateModelDirectory(temporaryDirectory, out _, out var validationMessage))
-                throw new InvalidDataException($"Проверка модели не пройдена: {validationMessage}");
+            cancellation.Token.ThrowIfCancellationRequested();
+            var modelSourceDirectory = Directory
+                .EnumerateFiles(extractDirectory, "tokens.txt", SearchOption.AllDirectories)
+                .Select(Path.GetDirectoryName)
+                .FirstOrDefault(directory =>
+                    directory is not null && ValidateModelDirectory(directory, out _, out _));
 
-            // Replace an incomplete previous download only after the new model is fully downloaded and checked.
+            if (modelSourceDirectory is null)
+                throw new InvalidDataException("В архиве не найдены все необходимые файлы модели Sherpa-ONNX.");
+
+            Directory.CreateDirectory(readyDirectory);
+            foreach (var fileName in new[] { "tokens.txt", "encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx" })
+                File.Copy(Path.Combine(modelSourceDirectory, fileName), Path.Combine(readyDirectory, fileName));
+
+            if (!ValidateModelDirectory(readyDirectory, out _, out var validationMessage))
+                throw new InvalidDataException($"Проверка распакованной модели не пройдена: {validationMessage}");
+
+            // Never replace or delete an existing model directory.
             if (Directory.Exists(modelDirectory))
-                Directory.Delete(modelDirectory, recursive: true);
-            Directory.Move(temporaryDirectory, modelDirectory);
+                throw new IOException("Папка модели появилась во время загрузки. Существующие файлы сохранены.");
 
+            Directory.Move(readyDirectory, modelDirectory);
             _modelDirectory = modelDirectory;
             ModelFolderTextBox.Text = modelDirectory;
-            StatusTextBlock.Text = "Русская модель успешно загружена и проверена.";
+            StatusTextBlock.Text = $"Модель «{model.Name}» загружена и проверена. Другие модели сохранены.";
         }
         catch (OperationCanceledException)
         {
-            StatusTextBlock.Text = "Загрузка модели отменена. Незавершённые файлы удалены.";
+            StatusTextBlock.Text = "Загрузка модели отменена. Установленные модели не затронуты.";
         }
         catch (Exception ex)
         {
@@ -187,12 +311,12 @@ public partial class MainWindow : Window
         {
             try
             {
-                if (Directory.Exists(temporaryDirectory))
-                    Directory.Delete(temporaryDirectory, recursive: true);
+                if (Directory.Exists(stagingDirectory))
+                    Directory.Delete(stagingDirectory, recursive: true);
             }
             catch
             {
-                // A temporary folder can be cleaned up on the next launch if Windows keeps a file locked.
+                // A temporary installation folder can be cleaned up on the next launch.
             }
 
             _downloadCancellation = null;
@@ -203,7 +327,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task DownloadFileAsync(
+    private async Task DownloadFileAsync(    private async Task DownloadFileAsync(
         ModelDownloadFile file,
         string destinationPath,
         IProgress<int> progress,
@@ -506,6 +630,9 @@ public partial class MainWindow : Window
     private bool TryValidateModel(out ModelFiles files, out string message) =>
         ValidateModelDirectory(_modelDirectory ?? string.Empty, out files, out message);
 
+    private static bool TryValidateModelDirectory(string directory, out ModelFiles files, out string message) =>
+        ValidateModelDirectory(directory, out files, out message);
+
     private static bool ValidateModelDirectory(string directory, out ModelFiles files, out string message)
     {
         files = default;
@@ -704,6 +831,7 @@ public partial class MainWindow : Window
     }
 
     private sealed record MicrophoneDevice(string DeviceId, string Name);
+    private sealed record ModelDefinition(string Id, string Name, string ArchiveUrl);
     private sealed record ModelDownloadFile(string Name, string Url, long MinimumBytes);
     private readonly record struct ModelFiles(string Tokens, string Encoder, string Decoder, string Joiner);
 }
