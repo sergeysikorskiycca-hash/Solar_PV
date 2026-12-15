@@ -738,13 +738,13 @@ public partial class MainWindow : Window
             TranscriptTextBox.Text = string.IsNullOrWhiteSpace(recognizedText)
                 ? "Речь не распознана. Попробуйте говорить ближе к микрофону и без фонового шума."
                 : recognizedText;
-            if (!string.IsNullOrWhiteSpace(recognizedText))
-                ProcessDemoCommand(recognizedText);
             MetricsTextBlock.Text =
                 $"Время распознавания с загрузкой модели: {stopwatch.Elapsed.TotalSeconds:0.00} с. " +
                 $"Рабочая память до/после: {ToMegabytes(memoryBefore):0} / {ToMegabytes(memoryAfter):0} МБ. " +
                 "Потоков вычисления: 1.";
             StatusTextBlock.Text = "Распознавание завершено. Обработка выполнялась локально.";
+            if (!string.IsNullOrWhiteSpace(recognizedText))
+                ProcessDemoCommand(recognizedText);
         }
         catch (Exception ex)
         {
