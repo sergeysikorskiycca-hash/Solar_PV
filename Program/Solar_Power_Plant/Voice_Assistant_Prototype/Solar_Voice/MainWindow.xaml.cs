@@ -331,7 +331,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task DownloadFileAsync(    private async Task DownloadFileAsync(
+    private async Task DownloadFileAsync(
         ModelDownloadFile file,
         string destinationPath,
         IProgress<int> progress,
