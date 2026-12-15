@@ -197,7 +197,10 @@ internal static class UpdaterService
         var sourceScript = Path.Combine(InstallPath, "SolarVoiceUpdater.ps1");
         if (!File.Exists(sourceScript)) throw new FileNotFoundException("Не найден файл помощника SolarVoiceUpdater.ps1.", sourceScript);
         var helperPath = Path.Combine(UpdaterRoot, "apply-update.ps1");
-        File.Copy(sourceScript, helperPath, true);
+        // Windows PowerShell 5.1 interprets UTF-8 scripts without a BOM using the active ANSI code page.
+        // Read the repository script explicitly as UTF-8 and write the generated helper with a UTF-8 BOM.
+        var scriptText = File.ReadAllText(sourceScript, new UTF8Encoding(false, true));
+        File.WriteAllText(helperPath, scriptText, new UTF8Encoding(true));
         var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(configuration)));
         // WPF-приложение не имеет консоли. UseShellExecute=true заставляет Windows
         // открыть отдельное видимое окно PowerShell, а -NoExit не даст ему исчезнуть
