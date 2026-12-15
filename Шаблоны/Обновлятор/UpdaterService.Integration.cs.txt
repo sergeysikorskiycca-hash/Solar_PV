@@ -56,7 +56,9 @@ private static void StartUpdateHelper(
     // Вариант A: хранить UpdaterTemplate.ps1 как файл рядом с приложением
     // и копировать его в Data/Updater/apply-update.ps1 перед запуском.
     // Для встроенного шаблона используйте File.WriteAllText(helperPath, ScriptText, new UTF8Encoding(true)).
-    File.WriteAllText(helperPath, File.ReadAllText("UpdaterTemplate.ps1"), new UTF8Encoding(true));
+    var templatePath = Path.Combine(AppContext.BaseDirectory, "UpdaterTemplate.ps1");
+    // В .csproj добавьте Content Include="UpdaterTemplate.ps1" CopyToOutputDirectory="PreserveNewest".
+    File.WriteAllText(helperPath, File.ReadAllText(templatePath), new UTF8Encoding(true));
 
     var startInfo = new ProcessStartInfo
     {
