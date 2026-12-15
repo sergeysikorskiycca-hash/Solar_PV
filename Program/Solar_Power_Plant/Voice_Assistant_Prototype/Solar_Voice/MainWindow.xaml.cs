@@ -2,6 +2,8 @@ using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using SherpaOnnx;
+using ICSharpCode.SharpZipLib.BZip2;
+using ICSharpCode.SharpZipLib.Tar;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -255,30 +257,46 @@ public partial class MainWindow : Window
 
             cancellation.Token.ThrowIfCancellationRequested();
             StatusTextBlock.Text = "Распаковка архива Sherpa-ONNX...";
-            var startInfo = new ProcessStartInfo
+            // Extract only the model files we need. This avoids external tar.exe/bzip2
+            // dependencies and prevents archive paths from writing outside the staging folder.
+            var requiredModelFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                FileName = "tar.exe",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
+                "tokens.txt",
+                "encoder.int8.onnx",
+                "decoder.onnx",
+                "joiner.int8.onnx"
             };
-            startInfo.ArgumentList.Add("-xjf");
-            startInfo.ArgumentList.Add(archivePath);
-            startInfo.ArgumentList.Add("-C");
-            startInfo.ArgumentList.Add(extractDirectory);
-
-            using (var extractor = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Не удалось запустить встроенную утилиту tar.exe для распаковки модели."))
+            var extractedModelFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using (var archiveStream = new FileStream(
+                archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
+            await using (var bzipStream = new BZip2InputStream(archiveStream))
+            using (var tarStream = new TarInputStream(bzipStream))
             {
-                var stderrTask = extractor.StandardError.ReadToEndAsync(cancellation.Token);
-                var stdoutTask = extractor.StandardOutput.ReadToEndAsync(cancellation.Token);
-                await extractor.WaitForExitAsync(cancellation.Token);
-                var errorText = await stderrTask;
-                _ = await stdoutTask;
-                if (extractor.ExitCode != 0)
-                    throw new InvalidDataException($"Не удалось распаковать архив модели: {errorText}");
+                TarEntry? entry;
+                while ((entry = tarStream.GetNextEntry()) is not null)
+                {
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    if (entry.IsDirectory)
+                        continue;
+
+                    var fileName = Path.GetFileName(entry.Name.Replace('\\', '/'));
+                    if (!requiredModelFiles.Contains(fileName))
+                        continue;
+                    if (!extractedModelFiles.Add(fileName))
+                        throw new InvalidDataException($"В архиве обнаружен повторяющийся файл модели: {fileName}");
+
+                    var destinationPath = Path.Combine(extractDirectory, fileName);
+                    await using var destination = new FileStream(
+                        destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                        81920, useAsync: true);
+                    await tarStream.CopyToAsync(destination, cancellation.Token);
+                }
             }
+
+            var missingModelFiles = requiredModelFiles.Except(extractedModelFiles, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (missingModelFiles.Length > 0)
+                throw new InvalidDataException(
+                    $"В архиве отсутствуют необходимые файлы модели: {string.Join(", ", missingModelFiles)}");
 
             cancellation.Token.ThrowIfCancellationRequested();
             var modelSourceDirectory = Directory
