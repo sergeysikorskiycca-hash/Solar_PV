@@ -22,17 +22,19 @@ public partial class MainWindow : Window
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    // Official Sherpa-ONNX Russian transducer archives. Each model has its own folder.
+    // T-One is a newer streaming CTC model; Small Zipformer remains as a fallback.
+    private const string LegacyLargeModelId = "sherpa-onnx-zipformer-ru-2024-09-18";
     private static readonly ModelDefinition[] AvailableModels =
     [
         new(
+            "sherpa-onnx-streaming-t-one-russian-2025-09-08",
+            "Русская T-one CTC (2025, потоковая)",
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-t-one-russian-2025-09-08.tar.bz2",
+            IsToneCtc: true),
+        new(
             "sherpa-onnx-small-zipformer-ru-2024-09-18",
             "Русская компактная (Small Zipformer, 2024)",
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-small-zipformer-ru-2024-09-18.tar.bz2"),
-        new(
-            "sherpa-onnx-zipformer-ru-2024-09-18",
-            "Русская большая (Zipformer, 2024)",
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ru-2024-09-18.tar.bz2")
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-small-zipformer-ru-2024-09-18.tar.bz2")
     ];
 
     private readonly object _audioLock = new();
@@ -95,6 +97,19 @@ public partial class MainWindow : Window
             var savedId = File.Exists(SelectedModelPath)
                 ? File.ReadAllText(SelectedModelPath).Trim()
                 : string.Empty;
+
+            // Remove only the obsolete large model folder. User recordings, settings,
+            // learned commands and all other model folders are left untouched.
+            var obsoleteModelDirectory = Path.Combine(ModelsRootDirectory, LegacyLargeModelId);
+            if (Directory.Exists(obsoleteModelDirectory))
+            {
+                try { Directory.Delete(obsoleteModelDirectory, recursive: true); }
+                catch (Exception ex)
+                {
+                    StatusTextBlock.Text = $"Не удалось удалить старую большую модель: {ex.Message}";
+                }
+            }
+
             ModelComboBox.ItemsSource = AvailableModels;
             ModelComboBox.DisplayMemberPath = nameof(ModelDefinition.Name);
             ModelComboBox.SelectedValuePath = nameof(ModelDefinition.Id);
@@ -260,13 +275,12 @@ public partial class MainWindow : Window
             StatusTextBlock.Text = "Распаковка архива Sherpa-ONNX...";
             // Extract only the model files we need. This avoids external tar.exe/bzip2
             // dependencies and prevents archive paths from writing outside the staging folder.
-            var requiredModelFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "tokens.txt",
-                "encoder.int8.onnx",
-                "decoder.onnx",
-                "joiner.int8.onnx"
-            };
+            var requiredModelFiles = model.IsToneCtc
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tokens.txt", "model.onnx" }
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "tokens.txt", "encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx"
+                };
             var extractedModelFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             await using (var archiveStream = new FileStream(
                 archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
@@ -310,7 +324,7 @@ public partial class MainWindow : Window
                 throw new InvalidDataException("В архиве не найдены все необходимые файлы модели Sherpa-ONNX.");
 
             Directory.CreateDirectory(readyDirectory);
-            foreach (var fileName in new[] { "tokens.txt", "encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx" })
+            foreach (var fileName in requiredModelFiles)
                 File.Copy(Path.Combine(modelSourceDirectory, fileName), Path.Combine(readyDirectory, fileName));
 
             if (!ValidateModelDirectory(readyDirectory, out _, out var validationMessage))
@@ -670,6 +684,29 @@ public partial class MainWindow : Window
         }
 
         var tokens = Path.Combine(directory, "tokens.txt");
+        var toneModel = Path.Combine(directory, "model.onnx");
+        if (File.Exists(toneModel))
+        {
+            var toneFiles = new[]
+            {
+                (Path: tokens, Name: "tokens.txt", MinimumBytes: 100L),
+                (Path: toneModel, Name: "model.onnx", MinimumBytes: 10L * 1024 * 1024)
+            };
+            var toneInvalid = toneFiles
+                .Where(file => !File.Exists(file.Path) || new FileInfo(file.Path).Length < file.MinimumBytes)
+                .Select(file => file.Name)
+                .ToArray();
+            if (toneInvalid.Length > 0)
+            {
+                message = $"Модель T-one неполная или повреждена: {string.Join(", ", toneInvalid)}";
+                return false;
+            }
+
+            files = new ModelFiles(tokens, null, null, null, toneModel, true);
+            message = string.Empty;
+            return true;
+        }
+
         var encoder = Path.Combine(directory, "encoder.int8.onnx");
         var decoder = Path.Combine(directory, "decoder.onnx");
         var joiner = Path.Combine(directory, "joiner.int8.onnx");
@@ -692,7 +729,7 @@ public partial class MainWindow : Window
             return false;
         }
 
-        files = new ModelFiles(tokens, encoder, decoder, joiner);
+        files = new ModelFiles(tokens, encoder, decoder, joiner, null, false);
         message = string.Empty;
         return true;
     }
@@ -713,23 +750,46 @@ public partial class MainWindow : Window
                     samples[index] = pcmSample / 32768.0f;
                 }
 
-                var config = new OfflineRecognizerConfig();
-                config.FeatConfig.SampleRate = SampleRate;
-                config.FeatConfig.FeatureDim = 80;
-                config.ModelConfig.Transducer.Encoder = modelFiles.Encoder;
-                config.ModelConfig.Transducer.Decoder = modelFiles.Decoder;
-                config.ModelConfig.Transducer.Joiner = modelFiles.Joiner;
-                config.ModelConfig.Tokens = modelFiles.Tokens;
-                config.ModelConfig.NumThreads = 1;
-                config.ModelConfig.Provider = "cpu";
-                config.ModelConfig.Debug = 0;
-                config.DecodingMethod = "greedy_search";
+                if (modelFiles.IsToneCtc)
+                {
+                    var config = new OnlineRecognizerConfig();
+                    config.FeatConfig.SampleRate = SampleRate;
+                    config.FeatConfig.FeatureDim = 80;
+                    config.ModelConfig.ToneCtc.Model = modelFiles.Model!;
+                    config.ModelConfig.Tokens = modelFiles.Tokens;
+                    config.ModelConfig.NumThreads = 1;
+                    config.ModelConfig.Provider = "cpu";
+                    config.ModelConfig.Debug = 0;
+                    config.DecodingMethod = "greedy_search";
+                    config.EnableEndpoint = 0;
 
-                using var recognizer = new OfflineRecognizer(config);
-                using var stream = recognizer.CreateStream();
-                stream.AcceptWaveform(SampleRate, samples);
-                recognizer.Decode(stream);
-                return stream.Result.Text;
+                    using var recognizer = new OnlineRecognizer(config);
+                    using var stream = recognizer.CreateStream();
+                    stream.AcceptWaveform(SampleRate, samples);
+                    stream.AcceptWaveform(SampleRate, new float[SampleRate * 2 / 3]);
+                    stream.InputFinished();
+                    while (recognizer.IsReady(stream))
+                        recognizer.Decode(stream);
+                    return recognizer.GetResult(stream).Text;
+                }
+
+                var offlineConfig = new OfflineRecognizerConfig();
+                offlineConfig.FeatConfig.SampleRate = SampleRate;
+                offlineConfig.FeatConfig.FeatureDim = 80;
+                offlineConfig.ModelConfig.Transducer.Encoder = modelFiles.Encoder!;
+                offlineConfig.ModelConfig.Transducer.Decoder = modelFiles.Decoder!;
+                offlineConfig.ModelConfig.Transducer.Joiner = modelFiles.Joiner!;
+                offlineConfig.ModelConfig.Tokens = modelFiles.Tokens;
+                offlineConfig.ModelConfig.NumThreads = 1;
+                offlineConfig.ModelConfig.Provider = "cpu";
+                offlineConfig.ModelConfig.Debug = 0;
+                offlineConfig.DecodingMethod = "greedy_search";
+
+                using var offlineRecognizer = new OfflineRecognizer(offlineConfig);
+                using var offlineStream = offlineRecognizer.CreateStream();
+                offlineStream.AcceptWaveform(SampleRate, samples);
+                offlineRecognizer.Decode(offlineStream);
+                return offlineStream.Result.Text;
             });
 
             stopwatch.Stop();
@@ -861,7 +921,8 @@ public partial class MainWindow : Window
     }
 
     private sealed record MicrophoneDevice(string DeviceId, string Name);
-    private sealed record ModelDefinition(string Id, string Name, string ArchiveUrl);
+    private sealed record ModelDefinition(string Id, string Name, string ArchiveUrl, bool IsToneCtc = false);
     private sealed record ModelDownloadFile(string Name, string Url, long MinimumBytes);
-    private readonly record struct ModelFiles(string Tokens, string Encoder, string Decoder, string Joiner);
+    private readonly record struct ModelFiles(
+        string Tokens, string? Encoder, string? Decoder, string? Joiner, string? Model, bool IsToneCtc);
 }
