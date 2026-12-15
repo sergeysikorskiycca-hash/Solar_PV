@@ -282,6 +282,7 @@ public partial class MainWindow : Window
             new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         RecordingDurationTextBox.Text = _recordingSettings.DurationSeconds.ToString();
         SilenceDurationTextBox.Text = _recordingSettings.SilenceSeconds.ToString();
+        SilenceSensitivityTextBox.Text = _recordingSettings.SilenceThresholdPercent.ToString();
     }
 
     private void StartRecording_Click(object sender, RoutedEventArgs e)
