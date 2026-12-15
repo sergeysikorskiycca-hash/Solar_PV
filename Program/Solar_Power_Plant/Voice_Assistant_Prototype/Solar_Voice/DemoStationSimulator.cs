@@ -366,6 +366,32 @@ internal sealed class DemoCommandInterpreter
         if (Has(command, "ток", "ампер")) { intent = DemoIntent.Current; return true; }
         if (Has(command, "врем", "который час", "сколько времени", "часы")) { intent = DemoIntent.Time; return true; }
 
+        if (Has(command, "а вторая", "а вторую", "а второй", "вторую"))
+        {
+            intent = previous switch
+            {
+                DemoIntent.Voltage => DemoIntent.Voltage,
+                DemoIntent.Current => DemoIntent.Current,
+                _ => DemoIntent.PowerSecond
+            };
+            return true;
+        }
+        if (Has(command, "а первая", "а первую", "а первой", "первую"))
+        {
+            intent = previous switch
+            {
+                DemoIntent.Voltage => DemoIntent.Voltage,
+                DemoIntent.Current => DemoIntent.Current,
+                _ => DemoIntent.PowerFirst
+            };
+            return true;
+        }
+        if (Has(command, "а вместе", "а обе", "а общая", "а всего")) { intent = DemoIntent.PowerTotal; return true; }
+        if (Has(command, "а ток")) { intent = DemoIntent.Current; return true; }
+        if (Has(command, "а напряжение")) { intent = DemoIntent.Voltage; return true; }
+        if (Has(command, "а температура")) { intent = DemoIntent.Temperature; return true; }
+        if (Has(command, "а состояние", "а связь")) { intent = DemoIntent.Status; return true; }
+
         var first = Has(command, "перв", "одна", "один", "номер один", "строка 1");
         var second = Has(command, "втор", "две", "два", "номер два", "строка 2");
         var total = Has(command, "вместе", "общ", "суммар", "итог", "обе", "всего");
@@ -393,32 +419,6 @@ internal sealed class DemoCommandInterpreter
         }
 
         if (Has(command, "сводк", "все показател", "все параметры", "расскажи о станции")) { intent = DemoIntent.Summary; return true; }
-
-        if (Has(command, "а вторая", "а вторую", "а второй", "вторую")) 
-        {
-            intent = previous switch
-            {
-                DemoIntent.Voltage => DemoIntent.Voltage,
-                DemoIntent.Current => DemoIntent.Current,
-                _ => DemoIntent.PowerSecond
-            };
-            return true;
-        }
-        if (Has(command, "а первая", "а первую", "а первой", "первую"))
-        {
-            intent = previous switch
-            {
-                DemoIntent.Voltage => DemoIntent.Voltage,
-                DemoIntent.Current => DemoIntent.Current,
-                _ => DemoIntent.PowerFirst
-            };
-            return true;
-        }
-        if (Has(command, "а вместе", "а обе", "а общая", "а всего")) { intent = DemoIntent.PowerTotal; return true; }
-        if (Has(command, "а ток")) { intent = DemoIntent.Current; return true; }
-        if (Has(command, "а напряжение")) { intent = DemoIntent.Voltage; return true; }
-        if (Has(command, "а температура")) { intent = DemoIntent.Temperature; return true; }
-        if (Has(command, "а состояние", "а связь")) { intent = DemoIntent.Status; return true; }
 
         return false;
     }
