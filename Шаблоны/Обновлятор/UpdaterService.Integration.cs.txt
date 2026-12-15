@@ -1,0 +1,115 @@
+// ШАБЛОН ИНТЕГРАЦИИ ОБНОВЛЯТОРА (C# / .NET)
+// Перенесите необходимые методы в свой UpdaterService.
+// Не запускайте PowerShell с -NoExit: успешный скрипт должен закрыться сам,
+// а при ошибке скрипт сам ждёт Enter и оставляет окно доступным для копирования.
+
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+// 1. Перед запуском helper подготовьте конфигурацию.
+// Имена свойств должны совпадать с теми, которые читает UpdaterTemplate.ps1.
+private static void StartUpdateHelper(
+    string installPath,
+    string archivePath,
+    string backupRoot,
+    string updaterRoot,
+    string executableName,
+    string logPath,
+    string targetVersion,
+    int currentProcessId)
+{
+    Directory.CreateDirectory(backupRoot);
+    Directory.CreateDirectory(updaterRoot);
+
+    var backupPath = Path.Combine(
+        backupRoot,
+        $"{targetVersion}_{DateTime.Now:yyyyMMdd_HHmmss}");
+
+    var confirmPath = Path.Combine(
+        updaterRoot,
+        "startup-confirmation.marker");
+
+    var config = new
+    {
+        AppName = "ИМЯ_ПРОГРАММЫ",
+        Mode = "update",                 // "update" или "rollback"
+        ProcessId = currentProcessId,    // PID приложения, которое нужно закрыть
+        InstallPath = installPath,
+        ArchivePath = archivePath,
+        BackupPath = backupPath,
+        BackupRoot = backupRoot,
+        UpdaterRoot = updaterRoot,
+        ExecutableName = executableName,
+        ConfirmPath = confirmPath,
+        LogPath = logPath,
+        TargetVersion = targetVersion
+    };
+
+    // UTF-8 Base64 передаёт пути и русские строки без проблем с кавычками.
+    var configBase64 = Convert.ToBase64String(
+        Encoding.UTF8.GetBytes(JsonSerializer.Serialize(config)));
+
+    var helperPath = Path.Combine(updaterRoot, "apply-update.ps1");
+
+    // Вариант A: хранить UpdaterTemplate.ps1 как файл рядом с приложением
+    // и копировать его в Data/Updater/apply-update.ps1 перед запуском.
+    // Для встроенного шаблона используйте File.WriteAllText(helperPath, ScriptText, new UTF8Encoding(true)).
+    File.WriteAllText(helperPath, File.ReadAllText("UpdaterTemplate.ps1"), new UTF8Encoding(true));
+
+    var startInfo = new ProcessStartInfo
+    {
+        FileName = "powershell.exe",
+        UseShellExecute = false,
+        CreateNoWindow = false,
+        WindowStyle = ProcessWindowStyle.Normal,
+        WorkingDirectory = installPath
+    };
+
+    startInfo.ArgumentList.Add("-NoProfile");
+    startInfo.ArgumentList.Add("-ExecutionPolicy");
+    startInfo.ArgumentList.Add("Bypass");
+    // ВАЖНО: -NoExit НЕ добавлять. При успехе PowerShell закроется автоматически.
+    startInfo.ArgumentList.Add("-File");
+    startInfo.ArgumentList.Add(helperPath);
+    startInfo.ArgumentList.Add("-ConfigBase64");
+    startInfo.ArgumentList.Add(configBase64);
+
+    var process = Process.Start(startInfo)
+        ?? throw new InvalidOperationException("Не удалось запустить PowerShell.");
+}
+
+// 2. В начале запуска приложения прочитайте аргумент подтверждения.
+private static string? _startupConfirmationPath;
+
+private static void ConfigureStartupConfirmation(string[] args)
+{
+    for (var i = 0; i < args.Length - 1; i++)
+    {
+        if (string.Equals(args[i], "--update-confirm", StringComparison.OrdinalIgnoreCase))
+        {
+            _startupConfirmationPath = args[i + 1].Trim('"');
+            break;
+        }
+    }
+}
+
+// 3. Вызовите это ТОЛЬКО после успешной инициализации приложения:
+//    окно создано, критические настройки и обязательные службы загружены.
+//    Не пишите marker сразу при входе в Main/OnStartup.
+private static void ConfirmSuccessfulStartup()
+{
+    if (string.IsNullOrWhiteSpace(_startupConfirmationPath))
+        return;
+
+    Directory.CreateDirectory(Path.GetDirectoryName(_startupConfirmationPath)!);
+    File.WriteAllText(
+        _startupConfirmationPath,
+        DateTimeOffset.Now.ToString("O"),
+        new UTF8Encoding(false));
+}
+
+// 4. Перед StartUpdateHelper скачайте архив во временный файл и проверьте SHA-256.
+//    Сравнивайте вычисленный SHA-256 с хешем, полученным из доверенного источника.
+//    Не запускайте helper, пока проверка не прошла.
