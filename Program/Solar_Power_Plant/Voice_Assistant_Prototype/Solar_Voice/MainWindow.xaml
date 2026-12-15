@@ -120,7 +120,29 @@
                 <TextBlock Text="Ответ Solar Voice:" FontWeight="SemiBold" Margin="0,8,0,3"/>
                 <TextBlock x:Name="DemoResponseTextBlock" TextWrapping="Wrap"
                            MinHeight="34"/>
-            </StackPanel>
+                <Separator Margin="0,8,0,6"/>
+                <TextBlock Text="Обучение новой фразе (сохраняется только на этом компьютере):"
+                           FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Запомнить фразу"
+                            Padding="12,5" Margin="8,0,0,0"
+                            Click="LearnDemoPhrase_Click"/>
+                    <ComboBox x:Name="DemoIntentComboBox" Height="30"
+                              SelectedIndex="0" ToolTip="Выберите смысл фразы">
+                        <ComboBoxItem Content="Мощность первой строки" Tag="PowerFirst"/>
+                        <ComboBoxItem Content="Мощность второй строки" Tag="PowerSecond"/>
+                        <ComboBoxItem Content="Общая мощность" Tag="PowerTotal"/>
+                        <ComboBoxItem Content="Напряжение" Tag="Voltage"/>
+                        <ComboBoxItem Content="Ток" Tag="Current"/>
+                        <ComboBoxItem Content="Температура" Tag="Temperature"/>
+                        <ComboBoxItem Content="Состояние станции" Tag="Status"/>
+                        <ComboBoxItem Content="Включить тестовую нагрузку" Tag="LoadOn"/>
+                        <ComboBoxItem Content="Выключить тестовую нагрузку" Tag="LoadOff"/>
+                        <ComboBoxItem Content="Создать предупреждение" Tag="WarningCreate"/>
+                        <ComboBoxItem Content="Сбросить предупреждение" Tag="WarningReset"/>
+                        <ComboBoxItem Content="Показать сводку" Tag="Summary"/>
+                    </ComboBox>
+                </DockPanel>
         </Border>
         <Grid Grid.Row="6">
             <Grid.RowDefinitions>
