@@ -1,117 +1,126 @@
-// ШАБЛОН ИНТЕГРАЦИИ ОБНОВЛЯТОРА (C# / .NET)
-// Перенесите необходимые методы в свой UpdaterService.
-// Не запускайте PowerShell с -NoExit: успешный скрипт должен закрыться сам,
-// а при ошибке скрипт сам ждёт Enter и оставляет окно доступным для копирования.
+// UNIVERSAL WINDOWS APP UPDATER INTEGRATION TEMPLATE (C# / .NET)
+// Adapt the configuration values to the host application.
+// Do not pass -NoExit: success closes PowerShell; failure leaves it open for diagnosis.
 
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-// 1. Перед запуском helper подготовьте конфигурацию.
-// Имена свойств должны совпадать с теми, которые читает UpdaterTemplate.ps1.
-private static void StartUpdateHelper(
-    string installPath,
-    string archivePath,
-    string backupRoot,
-    string updaterRoot,
-    string executableName,
-    string logPath,
-    string targetVersion,
-    int currentProcessId)
+internal static class UpdaterIntegrationTemplate
 {
-    Directory.CreateDirectory(backupRoot);
-    Directory.CreateDirectory(updaterRoot);
-
-    var backupPath = Path.Combine(
-        backupRoot,
-        $"{targetVersion}_{DateTime.Now:yyyyMMdd_HHmmss}");
-
-    var confirmPath = Path.Combine(
-        updaterRoot,
-        "startup-confirmation.marker");
-
-    var config = new
+    public static Process StartUpdateHelper(
+        string appName,
+        string installPath,
+        string archivePath,
+        string backupRoot,
+        string updaterRoot,
+        string executableName,
+        string logPath,
+        string targetVersion,
+        int currentProcessId,
+        IEnumerable<string>? preservePaths = null)
     {
-        AppName = "ИМЯ_ПРОГРАММЫ",
-        Mode = "update",                 // "update" или "rollback"
-        ProcessId = currentProcessId,    // PID приложения, которое нужно закрыть
-        InstallPath = installPath,
-        ArchivePath = archivePath,
-        BackupPath = backupPath,
-        BackupRoot = backupRoot,
-        UpdaterRoot = updaterRoot,
-        ExecutableName = executableName,
-        ConfirmPath = confirmPath,
-        LogPath = logPath,
-        TargetVersion = targetVersion
-    };
+        Directory.CreateDirectory(backupRoot);
+        Directory.CreateDirectory(updaterRoot);
 
-    // UTF-8 Base64 передаёт пути и русские строки без проблем с кавычками.
-    var configBase64 = Convert.ToBase64String(
-        Encoding.UTF8.GetBytes(JsonSerializer.Serialize(config)));
+        var backupPath = Path.Combine(
+            backupRoot,
+            $"{SanitizeFileName(targetVersion)}_{DateTime.Now:yyyyMMdd_HHmmss}");
+        var confirmPath = Path.Combine(updaterRoot, "startup-confirmation.marker");
 
-    var helperPath = Path.Combine(updaterRoot, "apply-update.ps1");
-
-    // Вариант A: хранить UpdaterTemplate.ps1 как файл рядом с приложением
-    // и копировать его в Data/Updater/apply-update.ps1 перед запуском.
-    // Для встроенного шаблона используйте File.WriteAllText(helperPath, ScriptText, new UTF8Encoding(true)).
-    var templatePath = Path.Combine(AppContext.BaseDirectory, "UpdaterTemplate.ps1");
-    // В .csproj добавьте Content Include="UpdaterTemplate.ps1" CopyToOutputDirectory="PreserveNewest".
-    File.WriteAllText(helperPath, File.ReadAllText(templatePath), new UTF8Encoding(true));
-
-    var startInfo = new ProcessStartInfo
-    {
-        FileName = "powershell.exe",
-        UseShellExecute = false,
-        CreateNoWindow = false,
-        WindowStyle = ProcessWindowStyle.Normal,
-        WorkingDirectory = installPath
-    };
-
-    startInfo.ArgumentList.Add("-NoProfile");
-    startInfo.ArgumentList.Add("-ExecutionPolicy");
-    startInfo.ArgumentList.Add("Bypass");
-    // ВАЖНО: -NoExit НЕ добавлять. При успехе PowerShell закроется автоматически.
-    startInfo.ArgumentList.Add("-File");
-    startInfo.ArgumentList.Add(helperPath);
-    startInfo.ArgumentList.Add("-ConfigBase64");
-    startInfo.ArgumentList.Add(configBase64);
-
-    var process = Process.Start(startInfo)
-        ?? throw new InvalidOperationException("Не удалось запустить PowerShell.");
-}
-
-// 2. В начале запуска приложения прочитайте аргумент подтверждения.
-private static string? _startupConfirmationPath;
-
-private static void ConfigureStartupConfirmation(string[] args)
-{
-    for (var i = 0; i < args.Length - 1; i++)
-    {
-        if (string.Equals(args[i], "--update-confirm", StringComparison.OrdinalIgnoreCase))
+        var config = new
         {
-            _startupConfirmationPath = args[i + 1].Trim('"');
-            break;
+            AppName = appName,
+            Mode = "update",
+            ProcessId = currentProcessId,
+            InstallPath = installPath,
+            ArchivePath = archivePath,
+            BackupPath = backupPath,
+            BackupRoot = backupRoot,
+            UpdaterRoot = updaterRoot,
+            ExecutableName = executableName,
+            ConfirmPath = confirmPath,
+            LogPath = logPath,
+            TargetVersion = targetVersion,
+            PreservePaths = (preservePaths ?? Array.Empty<string>()).ToArray()
+        };
+
+        var helperPath = Path.Combine(updaterRoot, "apply-update.ps1");
+        var templatePath = Path.Combine(AppContext.BaseDirectory, "UpdaterTemplate.ps1");
+        if (!File.Exists(templatePath))
+            throw new FileNotFoundException("PowerShell updater template was not found.", templatePath);
+
+        // UTF-8 BOM keeps Windows PowerShell 5.1 from misreading localized text.
+        File.WriteAllText(helperPath, File.ReadAllText(templatePath), new UTF8Encoding(true));
+        var configBase64 = Convert.ToBase64String(
+            Encoding.UTF8.GetBytes(JsonSerializer.Serialize(config)));
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            UseShellExecute = false,
+            CreateNoWindow = false,
+            WindowStyle = ProcessWindowStyle.Normal,
+            WorkingDirectory = installPath
+        };
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-ExecutionPolicy");
+        startInfo.ArgumentList.Add("Bypass");
+        // -NoExit is intentionally omitted.
+        startInfo.ArgumentList.Add("-File");
+        startInfo.ArgumentList.Add(helperPath);
+        startInfo.ArgumentList.Add("-ConfigBase64");
+        startInfo.ArgumentList.Add(configBase64);
+
+        return Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Could not start PowerShell.");
+    }
+
+    private static string? _startupConfirmationPath;
+
+    // Call once during app startup, passing the actual command-line arguments.
+    public static void ConfigureStartupConfirmation(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], "--update-confirm", StringComparison.OrdinalIgnoreCase))
+            {
+                _startupConfirmationPath = args[i + 1].Trim('"');
+                break;
+            }
         }
     }
+
+    // Call only after the main window and critical services initialized successfully.
+    public static void ConfirmSuccessfulStartup()
+    {
+        if (string.IsNullOrWhiteSpace(_startupConfirmationPath))
+            return;
+
+        var directory = Path.GetDirectoryName(_startupConfirmationPath);
+        if (!string.IsNullOrWhiteSpace(directory))
+            Directory.CreateDirectory(directory);
+
+        File.WriteAllText(
+            _startupConfirmationPath,
+            DateTimeOffset.Now.ToString("O"),
+            new UTF8Encoding(false));
+    }
+
+    // The expected hash must come from a trusted source (release metadata or signed manifest).
+    public static bool VerifySha256(string archivePath, string expectedSha256)
+    {
+        using var stream = File.OpenRead(archivePath);
+        var actual = Convert.ToHexString(SHA256.HashData(stream));
+        return string.Equals(actual, expectedSha256.Replace(" ", ""),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string SanitizeFileName(string value)
+    {
+        foreach (var invalid in Path.GetInvalidFileNameChars())
+            value = value.Replace(invalid, '_');
+        return value;
+    }
 }
-
-// 3. Вызовите это ТОЛЬКО после успешной инициализации приложения:
-//    окно создано, критические настройки и обязательные службы загружены.
-//    Не пишите marker сразу при входе в Main/OnStartup.
-private static void ConfirmSuccessfulStartup()
-{
-    if (string.IsNullOrWhiteSpace(_startupConfirmationPath))
-        return;
-
-    Directory.CreateDirectory(Path.GetDirectoryName(_startupConfirmationPath)!);
-    File.WriteAllText(
-        _startupConfirmationPath,
-        DateTimeOffset.Now.ToString("O"),
-        new UTF8Encoding(false));
-}
-
-// 4. Перед StartUpdateHelper скачайте архив во временный файл и проверьте SHA-256.
-//    Сравнивайте вычисленный SHA-256 с хешем, полученным из доверенного источника.
-//    Не запускайте helper, пока проверка не прошла.
