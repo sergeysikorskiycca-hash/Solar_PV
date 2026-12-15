@@ -209,6 +209,7 @@ internal static class UpdaterService
         info.ArgumentList.Add("-NoProfile");
         info.ArgumentList.Add("-ExecutionPolicy");
         info.ArgumentList.Add("Bypass");
+        info.ArgumentList.Add("-NoExit");
         info.ArgumentList.Add("-File");
         info.ArgumentList.Add(helperPath);
         info.ArgumentList.Add("-ConfigBase64");
