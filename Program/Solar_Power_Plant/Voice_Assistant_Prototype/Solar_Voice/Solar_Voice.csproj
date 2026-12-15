@@ -19,6 +19,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="SharpZipLib" Version="1.4.2" />
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
   </ItemGroup>
   <ItemGroup>
