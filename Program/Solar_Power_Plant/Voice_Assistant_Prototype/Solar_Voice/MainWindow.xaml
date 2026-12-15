@@ -69,15 +69,29 @@
                        Text="Проверка наличия модели..." Margin="0,4,0,0"
                        TextWrapping="Wrap"/>
         </StackPanel>
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,0,0,12">
-            <Button x:Name="StartRecordingButton" Content="Начать запись"
-                    Padding="18,9" MinWidth="140" Click="StartRecording_Click"/>
-            <Button x:Name="StopRecordingButton" Content="Остановить и распознать"
-                    Padding="18,9" MinWidth="190" Margin="10,0,0,0"
-                    IsEnabled="False" Click="StopRecording_Click"/>
-            <TextBlock x:Name="RecordingTimeText" Text="00:00" FontSize="18"
-                       FontWeight="SemiBold" VerticalAlignment="Center"
-                       Margin="16,0,0,0"/>
+        <StackPanel Grid.Row="4" Margin="0,0,0,12">
+            <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
+                <TextBlock Text="Режим записи:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="RecordingModeComboBox" Width="190" SelectedIndex="0"
+                          SelectionChanged="RecordingModeComboBox_SelectionChanged">
+                    <ComboBoxItem Content="До ручной остановки"/>
+                    <ComboBoxItem Content="По времени"/>
+                    <ComboBoxItem Content="По паузе (тишине)"/>
+                </ComboBox>
+                <TextBlock Text="Время, сек:" VerticalAlignment="Center" Margin="12,0,5,0"/>
+                <TextBox x:Name="RecordingDurationTextBox" Width="48" Text="60" VerticalContentAlignment="Center"/>
+                <TextBlock Text="Пауза, сек:" VerticalAlignment="Center" Margin="12,0,5,0"/>
+                <TextBox x:Name="SilenceDurationTextBox" Width="42" Text="2" VerticalContentAlignment="Center"/>
+            </WrapPanel>
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="StartRecordingButton" Content="Начать запись"
+                        Padding="18,9" MinWidth="140" Click="StartRecording_Click"/>
+                <Button x:Name="StopRecordingButton" Content="Остановить и распознать"
+                        Padding="18,9" MinWidth="190" Margin="10,0,0,0"
+                        IsEnabled="False" Click="StopRecording_Click"/>
+                <TextBlock x:Name="RecordingTimeText" Text="00:00:00" FontSize="18"
+                           FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0"/>
+            </StackPanel>
         </StackPanel>
         <Grid Grid.Row="5">
             <Grid.RowDefinitions>
