@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private readonly object _audioLock = new();
     private RecordingSettings _recordingSettings = new();
     private DateTime _lastVoiceActivityUtc = DateTime.UtcNow;
+    private bool _voiceActivityDetected;
     private MMDevice? _captureDevice;
     private WaveFormat? _recordingFormat;
     private int _maxRawRecordingBytes;
@@ -300,6 +301,7 @@ public partial class MainWindow : Window
             _recordingFormat = _capture.WaveFormat;
             _maxRawRecordingBytes = checked(_recordingFormat.AverageBytesPerSecond * MaxRecordingSeconds);
             _lastVoiceActivityUtc = DateTime.UtcNow;
+            _voiceActivityDetected = false;
             _stopRequested = false;
             _recordingClock = Stopwatch.StartNew();
             _capture.DataAvailable += Capture_DataAvailable;
@@ -378,7 +380,7 @@ public partial class MainWindow : Window
             StopRecording();
             return;
         }
-        if (_recordingSettings.Mode == RecordingMode.Silence)
+        if (_recordingSettings.Mode == RecordingMode.Silence && _voiceActivityDetected)
         {
             var silence = DateTime.UtcNow - _lastVoiceActivityUtc;
             if (silence.TotalSeconds >= _recordingSettings.SilenceSeconds)
@@ -404,7 +406,11 @@ public partial class MainWindow : Window
         }
 
         var level = CalculateInputLevel(e.Buffer, e.BytesRecorded, _recordingFormat);
-        if (level >= SilenceThresholdPercent) _lastVoiceActivityUtc = DateTime.UtcNow;
+        if (level >= SilenceThresholdPercent)
+        {
+            _lastVoiceActivityUtc = DateTime.UtcNow;
+            _voiceActivityDetected = true;
+        }
         Dispatcher.BeginInvoke(new Action(() =>
         {
             LevelProgressBar.Value = level;
