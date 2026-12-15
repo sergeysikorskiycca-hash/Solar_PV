@@ -1,12 +1,13 @@
 <Window x:Class="SolarVoice.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Solar Voice — тест микрофона и распознавания"
-        Width="760" Height="680" MinWidth="620" MinHeight="560"
+        Title="Solar Voice — демонстрация управления солнечной станцией"
+        Width="900" Height="850" MinWidth="700" MinHeight="700"
         WindowStartupLocation="CenterScreen"
         Loaded="MainWindow_Loaded">
     <Grid Margin="18">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -22,7 +23,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="Solar Voice" FontSize="26" FontWeight="SemiBold"/>
-                <TextBlock Text="Отдельный прототип. Запись запускается только вручную."
+                <TextBlock Text="Локальный голосовой помощник · демонстрационный режим без подключения к оборудованию."
                            Margin="0,4,0,0" TextWrapping="Wrap"/>
             </StackPanel>
             <Button Grid.Column="1" Content="Обновление программы..."
@@ -98,7 +99,30 @@
                            FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0"/>
             </StackPanel>
         </StackPanel>
-        <Grid Grid.Row="5">
+        <Border Grid.Row="5" BorderBrush="#777777" BorderThickness="1" CornerRadius="6"
+                Padding="10" Margin="0,0,0,10">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,6">
+                    <TextBlock Text="Виртуальная солнечная станция" FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+                    <Button DockPanel.Dock="Right" Content="Примеры команд"
+                            Padding="10,4" Click="ShowDemoCommands_Click"/>
+                </DockPanel>
+                <TextBlock x:Name="DemoTelemetryTextBlock" TextWrapping="Wrap"
+                           FontFamily="Consolas" FontSize="13" Margin="0,0,0,8"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Выполнить" Padding="14,5"
+                            Margin="8,0,0,0" Click="RunDemoCommand_Click"/>
+                    <TextBox x:Name="DemoCommandTextBox" Height="32"
+                             VerticalContentAlignment="Center" Padding="6"
+                             KeyDown="DemoCommandTextBox_KeyDown"/>
+                </DockPanel>
+                <TextBlock Text="Ответ Solar Voice:" FontWeight="SemiBold" Margin="0,8,0,3"/>
+                <TextBlock x:Name="DemoResponseTextBlock" TextWrapping="Wrap"
+                           MinHeight="34"/>
+            </StackPanel>
+        </Border>
+        <Grid Grid.Row="6">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -109,7 +133,7 @@
                      VerticalScrollBarVisibility="Auto"
                      HorizontalScrollBarVisibility="Disabled" Padding="8"/>
         </Grid>
-        <StackPanel Grid.Row="6" Margin="0,12,0,0">
+        <StackPanel Grid.Row="7" Margin="0,12,0,0">
             <DockPanel LastChildFill="True">
                 <Button DockPanel.Dock="Right" Content="Копировать сообщение"
                         Padding="10,4" Margin="10,0,0,0"
