@@ -13,7 +13,7 @@ namespace SolarVoice;
 public partial class MainWindow : Window
 {
     private const int SampleRate = 16_000;
-    private const int MaxRecordingSeconds = 8;
+    private const int MaxRecordingSeconds = 600;
     private const string ModelName = "sherpa-onnx-small-zipformer-ru-2024-09-18";
 
     private static readonly HttpClient ModelHttpClient = new()
@@ -309,9 +309,12 @@ public partial class MainWindow : Window
         if (_recordingClock is null)
             return;
         var elapsed = _recordingClock.Elapsed;
-        RecordingTimeText.Text = elapsed.ToString(@"mm\:ss");
+        RecordingTimeText.Text = elapsed.ToString(@"hh\:mm\:ss");
         if (elapsed.TotalSeconds >= MaxRecordingSeconds)
+        {
+            StatusTextBlock.Text = "Достигнут защитный предел записи 10 минут.";
             StopRecording();
+        }
     }
 
     private void Capture_DataAvailable(object? sender, WaveInEventArgs e)
