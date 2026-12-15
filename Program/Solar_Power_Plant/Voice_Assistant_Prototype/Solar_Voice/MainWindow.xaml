@@ -143,6 +143,7 @@
                         <ComboBoxItem Content="Показать сводку" Tag="Summary"/>
                     </ComboBox>
                 </DockPanel>
+            </StackPanel>
         </Border>
         <Grid Grid.Row="6">
             <Grid.RowDefinitions>
