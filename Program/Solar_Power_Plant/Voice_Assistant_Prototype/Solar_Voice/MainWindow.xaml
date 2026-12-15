@@ -72,7 +72,7 @@
         <StackPanel Grid.Row="4" Margin="0,0,0,12">
             <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
                 <TextBlock Text="Режим записи:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox x:Name="RecordingModeComboBox" Width="190" SelectedIndex="0"
+                <ComboBox x:Name="RecordingModeComboBox" Width="190" 
                           SelectionChanged="RecordingModeComboBox_SelectionChanged">
                     <ComboBoxItem Content="До ручной остановки"/>
                     <ComboBoxItem Content="По времени"/>
