@@ -527,6 +527,8 @@ if ($script:UpdateSucceeded) {
     Write-Host '       Новая версия подтвердила запуск. Data сохранён.' -ForegroundColor Green
     Write-Host '============================================================' -ForegroundColor Green
     Write-Host 'Окно PowerShell закроется автоматически.'
+    # Явно завершаем powershell.exe с кодом успеха: одного сообщения недостаточно.
+    exit 0
 } else {
     Write-Host ''
     Write-Host 'ОПЕРАЦИЯ НЕ ПОДТВЕРЖДЕНА. Окно оставлено открытым для диагностики.' -ForegroundColor Red
