@@ -209,7 +209,6 @@ internal static class UpdaterService
         info.ArgumentList.Add("-NoProfile");
         info.ArgumentList.Add("-ExecutionPolicy");
         info.ArgumentList.Add("Bypass");
-        info.ArgumentList.Add("-NoExit");
         info.ArgumentList.Add("-File");
         info.ArgumentList.Add(helperPath);
         info.ArgumentList.Add("-ConfigBase64");
@@ -267,6 +266,7 @@ $installModified = $false
 $newProcess = $null
 $safetyBackup = $null
 $mainProcessAlive = $false
+$script:UpdateSucceeded = $false
 $step = 'Инициализация'
 
 $Host.UI.RawUI.WindowTitle = 'Solar Voice — процесс обновления'
@@ -376,6 +376,7 @@ try {
                 throw "Восстановленная программа завершилась сразу после запуска (код $($rollbackProcess.ExitCode))."
             }
             Write-Log "Ручной откат завершён. PID запущенной программы: $($rollbackProcess.Id). Data сохранён."
+            $script:UpdateSucceeded = $true
             exit 0
         } catch {
             Write-Log ("Ошибка ручного отката: " + ($_ | Out-String))
@@ -465,6 +466,7 @@ try {
         throw "Новая версия завершилась сразу после отправки подтверждения. Код завершения: $($newProcess.ExitCode)."
     }
     Write-Log "Обновление до версии $($cfg.TargetVersion) завершено. Новая программа работает (PID $($newProcess.Id)). Data сохранён."
+    $script:UpdateSucceeded = $true
     Write-Progress -Activity 'Обновление Solar Voice' -Completed
 }
 catch {
@@ -515,7 +517,22 @@ finally {
             Write-Log ("Не удалось удалить временную папку: " + ($_ | Out-String))
         }
     }
-    Write-Log "Работа помощника завершена. Окно PowerShell будет закрыто автоматически."
+    Write-Log "Работа помощника завершена."
+}
+
+if ($script:UpdateSucceeded) {
+    Write-Host ''
+    Write-Host '============================================================' -ForegroundColor Green
+    Write-Host '       ОПЕРАЦИЯ УСПЕШНО ЗАВЕРШЕНА' -ForegroundColor Green
+    Write-Host '       Новая версия подтвердила запуск. Data сохранён.' -ForegroundColor Green
+    Write-Host '============================================================' -ForegroundColor Green
+    Write-Host 'Окно PowerShell закроется автоматически.'
+} else {
+    Write-Host ''
+    Write-Host 'ОПЕРАЦИЯ НЕ ПОДТВЕРЖДЕНА. Окно оставлено открытым для диагностики.' -ForegroundColor Red
+    if ($cfg -and $cfg.LogPath) { Write-Host "Журнал: $($cfg.LogPath)" }
+    Write-Host 'Скопируйте ошибку из этого окна. Для закрытия нажмите Enter.'
+    try { Read-Host | Out-Null } catch { }
 }
 """;
 }
