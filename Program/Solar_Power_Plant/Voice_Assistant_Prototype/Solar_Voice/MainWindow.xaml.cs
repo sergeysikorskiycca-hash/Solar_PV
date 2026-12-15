@@ -14,7 +14,6 @@ public partial class MainWindow : Window
 {
     private const int SampleRate = 16_000;
     private const int MaxRecordingSeconds = 600;
-    private const float SilenceThresholdPercent = 2.5f;
     private const string ModelName = "sherpa-onnx-small-zipformer-ru-2024-09-18";
 
     private static readonly HttpClient ModelHttpClient = new()
@@ -56,6 +55,8 @@ public partial class MainWindow : Window
         RecordingModeComboBox.SelectedIndex = (int)_recordingSettings.Mode;
         RecordingDurationTextBox.Text = _recordingSettings.DurationSeconds.ToString();
         SilenceDurationTextBox.Text = _recordingSettings.SilenceSeconds.ToString();
+        SilenceSensitivityTextBox.Text = _recordingSettings.SilenceThresholdPercent.ToString();
+        SilenceSensitivityTextBox.Text = _recordingSettings.SilenceThresholdPercent.ToString();
         UpdateRecordingSettingsControls();
 
         _modelDirectory = GetModelDirectory();
@@ -263,6 +264,7 @@ public partial class MainWindow : Window
         _recordingSettings.Mode = Enum.IsDefined(_recordingSettings.Mode) ? _recordingSettings.Mode : RecordingMode.Manual;
         _recordingSettings.DurationSeconds = Math.Clamp(_recordingSettings.DurationSeconds, 5, 300);
         _recordingSettings.SilenceSeconds = Math.Clamp(_recordingSettings.SilenceSeconds, 1, 10);
+        _recordingSettings.SilenceThresholdPercent = Math.Clamp(_recordingSettings.SilenceThresholdPercent, 1, 10);
     }
 
     private void SaveRecordingSettings()
@@ -272,6 +274,8 @@ public partial class MainWindow : Window
             _recordingSettings.DurationSeconds = Math.Clamp(duration, 5, 300);
         if (int.TryParse(SilenceDurationTextBox.Text, out var silence))
             _recordingSettings.SilenceSeconds = Math.Clamp(silence, 1, 10);
+        if (int.TryParse(SilenceSensitivityTextBox.Text, out var sensitivity))
+            _recordingSettings.SilenceThresholdPercent = Math.Clamp(sensitivity, 1, 10);
         Directory.CreateDirectory(Path.GetDirectoryName(RecordingSettingsPath)!);
         File.WriteAllText(RecordingSettingsPath, System.Text.Json.JsonSerializer.Serialize(_recordingSettings,
             new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
@@ -420,7 +424,7 @@ public partial class MainWindow : Window
         }
 
         var level = CalculateInputLevel(e.Buffer, e.BytesRecorded, _recordingFormat);
-        if (level >= SilenceThresholdPercent)
+        if (level >= _recordingSettings.SilenceThresholdPercent)
         {
             _lastVoiceActivityUtc = DateTime.UtcNow;
             _voiceActivityDetected = true;
@@ -694,6 +698,7 @@ public partial class MainWindow : Window
         public RecordingMode Mode { get; set; } = RecordingMode.Manual;
         public int DurationSeconds { get; set; } = 60;
         public int SilenceSeconds { get; set; } = 2;
+        public int SilenceThresholdPercent { get; set; } = 3;
     }
 
     private sealed record MicrophoneDevice(string DeviceId, string Name);
