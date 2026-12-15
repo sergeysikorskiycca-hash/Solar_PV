@@ -2,7 +2,11 @@
 // Adapt the configuration values to the host application.
 // Do not pass -NoExit: success closes PowerShell; failure leaves it open for diagnosis.
 
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
