@@ -332,6 +332,13 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             CleanupCapture();
+            lock (_audioLock)
+            {
+                _recordingStream?.Dispose();
+                _recordingStream = null;
+                try { if (_recordingFilePath is not null && File.Exists(_recordingFilePath)) File.Delete(_recordingFilePath); } catch { }
+                _recordingFilePath = null;
+            }
             StatusTextBlock.Text = $"Не удалось начать запись: {ex.Message}";
         }
     }
