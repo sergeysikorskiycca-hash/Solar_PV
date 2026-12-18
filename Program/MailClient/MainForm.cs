@@ -4,8 +4,10 @@ public sealed class MainForm : Form
 {
     private readonly MenuStrip _menu = new();
     private readonly Panel _workspace = new();
+    private readonly Label _workspaceMessage = new();
     private readonly ToolStripMenuItem _darkThemeItem = new("Тёмная");
     private readonly ToolStripMenuItem _lightThemeItem = new("Светлая");
+    private readonly MailClientSettings _settings;
     private bool _isDarkTheme = true;
 
     public MainForm()
@@ -16,22 +18,48 @@ public sealed class MainForm : Form
         Size = new Size(1100, 700);
         Font = new Font("Segoe UI", 9F);
 
+        _settings = AccountStore.Load();
         BuildMenu();
 
         _workspace.Dock = DockStyle.Fill;
+        _workspaceMessage.Dock = DockStyle.Fill;
+        _workspaceMessage.TextAlign = ContentAlignment.MiddleCenter;
+        _workspaceMessage.Font = new Font("Segoe UI", 12F);
+        _workspace.Controls.Add(_workspaceMessage);
+
         Controls.Add(_workspace);
         Controls.Add(_menu);
         MainMenuStrip = _menu;
 
         ApplyTheme(true);
+
+        if (_settings.AutoOpenMailbox && _settings.SelectedAccountId is Guid accountId)
+        {
+            var account = _settings.Accounts.FirstOrDefault(item => item.Id == accountId);
+            if (account is not null)
+                ShowMailboxPlaceholder(account);
+        }
+        else
+        {
+            _workspaceMessage.Text = "Добро пожаловать! Добавьте или выберите почтовый аккаунт.";
+        }
     }
 
     private void BuildMenu()
     {
         var fileMenu = new ToolStripMenuItem("Файл");
+        var accountsItem = new ToolStripMenuItem("Почтовые аккаунты...");
+        accountsItem.Click += (_, _) => OpenAccountSetup();
         var exitItem = new ToolStripMenuItem("Выход");
         exitItem.Click += (_, _) => Close();
+        fileMenu.DropDownItems.Add(accountsItem);
+        fileMenu.DropDownItems.Add(new ToolStripSeparator());
         fileMenu.DropDownItems.Add(exitItem);
+
+        var accountsButton = new ToolStripButton("Почтовые аккаунты");
+        accountsButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        accountsButton.ToolTipText = "Добавить, выбрать или открыть почтовый аккаунт";
+        accountsButton.Click += (_, _) => OpenAccountSetup();
 
         var viewMenu = new ToolStripMenuItem("Вид");
         var themeMenu = new ToolStripMenuItem("Тема");
@@ -49,7 +77,7 @@ public sealed class MainForm : Form
         aboutItem.Click += (_, _) =>
             MessageBox.Show(
                 this,
-                "Минималистичный почтовый клиент. Начальный шаблон интерфейса.",
+                "Минималистичный почтовый клиент. Подключение к почтовым серверам будет добавлено следующим этапом.",
                 "О программе",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -58,10 +86,32 @@ public sealed class MainForm : Form
         _menu.Items.AddRange(new ToolStripItem[]
         {
             fileMenu,
+            accountsButton,
             viewMenu,
             helpMenu
         });
         _menu.Dock = DockStyle.Top;
+    }
+
+    private void OpenAccountSetup()
+    {
+        using var dialog = new AccountSetupForm(_settings, _isDarkTheme);
+        if (dialog.ShowDialog(this) == DialogResult.OK && dialog.SelectedAccount is not null)
+        {
+            ShowMailboxPlaceholder(dialog.SelectedAccount);
+        }
+        else if (_settings.AutoOpenMailbox && _settings.SelectedAccountId is Guid selectedId)
+        {
+            var selected = _settings.Accounts.FirstOrDefault(item => item.Id == selectedId);
+            if (selected is not null)
+                _workspaceMessage.Text = $"Выбран аккаунт: {selected.Email}\nПодключение к серверу почты ещё не реализовано.";
+        }
+    }
+
+    private void ShowMailboxPlaceholder(MailAccount account)
+    {
+        _workspaceMessage.Text =
+            $"Почтовый ящик: {account.Email}\n\nПодключение к почтовому серверу будет реализовано следующим этапом.";
     }
 
     private void ApplyTheme(bool dark)
@@ -81,6 +131,8 @@ public sealed class MainForm : Form
         BackColor = background;
         ForeColor = foreground;
         _workspace.BackColor = background;
+        _workspaceMessage.BackColor = background;
+        _workspaceMessage.ForeColor = foreground;
         _menu.BackColor = menuBackground;
         _menu.ForeColor = foreground;
 
