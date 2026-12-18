@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace MailClient;
 
-internal sealed class MailAccount
+public sealed class MailAccount
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Provider { get; set; } = "";
@@ -10,7 +10,7 @@ internal sealed class MailAccount
     public string DisplayName { get; set; } = "";
 }
 
-internal sealed class MailClientSettings
+public sealed class MailClientSettings
 {
     public List<MailAccount> Accounts { get; set; } = [];
     public Guid? SelectedAccountId { get; set; }
