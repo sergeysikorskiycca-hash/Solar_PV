@@ -104,6 +104,13 @@
                             IsEnabled="False"/>
                     <CheckBox x:Name="AutoReadCheckBox" Content="Автоматически читать ответы"
                               IsChecked="True" VerticalAlignment="Center" Margin="12,0"/>
+                    <ComboBox x:Name="VoiceComboBox" Width="190" Height="30"
+                              VerticalAlignment="Center" Margin="8,0"
+                              SelectionChanged="VoiceComboBox_SelectionChanged"/>
+                    <Slider x:Name="SpeechRateSlider" Width="110" Minimum="-10" Maximum="10"
+                            Value="0" TickFrequency="1" IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center" ValueChanged="SpeechRateSlider_ValueChanged"/>
+                    <Button Content="Остановить чтение" Click="StopSpeaking_Click"/>
                 </WrapPanel>
                 <TextBox x:Name="ConversationTextBox" Grid.Row="1"
                          IsReadOnly="True" AcceptsReturn="True"
