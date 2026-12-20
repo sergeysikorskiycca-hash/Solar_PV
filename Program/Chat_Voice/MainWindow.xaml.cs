@@ -1,0 +1,213 @@
+using NAudio.Wave;
+using System.Diagnostics;
+using System.Speech.Synthesis;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.IO;
+using Microsoft.Win32;
+
+namespace ChatVoice;
+
+public partial class MainWindow : Window
+{
+    private readonly BrowserBridgeServer _bridge = new();
+    private readonly SpeechSynthesizer _speaker = new();
+    private LocalSpeechInput? _speechInput;
+    private readonly string _dataRoot = Path.Combine(AppContext.BaseDirectory, "Data");
+    private readonly string _modelDirectory;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _modelDirectory = Path.Combine(_dataRoot, "Voice", "Models",
+            "sherpa-onnx-streaming-t-one-russian-2025-09-08");
+        RefreshMicrophones();
+        foreach (var voice in _speaker.GetInstalledVoices())
+            VoiceSelectionPlaceholder(voice.VoiceInfo.Name);
+        UpdaterService.ConfigureStartupConfirmation(Environment.GetCommandLineArgs());
+    }
+
+    private void VoiceSelectionPlaceholder(string name)
+    {
+        // Voice selection UI is added in the next interface pass.
+        if (string.IsNullOrWhiteSpace(name)) return;
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _bridge.AssistantMessageReceived += OnAssistantMessageReceived;
+            _bridge.ConnectionChanged += connected => Dispatcher.Invoke(() =>
+                BridgeStatusText.Text = connected ? "Firefox подключён." : "Ожидание соединения Firefox...");
+            await _bridge.StartAsync();
+            StatusText.Text = "Локальный голосовой интерфейс запущен. Открой ChatGPT в Firefox.";
+            UpdaterService.ConfirmSuccessfulStartup();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Не удалось запустить локальный мост Firefox: " + ex.Message;
+        }
+    }
+
+    private void OnAssistantMessageReceived(string text)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            ConversationTextBox.AppendText("ChatGPT: " + text + Environment.NewLine + Environment.NewLine);
+            ConversationTextBox.ScrollToEnd();
+            if (AutoReadCheckBox.IsChecked == true)
+                _speaker.SpeakAsync(text);
+        });
+    }
+
+    private void RefreshMicrophones_Click(object sender, RoutedEventArgs e) => RefreshMicrophones();
+
+    private void RefreshMicrophones()
+    {
+        var devices = Enumerable.Range(0, WaveIn.DeviceCount)
+            .Select(i => new MicrophoneItem(i, WaveIn.GetCapabilities(i).ProductName))
+            .ToList();
+        MicrophoneComboBox.ItemsSource = devices;
+        if (devices.Count > 0) MicrophoneComboBox.SelectedIndex = 0;
+        StatusText.Text = devices.Count == 0
+            ? "Микрофоны не обнаружены."
+            : $"Найдено микрофонов: {devices.Count}.";
+    }
+
+    private void StartListening_Click(object sender, RoutedEventArgs e)
+    {
+        if (MicrophoneComboBox.SelectedItem is not MicrophoneItem microphone)
+        {
+            StatusText.Text = "Сначала выбери микрофон.";
+            return;
+        }
+        try
+        {
+            _speechInput ??= CreateSpeechInput();
+            _speechInput.Start(microphone.DeviceNumber, MicrophoneModeComboBox.SelectedIndex == 1);
+            StartListeningButton.IsEnabled = false;
+            StopListeningButton.IsEnabled = true;
+            PushToTalkButton.IsEnabled = MicrophoneModeComboBox.SelectedIndex == 0;
+        }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
+    private LocalSpeechInput CreateSpeechInput()
+    {
+        var service = new LocalSpeechInput(_modelDirectory);
+        service.TextRecognized += text => Dispatcher.Invoke(() =>
+        {
+            RecognizedTextBox.Text = string.IsNullOrWhiteSpace(RecognizedTextBox.Text)
+                ? text
+                : RecognizedTextBox.Text.TrimEnd() + " " + text;
+        });
+        service.InputLevelChanged += level => Dispatcher.Invoke(() =>
+        {
+            MicrophoneLevelBar.Value = level;
+            MicrophoneLevelText.Text = $"{level:0} %";
+        });
+        service.StatusChanged += status => Dispatcher.Invoke(() => StatusText.Text = status);
+        return service;
+    }
+
+    private async void StopListening_Click(object sender, RoutedEventArgs e)
+    {
+        if (_speechInput is not null) await _speechInput.StopAsync();
+        StartListeningButton.IsEnabled = true;
+        StopListeningButton.IsEnabled = false;
+        PushToTalkButton.IsEnabled = false;
+    }
+
+    private void PushToTalk_Down(object sender, MouseButtonEventArgs e)
+    {
+        if (MicrophoneModeComboBox.SelectedIndex != 0) return;
+        if (MicrophoneComboBox.SelectedItem is not MicrophoneItem microphone) return;
+        try
+        {
+            _speechInput ??= CreateSpeechInput();
+            _speechInput.Start(microphone.DeviceNumber, continuous: false);
+            StatusText.Text = "Говори — запись завершится, когда отпустишь кнопку.";
+        }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
+    private async void PushToTalk_Up(object sender, MouseButtonEventArgs e)
+    {
+        if (_speechInput is not null) await _speechInput.StopAsync();
+    }
+
+    private async void InsertText_Click(object sender, RoutedEventArgs e)
+    {
+        var text = RecognizedTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            StatusText.Text = "Нет текста для вставки.";
+            return;
+        }
+        try
+        {
+            await _bridge.InsertTextAsync(text);
+            StatusText.Text = "Текст передан в поле ввода ChatGPT. Проверь его и отправь.";
+        }
+        catch (Exception ex) { StatusText.Text = "Не удалось передать текст: " + ex.Message; }
+    }
+
+    private void ClearText_Click(object sender, RoutedEventArgs e) => RecognizedTextBox.Clear();
+
+    private void OpenBridgeFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "BrowserBridge");
+        if (Directory.Exists(path))
+            Process.Start(new ProcessStartInfo("explorer.exe", path) { UseShellExecute = true });
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            StatusText.Text = "Проверка обновлений...";
+            var release = await UpdaterService.CheckLatestReleaseAsync();
+            if (release is null)
+            {
+                StatusText.Text = "Новых совместимых релизов пока нет.";
+                return;
+            }
+            if (release.Version <= UpdaterService.CurrentVersion)
+            {
+                StatusText.Text = "Установлена последняя версия.";
+                return;
+            }
+            var answer = MessageBox.Show(
+                $"Доступна версия {release.Version}. Скачать и установить?",
+                "Обновление Chat Voice", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+
+            var archive = await UpdaterService.DownloadAndVerifyAsync(release);
+            UpdaterService.StartUpdate(archive, release);
+            Close();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Ошибка обновления: " + ex.Message;
+            MessageBox.Show(ex.Message, "Chat Voice — обновление", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void DownloadModel_Click(object sender, RoutedEventArgs e)
+    {
+        StatusText.Text = "Загрузчик модели будет подключён следующим этапом разработки.";
+        await Task.CompletedTask;
+    }
+
+    private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_speechInput is not null) await _speechInput.StopAsync();
+        _speechInput?.Dispose();
+        _speaker.Dispose();
+        await _bridge.DisposeAsync();
+    }
+
+    private sealed record MicrophoneItem(int DeviceNumber, string Name);
+}
