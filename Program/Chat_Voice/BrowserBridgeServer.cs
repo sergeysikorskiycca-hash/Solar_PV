@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -7,7 +9,7 @@ namespace ChatVoice;
 
 internal sealed class BrowserBridgeServer : IAsyncDisposable
 {
-    private readonly HttpListener _listener = new();
+    private readonly TcpListener _listener = new(IPAddress.Loopback, 17891);
     private readonly List<WebSocket> _clients = [];
     private readonly SemaphoreSlim _clientsLock = new(1, 1);
     private CancellationTokenSource? _stop;
@@ -15,46 +17,70 @@ internal sealed class BrowserBridgeServer : IAsyncDisposable
     public event Action<string>? AssistantMessageReceived;
     public event Action<bool>? ConnectionChanged;
 
-    public async Task StartAsync(CancellationToken cancellationToken = default)
+    public Task StartAsync(CancellationToken cancellationToken = default)
     {
-        if (_listener.IsListening) return;
+        if (_stop is not null) return Task.CompletedTask;
         _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _listener.Prefixes.Add("http://127.0.0.1:17891/");
         _listener.Start();
         _ = AcceptLoopAsync(_stop.Token);
-        await Task.CompletedTask;
+        return Task.CompletedTask;
     }
 
     private async Task AcceptLoopAsync(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
-            HttpListenerContext context;
-            try { context = await _listener.GetContextAsync().WaitAsync(token); }
+            TcpClient client;
+            try { client = await _listener.AcceptTcpClientAsync(token); }
             catch (OperationCanceledException) { break; }
-            catch (HttpListenerException) { break; }
-            catch (ObjectDisposedException) { break; }
+            catch (SocketException) { break; }
 
-            if (!context.Request.IsWebSocketRequest)
-            {
-                context.Response.StatusCode = 400;
-                context.Response.Close();
-                continue;
-            }
-
-            try
-            {
-                var accepted = await context.AcceptWebSocketAsync(null);
-                _ = HandleClientAsync(accepted.WebSocket, token);
-            }
-            catch
-            {
-                try { context.Response.Abort(); } catch { }
-            }
+            _ = HandleHandshakeAsync(client, token);
         }
     }
 
-    private async Task HandleClientAsync(WebSocket socket, CancellationToken token)
+    private async Task HandleHandshakeAsync(TcpClient client, CancellationToken token)
+    {
+        NetworkStream? stream = null;
+        try
+        {
+            stream = client.GetStream();
+            var header = new List<byte>(1024);
+            var one = new byte[1];
+            while (header.Count < 16 * 1024)
+            {
+                var read = await stream.ReadAsync(one, token);
+                if (read == 0) throw new IOException("Firefox закрыла соединение до WebSocket handshake.");
+                header.Add(one[0]);
+                var n = header.Count;
+                if (n >= 4 && header[n - 4] == 13 && header[n - 3] == 10 &&
+                    header[n - 2] == 13 && header[n - 1] == 10) break;
+            }
+
+            var request = Encoding.ASCII.GetString(header.ToArray());
+            var keyLine = request.Split("\r\n", StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(line => line.StartsWith("Sec-WebSocket-Key:", StringComparison.OrdinalIgnoreCase));
+            if (keyLine is null) throw new InvalidDataException("В запросе Firefox отсутствует WebSocket key.");
+            var key = keyLine[(keyLine.IndexOf(':') + 1)..].Trim();
+            var accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(
+                key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+            var response = "HTTP/1.1 101 Switching Protocols\r\n" +
+                           "Upgrade: websocket\r\nConnection: Upgrade\r\n" +
+                           "Sec-WebSocket-Accept: " + accept + "\r\n\r\n";
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(response), token);
+
+            var socket = WebSocket.CreateFromStream(stream, true, null, TimeSpan.FromSeconds(30));
+            stream = null;
+            _ = HandleClientAsync(socket, client, token);
+        }
+        catch
+        {
+            stream?.Dispose();
+            client.Dispose();
+        }
+    }
+
+    private async Task HandleClientAsync(WebSocket socket, TcpClient client, CancellationToken token)
     {
         await _clientsLock.WaitAsync(token);
         try { _clients.Add(socket); }
@@ -97,6 +123,7 @@ internal sealed class BrowserBridgeServer : IAsyncDisposable
             finally { _clientsLock.Release(); }
             ConnectionChanged?.Invoke(_clients.Count > 0);
             try { socket.Dispose(); } catch { }
+            client.Dispose();
         }
     }
 
@@ -131,7 +158,6 @@ internal sealed class BrowserBridgeServer : IAsyncDisposable
             _clients.Clear();
         }
         finally { _clientsLock.Release(); }
-        _listener.Close();
         _stop?.Dispose();
         _clientsLock.Dispose();
     }
