@@ -88,23 +88,34 @@ internal sealed class LocalSpeechInput : IDisposable
         lock (_sync)
         {
             _utterance ??= new MemoryStream();
-            if (!_continuous || rms > 0.012 || _voiceDetected)
-                _utterance.Write(e.Buffer, 0, e.BytesRecorded);
-            if (rms > 0.012)
+            if (!_continuous)
             {
-                if (_continuous && !_voiceDetected)
+                _utterance.Write(e.Buffer, 0, e.BytesRecorded);
+                if (rms > 0.012)
+                {
+                    _voiceDetected = true;
+                    _lastVoiceUtc = DateTime.UtcNow;
+                }
+            }
+            else if (rms > 0.012)
+            {
+                if (!_voiceDetected)
                     _utterance.SetLength(0);
+                _utterance.Write(e.Buffer, 0, e.BytesRecorded);
                 _voiceDetected = true;
                 _lastVoiceUtc = DateTime.UtcNow;
             }
-            else if (_continuous && _voiceDetected &&
-                     DateTime.UtcNow - _lastVoiceUtc > TimeSpan.FromMilliseconds(1100) &&
-                     _utterance.Length > SampleRate * 2 / 2)
+            else if (_voiceDetected)
             {
-                var bytes = _utterance.ToArray();
-                _utterance.SetLength(0);
-                _voiceDetected = false;
-                _ = Task.Run(() => RecognizeAsync(bytes));
+                _utterance.Write(e.Buffer, 0, e.BytesRecorded);
+                if (DateTime.UtcNow - _lastVoiceUtc > TimeSpan.FromMilliseconds(1100) &&
+                    _utterance.Length > SampleRate * 2 / 2)
+                {
+                    var bytes = _utterance.ToArray();
+                    _utterance.SetLength(0);
+                    _voiceDetected = false;
+                    _ = Task.Run(() => RecognizeAsync(bytes));
+                }
             }
         }
     }
