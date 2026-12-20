@@ -34,6 +34,7 @@ public partial class MainWindow : Window
         try
         {
             _bridge.AssistantMessageReceived += OnAssistantMessageReceived;
+            _bridge.BridgeErrorReceived += message => Dispatcher.Invoke(() => StatusText.Text = message);
             _bridge.ConnectionChanged += connected => Dispatcher.Invoke(() =>
                 BridgeStatusText.Text = connected ? "Firefox подключён." : "Ожидание соединения Firefox...");
             await _bridge.StartAsync();
@@ -155,8 +156,11 @@ public partial class MainWindow : Window
         }
         try
         {
-            await _bridge.InsertTextAsync(text);
-            StatusText.Text = "Текст передан в поле ввода ChatGPT. Проверь его и отправь.";
+            var target = TargetComboBox.SelectedIndex == 1 ? "tab" : "sidebar";
+            await _bridge.InsertTextAsync(text, target);
+            StatusText.Text = target == "sidebar"
+                ? "Команда передана в боковую панель Chat Voice. Если она закрыта, открой её значком расширения Firefox."
+                : "Команда передана в активную вкладку ChatGPT. Проверь текст и отправь.";
         }
         catch (Exception ex) { StatusText.Text = "Не удалось передать текст: " + ex.Message; }
     }
