@@ -88,9 +88,12 @@ internal sealed class LocalSpeechInput : IDisposable
         lock (_sync)
         {
             _utterance ??= new MemoryStream();
-            _utterance.Write(e.Buffer, 0, e.BytesRecorded);
+            if (!_continuous || rms > 0.012 || _voiceDetected)
+                _utterance.Write(e.Buffer, 0, e.BytesRecorded);
             if (rms > 0.012)
             {
+                if (_continuous && !_voiceDetected)
+                    _utterance.SetLength(0);
                 _voiceDetected = true;
                 _lastVoiceUtc = DateTime.UtcNow;
             }
