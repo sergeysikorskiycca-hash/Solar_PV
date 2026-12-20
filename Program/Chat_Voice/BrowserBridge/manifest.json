@@ -1,0 +1,31 @@
+{
+  "manifest_version": 2,
+  "name": "Chat Voice — Firefox Bridge",
+  "version": "0.1.0",
+  "description": "Локальный мост между Chat Voice и открытым чатом ChatGPT.",
+  "applications": {
+    "gecko": {
+      "id": "chat-voice-bridge@local",
+      "strict_min_version": "115.0"
+    }
+  },
+  "permissions": [
+    "tabs",
+    "http://127.0.0.1/*",
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
