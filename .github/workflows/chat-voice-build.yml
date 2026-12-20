@@ -1,0 +1,35 @@
+name: Chat Voice — build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Program/Chat_Voice/**'
+      - '.github/workflows/chat-voice-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore Program/Chat_Voice/Chat_Voice.csproj
+      - name: Build
+        run: dotnet build Program/Chat_Voice/Chat_Voice.csproj --configuration Release --no-restore
+      - name: Publish x64
+        run: dotnet publish Program/Chat_Voice/Chat_Voice.csproj --configuration Release --no-restore --runtime win-x64 --self-contained true --output artifacts/Chat_Voice
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chat-Voice-win-x64
+          path: artifacts/Chat_Voice/
+          if-no-files-found: error
