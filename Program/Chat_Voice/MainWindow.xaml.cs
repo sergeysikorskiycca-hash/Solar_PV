@@ -21,6 +21,11 @@ public partial class MainWindow : Window
         _modelDirectory = Path.Combine(_dataRoot, "Voice", "Models",
             "sherpa-onnx-streaming-t-one-russian-2025-09-08");
         RefreshMicrophones();
+        VoiceComboBox.ItemsSource = _speaker.GetInstalledVoices()
+            .Where(v => v.Enabled)
+            .Select(v => v.VoiceInfo.Name)
+            .ToList();
+        if (VoiceComboBox.Items.Count > 0) VoiceComboBox.SelectedIndex = 0;
         UpdaterService.ConfigureStartupConfirmation(Environment.GetCommandLineArgs());
     }
 
@@ -48,7 +53,10 @@ public partial class MainWindow : Window
             ConversationTextBox.AppendText("ChatGPT: " + text + Environment.NewLine + Environment.NewLine);
             ConversationTextBox.ScrollToEnd();
             if (AutoReadCheckBox.IsChecked == true)
+            {
+                _speaker.SpeakAsyncCancelAll();
                 _speaker.SpeakAsync(text);
+            }
         });
     }
 
@@ -154,6 +162,25 @@ public partial class MainWindow : Window
     }
 
     private void ClearText_Click(object sender, RoutedEventArgs e) => RecognizedTextBox.Clear();
+
+    private void VoiceComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (VoiceComboBox.SelectedItem is string voice)
+        {
+            try { _speaker.SelectVoice(voice); }
+            catch (Exception ex) { StatusText.Text = "Не удалось выбрать голос: " + ex.Message; }
+        }
+    }
+
+    private void SpeechRateSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_speaker is not null)
+        {
+            try { _speaker.Rate = (int)e.NewValue; } catch { }
+        }
+    }
+
+    private void StopSpeaking_Click(object sender, RoutedEventArgs e) => _speaker.SpeakAsyncCancelAll();
 
     private void OpenBridgeFolder_Click(object sender, RoutedEventArgs e)
     {
