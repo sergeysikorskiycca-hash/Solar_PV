@@ -16,6 +16,7 @@ internal sealed class BrowserBridgeServer : IAsyncDisposable
     private CancellationTokenSource? _stop;
 
     public event Action<string>? AssistantMessageReceived;
+    public event Action<string>? BridgeErrorReceived;
     public event Action<bool>? ConnectionChanged;
 
     public Task StartAsync(CancellationToken cancellationToken = default)
@@ -104,13 +105,21 @@ internal sealed class BrowserBridgeServer : IAsyncDisposable
 
                 using var document = JsonDocument.Parse(message.ToArray());
                 var root = document.RootElement;
-                if (root.TryGetProperty("type", out var type) &&
-                    type.GetString() == "assistant_message" &&
-                    root.TryGetProperty("text", out var text))
+                if (!root.TryGetProperty("type", out var type)) continue;
+
+                if (type.GetString() == "assistant_message" &&
+                    root.TryGetProperty("text", out var assistantText))
                 {
-                    var value = text.GetString();
+                    var value = assistantText.GetString();
                     if (!string.IsNullOrWhiteSpace(value))
                         AssistantMessageReceived?.Invoke(value);
+                }
+                else if (type.GetString() == "bridge_error" &&
+                         root.TryGetProperty("message", out var errorText))
+                {
+                    var value = errorText.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
+                        BridgeErrorReceived?.Invoke(value);
                 }
             }
         }
@@ -128,9 +137,9 @@ internal sealed class BrowserBridgeServer : IAsyncDisposable
         }
     }
 
-    public async Task InsertTextAsync(string text, CancellationToken cancellationToken = default)
+    public async Task InsertTextAsync(string text, string target, CancellationToken cancellationToken = default)
     {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(new { type = "fill_composer", text });
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new { type = "fill_composer", text, target });
         await _clientsLock.WaitAsync(cancellationToken);
         try
         {
