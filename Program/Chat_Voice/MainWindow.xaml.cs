@@ -12,7 +12,7 @@ public partial class MainWindow : Window
     private readonly BrowserBridgeServer _bridge = new();
     private readonly SpeechSynthesizer _speaker = new();
     private LocalSpeechInput? _speechInput;
-    private readonly string _dataRoot = Path.Combine(AppContext.BaseDirectory, "Data");
+    private readonly string _dataRoot = UpdaterService.DataDirectory;
     private readonly string _modelDirectory;
 
     public MainWindow()
