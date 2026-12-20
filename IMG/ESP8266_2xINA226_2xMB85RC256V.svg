@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200">
+<defs>
+ <style>
+ .bg{fill:#fff}.title{font: bold 32px Arial;fill:#172033}.sub{font:18px Arial;fill:#526078}
+ .head{font:bold 21px Arial;fill:#172033}.txt{font:17px Arial;fill:#172033}.small{font:14px Arial;fill:#526078}
+ .chip{fill:#f4f7fb;stroke:#334155;stroke-width:2}.esp{fill:#eef6ff;stroke:#2563eb;stroke-width:2.5}
+ .fram{fill:#f3fbf5;stroke:#15803d;stroke-width:2}.ina{fill:#fff8ed;stroke:#c2410c;stroke-width:2}
+ .wire{stroke:#334155;stroke-width:3;fill:none}.i2c{stroke:#2563eb;stroke-width:4;fill:none}.pwr{stroke:#dc2626;stroke-width:3;fill:none}.gnd{stroke:#475569;stroke-width:3;fill:none}
+ .dash{stroke-dasharray:8 7}.pin{font:bold 15px Arial;fill:#172033}.addr{font:bold 15px Arial;fill:#7c2d12}
+ .box{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}.note{font:15px Arial;fill:#334155}
+ </style>
+</defs>
+<rect class="bg" width="1600" height="1200"/>
+<text x="60" y="62" class="title">ESP8266 + 2× INA226 + 2× MB85RC256V</text>
+<text x="60" y="96" class="sub">Принципиальная схема соединений • общая шина I²C • питание 3,3 В</text>
+<rect x="60" y="125" width="1480" height="1000" rx="18" fill="none" stroke="#94a3b8" stroke-width="2"/>
+
+<!-- ESP8266 -->
+<rect x="100" y="300" width="330" height="410" rx="14" class="esp"/>
+<text x="265" y="342" text-anchor="middle" class="head">ESP8266</text>
+<text x="265" y="370" text-anchor="middle" class="small">контроллер / I²C master</text>
+<line x1="430" y1="430" x2="470" y2="430" class="i2c"/>
+<line x1="430" y1="485" x2="470" y2="485" class="i2c"/>
+<text x="120" y="435" class="pin">GPIO4 / SDA</text>
+<text x="120" y="490" class="pin">GPIO5 / SCL</text>
+<text x="120" y="555" class="pin">3V3</text>
+<text x="120" y="610" class="pin">GND</text>
+<text x="120" y="665" class="small">Остальные GPIO не задействованы</text>
+<line x1="430" y1="550" x2="470" y2="550" class="pwr"/>
+<line x1="430" y1="605" x2="470" y2="605" class="gnd"/>
+
+<!-- I2C bus rails -->
+<path d="M470 430 H1435" class="i2c"/>
+<path d="M470 485 H1435" class="i2c"/>
+<text x="490" y="414" class="pin" fill="#1d4ed8">SDA</text>
+<text x="490" y="470" class="pin" fill="#1d4ed8">SCL</text>
+<path d="M470 550 H1435" class="pwr"/>
+<path d="M470 605 H1435" class="gnd"/>
+<text x="490" y="540" class="pin" fill="#b91c1c">+3V3</text>
+<text x="490" y="596" class="pin">GND</text>
+
+<!-- pullups -->
+<rect x="690" y="245" width="240" height="95" rx="10" class="box"/>
+<text x="810" y="275" text-anchor="middle" class="head">Подтяжки I²C</text>
+<text x="810" y="302" text-anchor="middle" class="txt">RPU1, RPU2</text>
+<text x="810" y="325" text-anchor="middle" class="small">к +3V3 (номинал по расчёту шины)</text>
+<path d="M760 340 V430 M860 340 V485" class="wire dash"/>
+
+<!-- INA226 1 -->
+<rect x="535" y="650" width="400" height="205" rx="12" class="ina"/>
+<text x="735" y="684" text-anchor="middle" class="head">INA226 №1</text>
+<text x="555" y="720" class="txt">1 A1 = GND</text><text x="555" y="748" class="txt">2 A0 = GND</text>
+<text x="555" y="776" class="txt">3 ALERT — NC</text>
+<text x="555" y="804" class="txt">4 SDA   5 SCL</text>
+<text x="755" y="720" class="txt">6 VS = +3V3</text><text x="755" y="748" class="txt">7 GND</text>
+<text x="755" y="776" class="txt">8 VBUS = BUS1+</text>
+<text x="755" y="804" class="txt">9 IN−   10 IN+</text>
+<text x="735" y="838" text-anchor="middle" class="addr">I²C address: 0x40</text>
+<path d="M620 650 V430 M680 650 V485 M825 650 V550 M875 650 V605" class="wire dash"/>
+
+<!-- INA226 2 -->
+<rect x="1000" y="650" width="400" height="205" rx="12" class="ina"/>
+<text x="1200" y="684" text-anchor="middle" class="head">INA226 №2</text>
+<text x="1020" y="720" class="txt">1 A1 = GND</text><text x="1020" y="748" class="txt">2 A0 = +3V3</text>
+<text x="1020" y="776" class="txt">3 ALERT — NC</text>
+<text x="1020" y="804" class="txt">4 SDA   5 SCL</text>
+<text x="1220" y="720" class="txt">6 VS = +3V3</text><text x="1220" y="748" class="txt">7 GND</text>
+<text x="1220" y="776" class="txt">8 VBUS = BUS2+</text>
+<text x="1220" y="804" class="txt">9 IN−   10 IN+</text>
+<text x="1200" y="838" text-anchor="middle" class="addr">I²C address: 0x41</text>
+<path d="M1080 650 V430 M1140 650 V485 M1285 650 V550 M1335 650 V605" class="wire dash"/>
+
+<!-- FRAM 1 -->
+<rect x="535" y="900" width="400" height="165" rx="12" class="fram"/>
+<text x="735" y="934" text-anchor="middle" class="head">MB85RC256V №1 (SOP-8)</text>
+<text x="555" y="970" class="txt">1 A0=GND   2 A1=GND</text>
+<text x="555" y="998" class="txt">3 A2=GND   4 VSS=GND</text>
+<text x="755" y="970" class="txt">5 SDA   6 SCL</text>
+<text x="755" y="998" class="txt">7 WP=GND  8 VDD=+3V3</text>
+<text x="735" y="1038" text-anchor="middle" class="addr">I²C address: 0x50</text>
+<path d="M620 900 V430 M680 900 V485 M825 900 V550 M875 900 V605" class="wire dash"/>
+
+<!-- FRAM 2 -->
+<rect x="1000" y="900" width="400" height="165" rx="12" class="fram"/>
+<text x="1200" y="934" text-anchor="middle" class="head">MB85RC256V №2 (SOP-8)</text>
+<text x="1020" y="970" class="txt">1 A0=+3V3  2 A1=GND</text>
+<text x="1020" y="998" class="txt">3 A2=GND  4 VSS=GND</text>
+<text x="1220" y="970" class="txt">5 SDA   6 SCL</text>
+<text x="1220" y="998" class="txt">7 WP=GND  8 VDD=+3V3</text>
+<text x="1200" y="1038" text-anchor="middle" class="addr">I²C address: 0x51</text>
+<path d="M1080 900 V430 M1140 900 V485 M1285 900 V550 M1335 900 V605" class="wire dash"/>
+
+<!-- shunts and measurement terminals -->
+<rect x="80" y="760" width="390" height="300" rx="12" class="box"/>
+<text x="275" y="795" text-anchor="middle" class="head">Измерительные цепи</text>
+<text x="105" y="840" class="txt">Канал 1:</text>
+<text x="105" y="870" class="txt">Источник+ → IN+ → [ RSHUNT1 ] → IN− → Нагрузка+</text>
+<text x="105" y="900" class="small">VBUS1 подключить к стороне нагрузки (+ после шунта)</text>
+<line x1="105" y1="925" x2="445" y2="925" stroke="#c2410c" stroke-width="2"/>
+<text x="105" y="965" class="txt">Канал 2:</text>
+<text x="105" y="995" class="txt">Источник+ → IN+ → [ RSHUNT2 ] → IN− → Нагрузка+</text>
+<text x="105" y="1025" class="small">VBUS2 подключить к стороне нагрузки (+ после шунта)</text>
+
+<!-- notes -->
+<rect x="80" y="1080" width="1320" height="30" rx="6" fill="#fff7ed" stroke="#fdba74"/>
+<text x="95" y="1101" class="note">Важно: все GND общие. Питать логические цепи от 3,3 В. ALERT не подключён (NC). Шунты показаны условно, без номинала.</text>
+<text x="1420" y="1148" text-anchor="end" class="small">Схема соединений; распиновка микросхем — по документации TI и Fujitsu.</text>
+</svg>
