@@ -3,9 +3,7 @@ using System.Diagnostics;
 using System.Speech.Synthesis;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.IO;
-using Microsoft.Win32;
 
 namespace ChatVoice;
 
@@ -23,15 +21,7 @@ public partial class MainWindow : Window
         _modelDirectory = Path.Combine(_dataRoot, "Voice", "Models",
             "sherpa-onnx-streaming-t-one-russian-2025-09-08");
         RefreshMicrophones();
-        foreach (var voice in _speaker.GetInstalledVoices())
-            VoiceSelectionPlaceholder(voice.VoiceInfo.Name);
         UpdaterService.ConfigureStartupConfirmation(Environment.GetCommandLineArgs());
-    }
-
-    private void VoiceSelectionPlaceholder(string name)
-    {
-        // Voice selection UI is added in the next interface pass.
-        if (string.IsNullOrWhiteSpace(name)) return;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -78,6 +68,17 @@ public partial class MainWindow : Window
 
     private void StartListening_Click(object sender, RoutedEventArgs e)
     {
+        if (MicrophoneModeComboBox.SelectedIndex == 0)
+        {
+            PushToTalkButton.IsEnabled = true;
+            StatusText.Text = "Режим рации готов. Удерживай кнопку «Удерживай для разговора».";
+            return;
+        }
+        StartCapture(continuous: true);
+    }
+
+    private void StartCapture(bool continuous)
+    {
         if (MicrophoneComboBox.SelectedItem is not MicrophoneItem microphone)
         {
             StatusText.Text = "Сначала выбери микрофон.";
@@ -86,10 +87,10 @@ public partial class MainWindow : Window
         try
         {
             _speechInput ??= CreateSpeechInput();
-            _speechInput.Start(microphone.DeviceNumber, MicrophoneModeComboBox.SelectedIndex == 1);
+            _speechInput.Start(microphone.DeviceNumber, continuous);
             StartListeningButton.IsEnabled = false;
             StopListeningButton.IsEnabled = true;
-            PushToTalkButton.IsEnabled = MicrophoneModeComboBox.SelectedIndex == 0;
+            PushToTalkButton.IsEnabled = !continuous;
         }
         catch (Exception ex) { StatusText.Text = ex.Message; }
     }
@@ -112,30 +113,28 @@ public partial class MainWindow : Window
         return service;
     }
 
+    private void PushToTalk_Down(object sender, MouseButtonEventArgs e)
+    {
+        if (MicrophoneModeComboBox.SelectedIndex != 0) return;
+        if (_speechInput?.IsRunning == true) return;
+        StartCapture(continuous: false);
+    }
+
+    private async void PushToTalk_Up(object sender, MouseButtonEventArgs e)
+    {
+        if (MicrophoneModeComboBox.SelectedIndex != 0) return;
+        if (_speechInput is not null) await _speechInput.StopAsync();
+        StartListeningButton.IsEnabled = true;
+        StopListeningButton.IsEnabled = false;
+        PushToTalkButton.IsEnabled = true;
+    }
+
     private async void StopListening_Click(object sender, RoutedEventArgs e)
     {
         if (_speechInput is not null) await _speechInput.StopAsync();
         StartListeningButton.IsEnabled = true;
         StopListeningButton.IsEnabled = false;
         PushToTalkButton.IsEnabled = false;
-    }
-
-    private void PushToTalk_Down(object sender, MouseButtonEventArgs e)
-    {
-        if (MicrophoneModeComboBox.SelectedIndex != 0) return;
-        if (MicrophoneComboBox.SelectedItem is not MicrophoneItem microphone) return;
-        try
-        {
-            _speechInput ??= CreateSpeechInput();
-            _speechInput.Start(microphone.DeviceNumber, continuous: false);
-            StatusText.Text = "Говори — запись завершится, когда отпустишь кнопку.";
-        }
-        catch (Exception ex) { StatusText.Text = ex.Message; }
-    }
-
-    private async void PushToTalk_Up(object sender, MouseButtonEventArgs e)
-    {
-        if (_speechInput is not null) await _speechInput.StopAsync();
     }
 
     private async void InsertText_Click(object sender, RoutedEventArgs e)
@@ -197,8 +196,17 @@ public partial class MainWindow : Window
 
     private async void DownloadModel_Click(object sender, RoutedEventArgs e)
     {
-        StatusText.Text = "Загрузчик модели будет подключён следующим этапом разработки.";
-        await Task.CompletedTask;
+        try
+        {
+            StatusText.Text = "Загрузка русской модели Sherpa-ONNX...";
+            await ModelDownloadService.DownloadAsync(_dataRoot);
+            StatusText.Text = "Русская модель T-one успешно загружена. Можно включать микрофон.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Ошибка загрузки модели: " + ex.Message;
+            MessageBox.Show(ex.Message, "Chat Voice — модель речи", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
