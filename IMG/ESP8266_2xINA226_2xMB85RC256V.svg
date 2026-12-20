@@ -84,6 +84,10 @@
 <text x="1340" y="742" text-anchor="middle" class="small">ALERT (3) — NC</text>
 <path d="M1140 615 H1110 V240 H650 M1140 670 H1090 V280 H650 M1540 615 H1560 V200 M1540 670 H1580 V155" class="w"/>
 
+<!-- Address straps for INA226 -->
+<path d="M640 450 H625 V200 M640 505 H605 V200 M1140 450 H1120 V200 M1140 505 H1100 V155" class="w"/>
+<text x="575" y="445" class="small">A1=GND</text><text x="575" y="500" class="small">A0=GND</text>
+<text x="1045" y="445" class="small">A1=GND</text><text x="1045" y="500" class="small">A0=+3V3</text>
 <!-- FRAM symbols -->
 <rect x="690" y="850" width="300" height="310" class="chip"/>
 <text x="840" y="885" text-anchor="middle" class="h">U3 — MB85RC256V</text>
@@ -96,7 +100,7 @@
 <g class="pn"><text x="970" y="925">8</text><text x="970" y="980">7</text><text x="970" y="1035">6</text><text x="970" y="1090">5</text></g>
 <g class="p"><text x="905" y="935">VDD</text><text x="905" y="990">WP</text><text x="905" y="1045">SCL</text><text x="905" y="1100">SDA</text></g>
 <text x="840" y="1140" text-anchor="middle" class="label">A2=0, A1=0, A0=0 → 0x50</text>
-<path d="M640 930 H610 V240 H650 M640 985 H590 V200 M640 1040 H570 V200 M640 1095 H550 V200 M1040 930 H1060 V155 M1040 985 H1080 V200 M1040 1040 H1100 V280 M1040 1095 H1120 V240" class="w"/>
+<path d="M640 930 H600 V200 M640 985 H590 V200 M640 1040 H570 V200 M640 1095 H550 V200 M1040 930 H1060 V155 M1040 985 H1080 V200 M1040 1040 H1100 V280 M1040 1095 H1120 V240" class="w"/>
 
 <rect x="1190" y="850" width="300" height="310" class="chip"/>
 <text x="1340" y="885" text-anchor="middle" class="h">U4 — MB85RC256V</text>
@@ -107,7 +111,7 @@
 <g class="pn"><text x="1470" y="925">8</text><text x="1470" y="980">7</text><text x="1470" y="1035">6</text><text x="1470" y="1090">5</text></g>
 <g class="p"><text x="1405" y="935">VDD</text><text x="1405" y="990">WP</text><text x="1405" y="1045">SCL</text><text x="1405" y="1100">SDA</text></g>
 <text x="1340" y="1140" text-anchor="middle" class="label">A2=0, A1=0, A0=1 → 0x51</text>
-<path d="M1140 930 H1160 V240 H650 M1140 985 H1180 V200 M1140 1040 H1160 V200 M1140 1095 H1140 V200 M1540 930 H1560 V155 M1540 985 H1580 V200 M1540 1040 H1600 V280 M1540 1095 H1620 V240" class="w"/>
+<path d="M1140 930 H1160 V155 M1140 985 H1180 V200 M1140 1040 H1160 V200 M1140 1095 H1140 V200 M1540 930 H1560 V155 M1540 985 H1580 V200 M1540 1040 H1600 V280 M1540 1095 H1620 V240" class="w"/>
 
 <!-- shunt circuits -->
 <rect x="70" y="850" width="500" height="310" fill="#fff" stroke="#64748b" stroke-width="1.8"/>
