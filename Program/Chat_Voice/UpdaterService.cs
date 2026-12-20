@@ -195,7 +195,7 @@ internal static class UpdaterService
     {
         EnsureDataStorage();
         var helperPath = Path.Combine(UpdaterRoot, "apply-update.ps1");
-        // Same embedded PowerShell helper architecture as Solar Power Plant.
+        // Use the shared, application-neutral PowerShell updater template.
         var templatePath = Path.Combine(AppContext.BaseDirectory, "UpdaterTemplate.ps1");
         if (!File.Exists(templatePath))
             throw new FileNotFoundException("Не найден шаблон обновлятора.", templatePath);
