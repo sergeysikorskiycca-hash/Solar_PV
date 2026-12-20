@@ -3,10 +3,11 @@ SOLAR_PV — РЕПОЗИТОРИЙ ПРОЕКТОВ
 
 Назначение
 ----------
-Репозиторий содержит два активных проекта:
+Репозиторий содержит три активных проекта:
 
 1. Solar Power Plant — система мониторинга солнечной электростанции: Windows-приложение и прошивки контроллеров.
 2. Ollama Control — Windows-программа для управления локальной Ollama.
+3. Chat Voice — отдельное Windows-приложение для локального голосового общения с ChatGPT через Firefox.
 
 СТРУКТУРА
 ---------
@@ -14,6 +15,7 @@ SOLAR_PV — РЕПОЗИТОРИЙ ПРОЕКТОВ
 /Program/
     /Solar_Power_Plant/   — приложение, прошивки, документация и инструменты Solar Power Plant.
     /Ollama_Control/      — исходный код и документация Ollama Control.
+    /Chat_Voice/          — локальный голосовой интерфейс ChatGPT и Firefox Bridge.
     AI_ENTRY_GATE.md      — обязательный входной контроль для ИИ-разработчиков.
     README.md             — описание каталога проектов.
 
@@ -63,3 +65,4 @@ OLLAMA CONTROL
 Репозиторий: https://github.com/sergeysikorskiycca-hash/Solar_PV
 Solar Power Plant: https://github.com/sergeysikorskiycca-hash/Solar_PV/tree/main/Program/Solar_Power_Plant
 Ollama Control: https://github.com/sergeysikorskiycca-hash/Solar_PV/tree/main/Program/Ollama_Control
+Chat Voice: https://github.com/sergeysikorskiycca-hash/Solar_PV/tree/main/Program/Chat_Voice
