@@ -128,10 +128,21 @@
                          VerticalScrollBarVisibility="Auto"
                          Background="#17181A" Foreground="#E8EAED"
                          BorderBrush="#45474D" Padding="8"/>
-                <WrapPanel HorizontalAlignment="Right" Margin="0,6,0,0">
-                    <Button Content="Очистить" Click="ClearText_Click"/>
-                    <Button Content="Вставить в чат" Click="InsertText_Click"/>
-                </WrapPanel>
+                <DockPanel Margin="0,8,0,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Куда вставлять:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <ComboBox x:Name="TargetComboBox" Width="260" Height="30" SelectedIndex="0">
+                            <ComboBoxItem Content="Боковая панель Chat Voice"/>
+                            <ComboBoxItem Content="Активная вкладка ChatGPT"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <WrapPanel HorizontalAlignment="Right">
+                        <Button Content="Очистить" Click="ClearText_Click"/>
+                        <Button Content="Вставить в чат" Click="InsertText_Click"/>
+                    </WrapPanel>
+                </DockPanel>
+                <TextBlock Text="Для боковой панели нажми значок Chat Voice на панели инструментов Firefox и выбери ChatGPT."
+                           Foreground="#B8BCC2" FontSize="11" Margin="0,7,0,0"/>
             </StackPanel>
         </Border>
         <TextBlock Grid.Row="4" x:Name="StatusText" Text="Готово"
