@@ -1,0 +1,19 @@
+{
+  "dependencies": [
+    {
+      "name": "qt5",
+      "features": [
+        "serialport",
+        "script",
+        "extras",
+        "multimedia"
+      ]
+    },
+    {
+      "name": "sqlite3",
+      "features": [
+        "fts5"
+      ]
+    }    
+  ]
+}
