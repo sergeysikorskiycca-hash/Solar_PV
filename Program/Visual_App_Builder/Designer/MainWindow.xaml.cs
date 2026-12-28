@@ -550,7 +550,7 @@ namespace VisualAppBuilder
                 {
                     menu.Children.Add(new Border
                     {
-                        Background = new SolidColorBrush(ParseColorSafe("#FF414B59", "#FF414B59")),
+                        Background = new SolidColorBrush(ParseColorSafe(element.Background, "#FF414B59")),
                         CornerRadius = new CornerRadius(3),
                         Margin = new Thickness(2),
                         Padding = new Thickness(9, 5, 9, 5),
