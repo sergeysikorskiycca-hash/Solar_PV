@@ -12,6 +12,7 @@
                 <Button Content="Открыть" Click="OpenProject_Click" />
                 <Button Content="Сохранить" Click="SaveProject_Click" />
                 <Button Content="Сохранить как…" Click="SaveAsProject_Click" />
+                <Button Content="Проверить обновления" Click="CheckUpdates_Click" />
                 <Separator Width="1" />
                 <Button x:Name="UndoButton" Content="↶ Отменить" Click="Undo_Click" IsEnabled="False" />
                 <Button x:Name="RedoButton" Content="↷ Повторить" Click="Redo_Click" IsEnabled="False" />
@@ -43,6 +44,13 @@
                         <Button Content="＋ Кнопка" Click="AddButton_Click" HorizontalContentAlignment="Left" />
                         <Button Content="＋ Поле ввода" Click="AddTextBox_Click" HorizontalContentAlignment="Left" />
                         <Button Content="＋ Список" Click="AddListBox_Click" HorizontalContentAlignment="Left" />
+                        <Separator Margin="2,6" />
+                        <TextBlock Text="ГОТОВЫЕ МЕНЮ" Foreground="{StaticResource MutedTextBrush}" Margin="3,3" />
+                        <Button Content="＋ Вертикальное меню" Click="AddVerticalMenu_Click" HorizontalContentAlignment="Left" />
+                        <Button Content="＋ Горизонтальное меню" Click="AddHorizontalMenu_Click" HorizontalContentAlignment="Left" />
+                        <Button Content="＋ Выпадающее меню" Click="AddDropDownMenu_Click" HorizontalContentAlignment="Left" />
+                        <Button Content="＋ Шаблон: боковая панель" Click="AddSidebarTemplate_Click" HorizontalContentAlignment="Left" />
+                        <Button Content="＋ Шаблон: верхняя панель" Click="AddTopbarTemplate_Click" HorizontalContentAlignment="Left" />
                     </StackPanel>
                     <TextBlock DockPanel.Dock="Top" Text="СТРУКТУРА ПРОЕКТА" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" Margin="4,16,4,8" />
                     <TreeView x:Name="ElementsTree" SelectedItemChanged="ElementsTree_SelectedItemChanged" />
@@ -56,13 +64,19 @@
                 </Grid.RowDefinitions>
                 <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,7">
                     <DockPanel>
-                        <TextBlock Text="РАБОЧАЯ ОБЛАСТЬ" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" />
-                        <TextBlock DockPanel.Dock="Right" Text="Макет · 800 × 500" Foreground="{StaticResource MutedTextBrush}" />
+                        <TextBlock Text="РАБОЧАЯ ОБЛАСТЬ" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <TextBlock Text="Ширина" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" />
+                            <TextBox x:Name="CanvasWidthBox" Width="58" Text="800" Margin="4,0" />
+                            <TextBlock Text="Высота" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" />
+                            <TextBox x:Name="CanvasHeightBox" Width="58" Text="500" Margin="4,0" />
+                            <Button Content="Изменить размер" Click="ApplyCanvasSize_Click" />
+                        </StackPanel>
                     </DockPanel>
                 </Border>
                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                     <Grid Background="#252A31" MinWidth="820" MinHeight="540">
-                        <Border Width="800" Height="500" Background="#303741" BorderBrush="#687484" BorderThickness="1"
+                        <Border x:Name="DesignSurface" Width="800" Height="500" Background="#303741" BorderBrush="#687484" BorderThickness="1"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Canvas x:Name="DesignCanvas" Width="800" Height="500" Background="#303741"
                                     MouseLeftButtonDown="DesignCanvas_MouseLeftButtonDown" />
