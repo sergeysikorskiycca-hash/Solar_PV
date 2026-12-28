@@ -37,6 +37,7 @@
 - [KNOWN_ISSUES.md](KNOWN_ISSUES.md) — риски и нерешённые вопросы.
 - [TEST_RESULTS.md](TEST_RESULTS.md) — фактические проверки.
 - [Updater/README.md](Updater/README.md) — подключение обновлятора.
+- [BUILDING.md](BUILDING.md) — ручная сборка через GitHub Actions.
 
 ## Основные правила
 

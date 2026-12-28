@@ -43,3 +43,8 @@
 - Offline build при отключённой сети.
 - XP/Win7/8.1/Win10 x86/x64 smoke tests согласно заявленной матрице.
 - Обновление, rollback, повреждённый архив, неверный SHA-256, нехватка диска, заблокированные файлы, отсутствие marker и PreservePaths.
+
+## Workflow сборки
+- Добавлен manual-only workflow `.github/workflows/visual-app-builder-build.yml`.
+- Проверено содержимое workflow: единственный trigger — `workflow_dispatch`; push/pull_request triggers отсутствуют.
+- Сам workflow не запускался.
