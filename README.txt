@@ -3,11 +3,12 @@ SOLAR_PV — РЕПОЗИТОРИЙ ПРОЕКТОВ
 
 Назначение
 ----------
-Репозиторий содержит три активных проекта:
+Репозиторий содержит четыре активных программных проекта:
 
 1. Solar Power Plant — система мониторинга солнечной электростанции: Windows-приложение и прошивки контроллеров.
 2. Ollama Control — Windows-программа для управления локальной Ollama.
 3. Chat Voice — отдельное Windows-приложение для локального голосового общения с ChatGPT через Firefox.
+4. Visual App Builder — автономная визуальная среда проектирования и сборки приложений.
 
 СТРУКТУРА
 ---------
@@ -16,16 +17,15 @@ SOLAR_PV — РЕПОЗИТОРИЙ ПРОЕКТОВ
     /Solar_Power_Plant/   — приложение, прошивки, документация и инструменты Solar Power Plant.
     /Ollama_Control/      — исходный код и документация Ollama Control.
     /Chat_Voice/          — локальный голосовой интерфейс ChatGPT и Firefox Bridge.
+    /Visual_App_Builder/  — визуальный конструктор, модель проектов и сборочные backend-ы.
     AI_ENTRY_GATE.md      — обязательный входной контроль для ИИ-разработчиков.
     README.md             — описание каталога проектов.
 
 /.github/workflows/
-    ollama-control-release.yml
-    solar-power-plant-build.yml
-
-Оба workflow предназначены для ручного запуска из ветки main. Изменение файлов не запускает сборку автоматически.
+    — отдельные workflow приложений; сборки конструктора должны быть независимыми и запускаться вручную.
 
 /IMG/                    — графические материалы репозитория.
+/Шаблоны/Обновлятор/     — общий шаблон обновления Windows-приложений.
 /Шпаргалка/              — справочные заметки, характеристики, скриншоты и факты; это не список задач.
 /AGENTS.md               — общие инструкции для разработчиков и ИИ-агентов.
 
@@ -48,8 +48,17 @@ Gateway не подключается к приложению напрямую. 
 OLLAMA CONTROL
 --------------
 Основной каталог: Program/Ollama_Control/
+Русскоязычная Windows-программа для управления локальной Ollama и мониторинга процессов Ollama/OpenCode.
 
-Русскоязычная Windows-программа для управления локальной Ollama и мониторинга процессов Ollama/OpenCode. Подробности и команда сборки приведены в Program/Ollama_Control/README.md.
+CHAT VOICE
+----------
+Основной каталог: Program/Chat_Voice/
+Локальное распознавание речи, озвучивание ответов ChatGPT и Firefox Bridge.
+
+VISUAL APP BUILDER
+------------------
+Основной каталог: Program/Visual_App_Builder/
+Автономная визуальная среда: интерфейс собирается мышью, сложная логика подключается по постоянным ID и контрактам обработчиков, сборка выполняется отдельными backend-ами для выбранных ОС. XP требует отдельного legacy профиля. Подробный план находится в Program/Visual_App_Builder/MASTER_PLAN.md.
 
 ПРАВИЛА РАБОТЫ
 --------------
@@ -58,11 +67,4 @@ OLLAMA CONTROL
 - Не создавать новые рабочие копии проектов вне каталогов Program/.
 - Не удалять и не перемещать файлы без проверки и согласования.
 - Сборки, тесты, запуск программ и прошивка оборудования выполняются только по прямому разрешению пользователя.
-- GitHub Actions релизов запускаются вручную; автоматические сборки при push/pull request не включать без согласования.
-
-Ссылки
-------
-Репозиторий: https://github.com/sergeysikorskiycca-hash/Solar_PV
-Solar Power Plant: https://github.com/sergeysikorskiycca-hash/Solar_PV/tree/main/Program/Solar_Power_Plant
-Ollama Control: https://github.com/sergeysikorskiycca-hash/Solar_PV/tree/main/Program/Ollama_Control
-Chat Voice: https://github.com/sergeysikorskiycca-hash/Solar_PV/tree/main/Program/Chat_Voice
+- GitHub Actions не должны запускаться автоматически для Visual App Builder; отдельный workflow — только ручной запуск.

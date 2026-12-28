@@ -9,6 +9,7 @@
 - `Program/Solar_Power_Plant/`
 - `Program/Ollama_Control/`
 - `Program/Chat_Voice/`
+- `Program/Visual_App_Builder/`
 
 Не использовать прежние пути `New_Program/`, `Windows_programs/` и корневой `Ollama_Control/`. Не создавать там новые файлы и не восстанавливать удалённые каталоги.
 
@@ -21,8 +22,9 @@
 5. Для Solar Power Plant прочитай `Program/Solar_Power_Plant/AGENTS.md`, `README.md`, `COLOR_ARCHITECTURE.md` и документацию соответствующего модуля.
 6. Для Ollama Control прочитай `Program/Ollama_Control/README.md` и, если задача связана с продолжением прежней разработки, `Сопроводительный-документ-для-продолжения.md`.
 7. Для Chat Voice прочитай `Program/Chat_Voice/README.md` и изучи локальный Firefox Bridge, аудиозахват, распознавание и обновлятор.
-8. Изучи актуальные версии файлов, которые могут быть затронуты, и проверь их связи с остальным проектом.
-9. Для существенных изменений сначала сформулируй краткий план и согласуй его с пользователем.
+8. Для Visual App Builder прочитай `Program/Visual_App_Builder/AGENTS.md`, `README.md`, `MASTER_PLAN.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `STATUS.md` и `NEXT_STEP.md`.
+9. Изучи актуальные версии файлов, которые могут быть затронуты, и проверь их связи с остальным проектом.
+10. Для существенных изменений сначала сформулируй краткий план и согласуй его с пользователем.
 
 ## Правила безопасности
 

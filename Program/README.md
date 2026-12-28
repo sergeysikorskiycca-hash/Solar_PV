@@ -8,7 +8,8 @@
 |---|---|---|
 | `Solar_Power_Plant/` | Система мониторинга солнечной электростанции: Windows-приложение и прошивки ESP8266 | [README.md](Solar_Power_Plant/README.md) |
 | `Ollama_Control/` | Windows-программа для управления локальной Ollama | [README.md](Ollama_Control/README.md) |
-| `Chat_Voice/` | Отдельное Windows-приложение: локальное распознавание речи, озвучивание ответов ChatGPT и Firefox Bridge | [README.md](Chat_Voice/README.md) |
+| `Chat_Voice/` | Отдельное Windows-приложение для локального голосового взаимодействия с ChatGPT через Firefox | [README.md](Chat_Voice/README.md) |
+| `Visual_App_Builder/` | Автономная визуальная среда проектирования и сборки приложений | [README.md](Visual_App_Builder/README.md) |
 
 ## Правила работы
 
