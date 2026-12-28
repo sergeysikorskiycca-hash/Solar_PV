@@ -276,8 +276,8 @@ namespace VisualAppBuilder
 
             var newName = (ElementNameBox.Text ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(newName) ||
-                _project.Elements.Any(x => x != _selectedElement &&
-                    string.Equals(x.Name, newName, StringComparison.OrdinalIgnoreCase)))
+                _project.Elements.Any(elementItem => elementItem != _selectedElement &&
+                    string.Equals(elementItem.Name, newName, StringComparison.OrdinalIgnoreCase)))
             {
                 MessageBox.Show(this, "Имя должно быть непустым и уникальным.", "Некорректное имя",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
