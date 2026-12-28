@@ -21,7 +21,7 @@ Visual_App_Builder/
 └── Documentation/     руководства, схемы и формат проекта
 ```
 
-Эта структура — целевая. Реальные каталоги создаются по мере реализации, без пустых папок ради вида.
+Это целевая структура. Реальные каталоги создаются по мере реализации, без пустых папок ради вида.
 
 ## 2. Модель проекта
 
@@ -146,29 +146,38 @@ Build Engine не должен знать детали интерфейса ре
 
 Backend проверяет совместимость компонентов и API, доступность SDK, лицензии и контрольные суммы. Если toolchain отсутствует, сборка завершается понятной ошибкой; автоматическое скачивание запрещено.
 
-## 9. Совместимость Windows и toolchain
+## 9. Предварительно выбранные Windows-профили
 
-### XP
+### Сам конструктор
 
-Microsoft указывает Windows XP SP3 среди системных требований .NET Framework 4.0. Это позволяет рассматривать .NET Framework 4.0 как основу отдельного XP backend-а, но не означает, что современные .NET библиотеки или обновлятор автоматически совместимы.
+Предварительная базовая платформа конструктора — WPF на .NET Framework 4.8, Windows 7 SP1 и новее, x86/x64. Windows XP не является целевой ОС для запуска самого конструктора; XP — целевая ОС создаваемых legacy-приложений.
 
-Первоначальный XP профиль: XP SP3 x86. Набор компонентов ограничивается проверенными WinForms/WPF и API .NET Framework 4.0. Для каждого нативного dependency отдельно проверяется XP ABI и redistributable.
+Это позволяет использовать WPF-дизайнер и запускать конструктор на Windows 10 1903: Microsoft указывает .NET Framework 4.8 как встроенный в Windows 10 May 2019 Update. Для Windows 7 SP1 и Windows 8.1 установщик комплекта должен включать offline runtime .NET Framework 4.8. Окончательно подтвердить x86/x64 и установку на чистой ОС прототипом.
 
-### Windows 7 / 8 / 8.1
+### Первый backend создаваемых приложений
 
-Современный .NET больше не поддерживает Windows 7 и 8.1; последней веткой .NET с поддержкой этих систем была .NET 6, поддержка которой завершилась 12 ноября 2024 года. Для стабильного legacy профиля можно также рассматривать .NET Framework 4.8, но он требует установленного Framework runtime. Решение фиксируется отдельно после прототипа и проверки системных предпосылок.
+Первый backend — Windows Forms с целевым API .NET Framework 4.0, с ограничением генерируемого кода API уровня 4.0. Это общий legacy-профиль для XP SP3 x86 и старых/новых Windows, но runtime устанавливается по ОС:
+- XP SP3: .NET Framework 4.0/4.0.3; первоначально только x86.
+- Windows 7 SP1 / 8 / 8.1 / 10: более поздний .NET Framework 4.x, который является in-place обновлением CLR 4 и запускает приложения, собранные для .NET Framework 4.0.
+- Для Windows 7/8.1 при необходимости включать offline .NET Framework 4.8 installer в комплект установки.
 
-### Windows 10
+Такой подход не делает EXE полностью self-contained, но позволяет включить runtime installer в автономный пакет и автоматизировать предварительную проверку/установку. Позже можно добавить современный self-contained backend для поддерживаемых ОС.
 
-Нельзя ориентироваться только на надпись «Windows 10»: важны номер сборки, редакция, архитектура и runtime. Таблица Microsoft для .NET 10 перечисляет ограниченный набор Windows 10 (включая 1809 и 21H2 LTSC/Enterprise); поэтому конкретный профиль Windows 10 должен иметь preflight и проверяться на реальной целевой сборке. Windows 10 1903 не объявлять официально поддерживаемой платформой только на основании того, что приложение запускается в тесте.
+Первоначальный XP профиль — XP SP3 x86. XP x64 не заявлять до отдельной проверки.
 
-### Windows 11, Linux, Android
+### Современный .NET
 
-Отдельные профили и backend-ы. Не включать в первую рабочую версию.
+.NET 10 не использовать как единый backend для XP, Windows 7 и Windows 8.1. Microsoft больше не поддерживает Windows 7/8.1 в современных .NET; последней веткой для них был .NET 6, поддержка которого завершилась в ноябре 2024 года. Для Windows 10 также проверять конкретный выпуск и редакцию, не считать совместимость гарантированной по одному названию ОС.
+
+### Будущие платформы
+
+Windows 11, Linux и Android — отдельные профили и backend-ы, не часть первой версии.
 
 Официальные источники:
-- .NET Framework 4 download / system requirements (XP SP3): https://www.microsoft.com/en-us/download/details.aspx?id=17718
-- .NET on Windows support matrix: https://learn.microsoft.com/dotnet/core/install/windows
+- .NET Framework 4.0 system requirements (XP SP3): https://www.microsoft.com/en-us/download/details.aspx?id=17718
+- .NET Framework support matrix and Windows 10 1903: https://learn.microsoft.com/dotnet/framework/migration-guide/versions-and-dependencies
+- .NET Framework in-place updates: https://learn.microsoft.com/dotnet/framework/migration-guide/versions-and-dependencies
+- Modern .NET on Windows support matrix: https://learn.microsoft.com/dotnet/core/install/windows
 - Configuring programs for Windows XP (Visual C++ toolset caveats): https://learn.microsoft.com/cpp/build/configuring-programs-for-windows-xp
 
 ## 10. Updater subsystem
@@ -184,9 +193,14 @@ Microsoft указывает Windows XP SP3 среди системных тре
 6. Приложение пишет marker после инициализации главного окна и критических сервисов.
 7. Helper подтверждает marker и живой процесс; при неуспехе выполняет rollback.
 
-Ограничение: README шаблона требует PowerShell 5.1+, использует `Expand-Archive`, а интеграционный C# пример использует современные API (`ProcessStartInfo.ArgumentList`, `SHA256.HashData`, `Convert.ToHexString`). Это не совместимо с XP/.NET Framework 4.0 без отдельной реализации. Поэтому контракт обновления общий, а реализация — платформенная:
-- modern Windows: существующий PowerShell template после аудита и тестов;
-- XP: отдельный legacy helper без зависимости от PowerShell 5.1, с поддержкой старых API.
+Текущая заготовка не является XP-совместимой:
+- README требует PowerShell 5.1+;
+- PowerShell helper использует `Expand-Archive`;
+- C# integration template использует современные API (`ProcessStartInfo.ArgumentList`, `SHA256.HashData`, `Convert.ToHexString`).
+
+Поэтому контракт обновления общий, а реализация платформенная:
+- Windows 7+: существующий PowerShell template после аудита и тестов;
+- XP: отдельный legacy helper без зависимости от PowerShell 5.1 и без API новее .NET Framework 4.0.
 
 Перед интеграцией обязательно проверить ZIP path traversal, неполный backup, нехватку диска, занятые файлы, неправильный hash, отсутствие marker, падение новой версии и rollback.
 
