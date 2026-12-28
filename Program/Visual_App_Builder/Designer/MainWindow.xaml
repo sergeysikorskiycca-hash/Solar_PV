@@ -12,7 +12,7 @@
                 <Button Content="Открыть" Click="OpenProject_Click" />
                 <Button Content="Сохранить" Click="SaveProject_Click" />
                 <Button Content="Сохранить как…" Click="SaveAsProject_Click" />
-                <Button Content="Проверить обновления" Click="CheckUpdates_Click" />
+                <Button Content="Выпуски на GitHub" Click="CheckUpdates_Click" />
                 <Separator Width="1" />
                 <Button x:Name="UndoButton" Content="↶ Отменить" Click="Undo_Click" IsEnabled="False" />
                 <Button x:Name="RedoButton" Content="↷ Повторить" Click="Redo_Click" IsEnabled="False" />
