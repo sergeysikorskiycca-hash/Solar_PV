@@ -48,3 +48,15 @@
 - Добавлен manual-only workflow `.github/workflows/visual-app-builder-build.yml`.
 - Проверено содержимое workflow: единственный trigger — `workflow_dispatch`; push/pull_request triggers отсутствуют.
 - Сам workflow не запускался.
+
+
+## Статическая проверка ветки feature/visual-app-builder-menu-editor — 2026-12-28
+| Проверка | Результат | Примечание |
+|---|---|---|
+| MainWindow.xaml tag balance | Успех | Теги сбалансированы |
+| VisualAppBuilder.csproj tag balance | Успех | Теги сбалансированы |
+| Menu/workspace event handlers | Успех | Обработчики объявлены и подключены в XAML |
+| Menu editor partial compile entry | Успех | MainWindow.MenuEditor.cs включён в csproj |
+| Dynamic canvas drag bounds | Успех | Перемещение учитывает текущие Width/Height Canvas |
+
+Проверка выше выполнена статическим анализом текста файлов. Это не компиляция. Меню и изменение размеров не проверялись в запущенном приложении.
