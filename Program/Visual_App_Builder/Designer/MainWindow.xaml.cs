@@ -240,7 +240,7 @@ namespace VisualAppBuilder
                 Background = type == "Label" ? "#00343B45" : "#FF414B59"
             };
             ExecuteCommand(new AddElementCommand(element, _project.Elements.Count));
-            _selectedElement = element;
+            _selectedElement = FindElement(element.Id);
             RenderAllElements();
             UpdateInspector();
             SetStatus("Добавлен компонент " + element.Name + ".");

@@ -11,7 +11,6 @@
         <Color x:Key="TextColor">#F2F4F7</Color>
         <Color x:Key="MutedTextColor">#B8C0CC</Color>
         <Color x:Key="AccentColor">#4C9BE8</Color>
-        <Color x:Key="DangerColor">#C65B62</Color>
 
         <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
         <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
@@ -107,18 +106,6 @@
             </Setter>
         </Style>
 
-        <Style TargetType="{x:Type CheckBox}">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="Margin" Value="3" />
-        </Style>
-
-        <Style TargetType="{x:Type Separator}">
-            <Setter Property="Background" Value="{StaticResource BorderBrush}" />
-            <Setter Property="Margin" Value="4,7" />
-        </Style>
-    </Application.Resources>
-</Application>
-
         <Style TargetType="{x:Type TreeView}">
             <Setter Property="Background" Value="{StaticResource InputBrush}" />
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -126,6 +113,7 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="4" />
         </Style>
+
         <Style TargetType="{x:Type TreeViewItem}">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
             <Setter Property="Background" Value="Transparent" />
@@ -139,6 +127,16 @@
                     <Setter Property="Foreground" Value="#FFFFFFFF" />
                 </Trigger>
             </Style.Triggers>
+        </Style>
+
+        <Style TargetType="{x:Type CheckBox}">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Margin" Value="3" />
+        </Style>
+
+        <Style TargetType="{x:Type Separator}">
+            <Setter Property="Background" Value="{StaticResource BorderBrush}" />
+            <Setter Property="Margin" Value="4,7" />
         </Style>
     </Application.Resources>
 </Application>
