@@ -45,11 +45,25 @@ namespace VisualAppBuilder
                 return;
             }
 
+            _project.CanvasWidth = width;
+            _project.CanvasHeight = height;
+            SyncCanvasSize();
+            _commands.MarkDirtyOnLoad();
+            UpdateProjectTitle();
+            SetStatus("Размер рабочей области сохранён в проекте: " + width + " × " + height + ".");
+        }
+
+        private void SyncCanvasSize()
+        {
+            if (_project == null) return;
+            var width = _project.CanvasWidth >= 320 && _project.CanvasWidth <= 4000 ? _project.CanvasWidth : 800;
+            var height = _project.CanvasHeight >= 240 && _project.CanvasHeight <= 3000 ? _project.CanvasHeight : 500;
             DesignCanvas.Width = width;
             DesignCanvas.Height = height;
             DesignSurface.Width = width;
             DesignSurface.Height = height;
-            SetStatus("Размер рабочей области изменён: " + width + " × " + height + ".");
+            CanvasWidthBox.Text = width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            CanvasHeightBox.Text = height.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private void CheckUpdates_Click(object sender, RoutedEventArgs e)
