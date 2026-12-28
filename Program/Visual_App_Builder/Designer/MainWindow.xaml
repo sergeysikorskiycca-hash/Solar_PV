@@ -4,7 +4,7 @@
         Title="Visual App Builder"
         Width="1380" Height="860"
         MinWidth="1050" MinHeight="650"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" Closing="Window_Closing">
     <DockPanel LastChildFill="True">
         <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
             <StackPanel Orientation="Horizontal" Margin="8,5">
@@ -12,6 +12,9 @@
                 <Button Content="Открыть" Click="OpenProject_Click" />
                 <Button Content="Сохранить" Click="SaveProject_Click" />
                 <Button Content="Сохранить как…" Click="SaveAsProject_Click" />
+                <Separator Width="1" />
+                <Button x:Name="UndoButton" Content="↶ Отменить" Click="Undo_Click" IsEnabled="False" />
+                <Button x:Name="RedoButton" Content="↷ Повторить" Click="Redo_Click" IsEnabled="False" />
                 <Separator Width="1" />
                 <TextBlock Text="Visual App Builder" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Margin="12,0" />
                 <TextBlock x:Name="ProjectTitleText" Text="Новый проект" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="12,0" />
@@ -33,15 +36,16 @@
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0" Padding="8">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="КОМПОНЕНТЫ" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" Margin="4,4,4,10" />
-                    <StackPanel>
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Top" Text="КОМПОНЕНТЫ" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" Margin="4,4,4,8" />
+                    <StackPanel DockPanel.Dock="Top">
                         <Button Content="＋ Надпись" Click="AddLabel_Click" HorizontalContentAlignment="Left" />
                         <Button Content="＋ Кнопка" Click="AddButton_Click" HorizontalContentAlignment="Left" />
                         <Button Content="＋ Поле ввода" Click="AddTextBox_Click" HorizontalContentAlignment="Left" />
                         <Button Content="＋ Список" Click="AddListBox_Click" HorizontalContentAlignment="Left" />
                     </StackPanel>
-                    <TextBlock DockPanel.Dock="Bottom" Text="Выберите компонент, чтобы добавить его на рабочую область. Перетаскивайте элементы мышью." TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" Margin="4,12,4,4" />
+                    <TextBlock DockPanel.Dock="Top" Text="СТРУКТУРА ПРОЕКТА" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" Margin="4,16,4,8" />
+                    <TreeView x:Name="ElementsTree" SelectedItemChanged="ElementsTree_SelectedItemChanged" />
                 </DockPanel>
             </Border>
 

@@ -1,12 +1,13 @@
 using Microsoft.Win32;
 using System;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
+using System.Windows.Threading;
 using VisualAppBuilder.Models;
 using VisualAppBuilder.Services;
 
@@ -21,14 +22,54 @@ namespace VisualAppBuilder
         private Point _dragStart;
         private double _elementStartX;
         private double _elementStartY;
+        private readonly ProjectCommandManager _commands;
+        private readonly DispatcherTimer _recoveryTimer;
+        private bool _isRenderingTree;
 
         public MainWindow()
         {
             InitializeComponent();
+            _commands = new ProjectCommandManager();
+            _recoveryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _recoveryTimer.Tick += RecoveryTimer_Tick;
+
             _project = ProjectDocument.CreateNew();
+            RestoreLastSessionIfAvailable();
             UpdateProjectTitle();
             RenderAllElements();
+            UpdateInspector();
+            UpdateHistoryButtons();
             SetStatus("Каркас редактора готов. Добавьте первый компонент.");
+        }
+
+        private void RestoreLastSessionIfAvailable()
+        {
+            RecoveryEnvelope recovery;
+            if (!RecoveryService.TryLoad(out recovery)) return;
+
+            var answer = MessageBox.Show(this,
+                "Найдена автоматически сохранённая сессия. Восстановить её?",
+                "Восстановление проекта", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes)
+            {
+                RecoveryService.Clear();
+                return;
+            }
+
+            var errors = ProjectValidator.Validate(recovery.Project);
+            if (errors.Count > 0)
+            {
+                MessageBox.Show(this, "Автоматическая копия повреждена или несовместима:\n" +
+                    string.Join(Environment.NewLine, errors), "Восстановление невозможно",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                RecoveryService.Clear();
+                return;
+            }
+
+            _project = recovery.Project;
+            _projectPath = recovery.ProjectPath;
+            _commands.MarkDirtyOnLoad();
+            SetStatus("Восстановлена последняя автоматически сохранённая сессия.");
         }
 
         private void NewProject_Click(object sender, RoutedEventArgs e)
@@ -37,9 +78,12 @@ namespace VisualAppBuilder
             _project = ProjectDocument.CreateNew();
             _projectPath = null;
             _selectedElement = null;
+            _commands.Clear();
+            RecoveryService.Clear();
             RenderAllElements();
             UpdateInspector();
             UpdateProjectTitle();
+            UpdateHistoryButtons();
             SetStatus("Создан новый проект.");
         }
 
@@ -68,9 +112,12 @@ namespace VisualAppBuilder
                 _project = loaded;
                 _projectPath = dialog.FileName;
                 _selectedElement = null;
+                _commands.Clear();
+                RecoveryService.Clear();
                 RenderAllElements();
                 UpdateInspector();
                 UpdateProjectTitle();
+                UpdateHistoryButtons();
                 SetStatus("Проект открыт: " + dialog.FileName);
             }
             catch (Exception ex)
@@ -91,7 +138,7 @@ namespace VisualAppBuilder
             SaveProject(true);
         }
 
-        private void SaveProject(bool forceDialog)
+        private bool SaveProject(bool forceDialog)
         {
             if (forceDialog || string.IsNullOrWhiteSpace(_projectPath))
             {
@@ -103,40 +150,57 @@ namespace VisualAppBuilder
                     DefaultExt = ".json",
                     AddExtension = true
                 };
-                if (dialog.ShowDialog(this) != true) return;
+                if (dialog.ShowDialog(this) != true) return false;
                 _projectPath = dialog.FileName;
             }
 
             try
             {
-                _project.Name = System.IO.Path.GetFileName(
-                    System.IO.Path.GetDirectoryName(_projectPath) ?? "Новый проект");
+                _project.Name = Path.GetFileName(Path.GetDirectoryName(_projectPath) ?? "Новый проект");
                 var errors = ProjectValidator.Validate(_project);
                 if (errors.Count > 0)
                 {
                     MessageBox.Show(this, string.Join(Environment.NewLine, errors), "Проверка проекта",
                         MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
+                    return false;
                 }
 
                 ProjectStorage.Save(_project, _projectPath);
+                _commands.MarkSaved();
+                RecoveryService.Clear();
                 UpdateProjectTitle();
+                UpdateHistoryButtons();
                 SetStatus("Проект сохранён: " + _projectPath);
+                return true;
             }
             catch (Exception ex)
             {
                 MessageBox.Show(this, ex.Message, "Ошибка сохранения",
                     MessageBoxButton.OK, MessageBoxImage.Error);
                 SetStatus("Ошибка сохранения проекта.");
+                return false;
             }
         }
 
         private bool ConfirmDiscardChanges()
         {
-            if (_project == null || _project.Elements.Count == 0) return true;
-            return MessageBox.Show(this,
-                "Текущий макет содержит элементы. Продолжить без сохранения?",
-                "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            if (!_commands.IsDirty) return true;
+            var result = MessageBox.Show(this,
+                "Проект изменён. Сохранить изменения перед продолжением?",
+                "Несохранённые изменения", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (result == MessageBoxResult.Yes) return SaveProject(false);
+            return result == MessageBoxResult.No;
+        }
+
+        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (!ConfirmDiscardChanges())
+            {
+                e.Cancel = true;
+                return;
+            }
+            _recoveryTimer.Stop();
+            RecoveryService.Clear();
         }
 
         private void AddLabel_Click(object sender, RoutedEventArgs e)
@@ -175,7 +239,7 @@ namespace VisualAppBuilder
                 Foreground = "#FFF2F4F7",
                 Background = type == "Label" ? "#00343B45" : "#FF414B59"
             };
-            _project.Elements.Add(element);
+            ExecuteCommand(new AddElementCommand(element, _project.Elements.Count));
             _selectedElement = element;
             RenderAllElements();
             UpdateInspector();
@@ -186,7 +250,8 @@ namespace VisualAppBuilder
         {
             if (_selectedElement == null) return;
             var name = _selectedElement.Name;
-            _project.Elements.Remove(_selectedElement);
+            var index = _project.Elements.IndexOf(_selectedElement);
+            ExecuteCommand(new RemoveElementCommand(_selectedElement, index));
             _selectedElement = null;
             RenderAllElements();
             UpdateInspector();
@@ -231,17 +296,91 @@ namespace VisualAppBuilder
                 return;
             }
 
-            _selectedElement.Name = newName;
-            _selectedElement.Text = ElementTextBox.Text ?? string.Empty;
-            _selectedElement.X = x;
-            _selectedElement.Y = y;
-            _selectedElement.Width = width;
-            _selectedElement.Height = height;
-            _selectedElement.Foreground = ElementForegroundBox.Text.Trim();
-            _selectedElement.Background = ElementBackgroundBox.Text.Trim();
+            var before = CloneElement(_selectedElement);
+            var after = CloneElement(_selectedElement);
+            after.Name = newName;
+            after.Text = ElementTextBox.Text ?? string.Empty;
+            after.X = x;
+            after.Y = y;
+            after.Width = width;
+            after.Height = height;
+            after.Foreground = ElementForegroundBox.Text.Trim();
+            after.Background = ElementBackgroundBox.Text.Trim();
+
+            ExecuteCommand(new UpdateElementCommand(before, after));
+            _selectedElement = FindElement(after.Id);
             RenderAllElements();
             UpdateInspector();
             SetStatus("Свойства элемента применены.");
+        }
+
+        private void Undo_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_commands.Undo(_project)) return;
+            ResolveSelectedElement();
+            RenderAllElements();
+            UpdateInspector();
+            RefreshDirtyState();
+            UpdateHistoryButtons();
+            SetStatus("Последнее действие отменено.");
+        }
+
+        private void Redo_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_commands.Redo(_project)) return;
+            ResolveSelectedElement();
+            RenderAllElements();
+            UpdateInspector();
+            RefreshDirtyState();
+            UpdateHistoryButtons();
+            SetStatus("Действие повторено.");
+        }
+
+        private void ExecuteCommand(IProjectCommand command)
+        {
+            _commands.Execute(command, _project);
+            RefreshDirtyState();
+            UpdateHistoryButtons();
+        }
+
+        private void RefreshDirtyState()
+        {
+            UpdateProjectTitle();
+            if (_commands.IsDirty || _draggedElement != null)
+                _recoveryTimer.Start();
+            else
+            {
+                _recoveryTimer.Stop();
+                RecoveryService.Clear();
+            }
+        }
+
+        private void RecoveryTimer_Tick(object sender, EventArgs e)
+        {
+            if (!_commands.IsDirty && _draggedElement == null)
+            {
+                _recoveryTimer.Stop();
+                RecoveryService.Clear();
+                return;
+            }
+
+            try
+            {
+                RecoveryService.Save(_project, _projectPath);
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Не удалось сохранить аварийную копию: " + ex.Message);
+            }
+        }
+
+        private void ElementsTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+        {
+            if (_isRenderingTree) return;
+            var item = ElementsTree.SelectedItem as TreeViewItem;
+            _selectedElement = item == null ? null : item.Tag as DesignElement;
+            RenderCanvasElements();
+            UpdateInspector();
         }
 
         private void DesignCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -249,8 +388,8 @@ namespace VisualAppBuilder
             if (e.OriginalSource == DesignCanvas)
             {
                 _selectedElement = null;
-                UpdateInspector();
                 RenderAllElements();
+                UpdateInspector();
             }
         }
 
@@ -269,7 +408,9 @@ namespace VisualAppBuilder
             border.BorderBrush = (Brush)FindResource("AccentBrush");
             border.BorderThickness = new Thickness(2);
             border.CaptureMouse();
+            SelectTreeElement(element);
             UpdateInspector();
+            RefreshDirtyState();
             e.Handled = true;
         }
 
@@ -287,18 +428,37 @@ namespace VisualAppBuilder
                 Canvas.SetLeft(border, _draggedElement.X);
                 Canvas.SetTop(border, _draggedElement.Y);
             }
+            _recoveryTimer.Start();
         }
 
         private void Element_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
             var border = sender as Border;
             if (border != null) border.ReleaseMouseCapture();
+
+            if (_draggedElement != null &&
+                (Math.Abs(_draggedElement.X - _elementStartX) > 0.1 ||
+                 Math.Abs(_draggedElement.Y - _elementStartY) > 0.1))
+            {
+                _commands.RecordExecuted(new MoveElementCommand(
+                    _draggedElement.Id, _elementStartX, _elementStartY,
+                    _draggedElement.X, _draggedElement.Y));
+                RefreshDirtyState();
+                UpdateHistoryButtons();
+            }
+
             _draggedElement = null;
             UpdateInspector();
             e.Handled = true;
         }
 
         private void RenderAllElements()
+        {
+            RenderCanvasElements();
+            RenderElementsTree();
+        }
+
+        private void RenderCanvasElements()
         {
             DesignCanvas.Children.Clear();
             foreach (var element in _project.Elements)
@@ -324,6 +484,31 @@ namespace VisualAppBuilder
                 Canvas.SetTop(border, element.Y);
                 DesignCanvas.Children.Add(border);
             }
+        }
+
+        private void RenderElementsTree()
+        {
+            _isRenderingTree = true;
+            ElementsTree.Items.Clear();
+            foreach (var element in _project.Elements)
+            {
+                var item = new TreeViewItem
+                {
+                    Header = element.Name + "  [" + element.Type + "]",
+                    Tag = element,
+                    IsSelected = element == _selectedElement
+                };
+                ElementsTree.Items.Add(item);
+            }
+            _isRenderingTree = false;
+        }
+
+        private void SelectTreeElement(DesignElement element)
+        {
+            _isRenderingTree = true;
+            foreach (TreeViewItem item in ElementsTree.Items)
+                item.IsSelected = item.Tag == element;
+            _isRenderingTree = false;
         }
 
         private UIElement CreatePreviewControl(DesignElement element)
@@ -416,6 +601,41 @@ namespace VisualAppBuilder
             ElementBackgroundBox.Text = _selectedElement.Background;
         }
 
+        private void ResolveSelectedElement()
+        {
+            if (_selectedElement != null)
+                _selectedElement = FindElement(_selectedElement.Id);
+        }
+
+        private DesignElement FindElement(string id)
+        {
+            return _project.Elements.FirstOrDefault(x =>
+                string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static DesignElement CloneElement(DesignElement source)
+        {
+            return new DesignElement
+            {
+                Id = source.Id,
+                Type = source.Type,
+                Name = source.Name,
+                Text = source.Text,
+                X = source.X,
+                Y = source.Y,
+                Width = source.Width,
+                Height = source.Height,
+                Foreground = source.Foreground,
+                Background = source.Background
+            };
+        }
+
+        private void UpdateHistoryButtons()
+        {
+            UndoButton.IsEnabled = _commands.CanUndo;
+            RedoButton.IsEnabled = _commands.CanRedo;
+        }
+
         private static bool TryReadNumber(string text, out double value)
         {
             return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
@@ -437,8 +657,9 @@ namespace VisualAppBuilder
 
         private void UpdateProjectTitle()
         {
-            ProjectTitleText.Text = _project == null ? string.Empty : _project.Name;
-            Title = "Visual App Builder — " + (_project == null ? "Без проекта" : _project.Name);
+            var suffix = _commands != null && _commands.IsDirty ? " *" : string.Empty;
+            ProjectTitleText.Text = (_project == null ? string.Empty : _project.Name) + suffix;
+            Title = "Visual App Builder — " + (_project == null ? "Без проекта" : _project.Name) + suffix;
         }
 
         private void SetStatus(string message)
