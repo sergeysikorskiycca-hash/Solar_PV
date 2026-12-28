@@ -58,6 +58,7 @@
     <Compile Include="MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="MainWindow.MenuEditor.cs" />
     <Compile Include="Models\DesignElement.cs" />
     <Compile Include="Models\ProjectDocument.cs" />
     <Compile Include="Services\ProjectStorage.cs" />
