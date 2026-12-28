@@ -1,0 +1,15 @@
+# Visual Studio / MSBuild
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.cache
+
+# Build output
+artifacts/
+publish/
+*.zip
+
+# Local test projects
+_local/
