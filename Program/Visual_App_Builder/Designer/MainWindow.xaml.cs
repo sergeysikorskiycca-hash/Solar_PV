@@ -266,9 +266,10 @@ namespace VisualAppBuilder
             _dragStart = e.GetPosition(DesignCanvas);
             _elementStartX = element.X;
             _elementStartY = element.Y;
+            border.BorderBrush = (Brush)FindResource("AccentBrush");
+            border.BorderThickness = new Thickness(2);
             border.CaptureMouse();
             UpdateInspector();
-            RenderAllElements();
             e.Handled = true;
         }
 
