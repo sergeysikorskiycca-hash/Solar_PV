@@ -13,10 +13,8 @@ concurrency:
 jobs:
   build:
     name: Build WPF designer
-    # Pin a known VS 2022 image with the .NET Framework WPF build targets.
-    # windows-latest currently resolves to a newer VS image without WinFX targets.
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -25,20 +23,37 @@ jobs:
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Verify WPF build tools
+      # The hosted VS image has MSBuild, but the .NET desktop workload (which
+      # supplies the .NET Framework WPF/WinFX targets) is not guaranteed present.
+      - name: Install .NET desktop build workload
         shell: pwsh
         run: |
-          $vsPath = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -property installationPath
+          $vsPath = & "${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products '*' -property installationPath
           if (!$vsPath) {
             throw "Visual Studio installation was not found."
           }
 
-          $targets = Join-Path $vsPath "MSBuild\Microsoft\WindowsPresentationFoundation\v4.0\Microsoft.WinFX.targets"
+          $installer = Join-Path "${env:ProgramFiles(x86)}" "Microsoft Visual Studio\\Installer\\setup.exe"
+          if (!(Test-Path $installer)) {
+            throw "Visual Studio Installer was not found: $installer"
+          }
+
+          & $installer modify --installPath "$vsPath" --add Microsoft.VisualStudio.Workload.ManagedDesktop --quiet --norestart --wait
+          if ($LASTEXITCODE -ne 0) {
+            throw ".NET desktop workload installation failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Verify WPF build tools
+        shell: pwsh
+        run: |
+          $vsPath = & "${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products '*' -property installationPath
+          $targets = Join-Path $vsPath "MSBuild\\Microsoft\\WindowsPresentationFoundation\\v4.0\\Microsoft.WinFX.targets"
+
+          Write-Host "Visual Studio: $vsPath"
+          Write-Host "WPF targets expected by this project: $targets"
           if (!(Test-Path $targets)) {
-            Write-Host "Visual Studio: $vsPath"
-            Write-Host "Expected WPF targets: $targets"
-            & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -format json
-            throw "The .NET Framework WPF build component is missing from the runner image."
+            Get-ChildItem (Join-Path $vsPath "MSBuild") -Filter "Microsoft.WinFX.targets" -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+            throw "WPF build targets are still missing after installing Microsoft.VisualStudio.Workload.ManagedDesktop."
           }
 
           Write-Host "WPF targets found: $targets"
