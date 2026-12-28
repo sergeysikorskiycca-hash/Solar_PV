@@ -1,0 +1,50 @@
+name: Visual App Builder — manual build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-app-builder-manual-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build WPF designer
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Visual App Builder
+        shell: pwsh
+        run: |
+          $solution = "Program/Visual_App_Builder/VisualAppBuilder.sln"
+          msbuild $solution /m /p:Configuration=Release /p:Platform="Any CPU" /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) {
+            throw "Visual App Builder build failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Verify build output
+        shell: pwsh
+        run: |
+          $exe = "Program/Visual_App_Builder/Designer/bin/Release/VisualAppBuilder.exe"
+          if (!(Test-Path $exe)) {
+            throw "Expected output was not found: $exe"
+          }
+          Get-FileHash $exe -Algorithm SHA256 | Format-List
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Visual-App-Builder-Windows
+          path: Program/Visual_App_Builder/Designer/bin/Release/
+          if-no-files-found: error
+          retention-days: 14
