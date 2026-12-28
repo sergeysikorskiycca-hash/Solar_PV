@@ -420,8 +420,8 @@ namespace VisualAppBuilder
             var current = e.GetPosition(DesignCanvas);
             var dx = current.X - _dragStart.X;
             var dy = current.Y - _dragStart.Y;
-            _draggedElement.X = Math.Max(0, Math.Min(800 - _draggedElement.Width, _elementStartX + dx));
-            _draggedElement.Y = Math.Max(0, Math.Min(500 - _draggedElement.Height, _elementStartY + dy));
+            _draggedElement.X = Math.Max(0, Math.Min(DesignCanvas.Width - _draggedElement.Width, _elementStartX + dx));
+            _draggedElement.Y = Math.Max(0, Math.Min(DesignCanvas.Height - _draggedElement.Height, _elementStartY + dy));
             var border = sender as Border;
             if (border != null)
             {
@@ -537,6 +537,35 @@ namespace VisualAppBuilder
                     Margin = new Thickness(7, 3, 3, 3),
                     IsHitTestVisible = false
                 };
+            }
+            if (element.Type == "MenuVertical" || element.Type == "MenuHorizontal")
+            {
+                var menu = new StackPanel
+                {
+                    Orientation = element.Type == "MenuHorizontal" ? Orientation.Horizontal : Orientation.Vertical,
+                    Margin = new Thickness(4),
+                    IsHitTestVisible = false
+                };
+                foreach (var menuItem in (element.Text ?? string.Empty).Split(';').Where(value => !string.IsNullOrWhiteSpace(value)))
+                {
+                    menu.Children.Add(new Border
+                    {
+                        Background = new SolidColorBrush(ParseColorSafe("#FF414B59", "#FF414B59")),
+                        CornerRadius = new CornerRadius(3),
+                        Margin = new Thickness(2),
+                        Padding = new Thickness(9, 5, 9, 5),
+                        Child = new TextBlock { Text = menuItem.Trim(), Foreground = foreground }
+                    });
+                }
+                return menu;
+            }
+            if (element.Type == "MenuDropDown")
+            {
+                var combo = new ComboBox { Margin = new Thickness(5), IsHitTestVisible = false };
+                foreach (var menuItem in (element.Text ?? string.Empty).Split(';').Where(value => !string.IsNullOrWhiteSpace(value)))
+                    combo.Items.Add(menuItem.Trim());
+                if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+                return combo;
             }
             if (element.Type == "ListBox")
             {
