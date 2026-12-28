@@ -56,8 +56,10 @@ namespace VisualAppBuilder
         private void SyncCanvasSize()
         {
             if (_project == null) return;
-            var width = _project.CanvasWidth >= 320 && _project.CanvasWidth <= 4000 ? _project.CanvasWidth : 800;
-            var height = _project.CanvasHeight >= 240 && _project.CanvasHeight <= 3000 ? _project.CanvasHeight : 500;
+            if (_project.CanvasWidth < 320 || _project.CanvasWidth > 4000) _project.CanvasWidth = 800;
+            if (_project.CanvasHeight < 240 || _project.CanvasHeight > 3000) _project.CanvasHeight = 500;
+            var width = _project.CanvasWidth;
+            var height = _project.CanvasHeight;
             DesignCanvas.Width = width;
             DesignCanvas.Height = height;
             DesignSurface.Width = width;
