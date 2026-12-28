@@ -13,7 +13,9 @@ concurrency:
 jobs:
   build:
     name: Build WPF designer
-    runs-on: windows-latest
+    # Pin a known VS 2022 image with the .NET Framework WPF build targets.
+    # windows-latest currently resolves to a newer VS image without WinFX targets.
+    runs-on: windows-2022
     timeout-minutes: 20
 
     steps:
@@ -22,6 +24,24 @@ jobs:
 
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@v2
+
+      - name: Verify WPF build tools
+        shell: pwsh
+        run: |
+          $vsPath = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -property installationPath
+          if (!$vsPath) {
+            throw "Visual Studio installation was not found."
+          }
+
+          $targets = Join-Path $vsPath "MSBuild\Microsoft\WindowsPresentationFoundation\v4.0\Microsoft.WinFX.targets"
+          if (!(Test-Path $targets)) {
+            Write-Host "Visual Studio: $vsPath"
+            Write-Host "Expected WPF targets: $targets"
+            & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -format json
+            throw "The .NET Framework WPF build component is missing from the runner image."
+          }
+
+          Write-Host "WPF targets found: $targets"
 
       - name: Build Visual App Builder
         shell: pwsh
