@@ -454,6 +454,7 @@ namespace VisualAppBuilder
 
         private void RenderAllElements()
         {
+            SyncCanvasSize();
             RenderCanvasElements();
             RenderElementsTree();
         }
