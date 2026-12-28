@@ -14,7 +14,7 @@ jobs:
   build:
     name: Build WPF designer
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -23,40 +23,12 @@ jobs:
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      # The hosted VS image has MSBuild, but the .NET desktop workload (which
-      # supplies the .NET Framework WPF/WinFX targets) is not guaranteed present.
-      - name: Install .NET desktop build workload
+      - name: Show build environment
         shell: pwsh
         run: |
-          $vsPath = & "${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products '*' -property installationPath
-          if (!$vsPath) {
-            throw "Visual Studio installation was not found."
-          }
-
-          $installer = Join-Path "${env:ProgramFiles(x86)}" "Microsoft Visual Studio\\Installer\\setup.exe"
-          if (!(Test-Path $installer)) {
-            throw "Visual Studio Installer was not found: $installer"
-          }
-
-          & $installer modify --installPath "$vsPath" --add Microsoft.VisualStudio.Workload.ManagedDesktop --quiet --norestart --wait
-          if ($LASTEXITCODE -ne 0) {
-            throw ".NET desktop workload installation failed with exit code $LASTEXITCODE"
-          }
-
-      - name: Verify WPF build tools
-        shell: pwsh
-        run: |
-          $vsPath = & "${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products '*' -property installationPath
-          $targets = Join-Path $vsPath "MSBuild\\Microsoft\\WindowsPresentationFoundation\\v4.0\\Microsoft.WinFX.targets"
-
-          Write-Host "Visual Studio: $vsPath"
-          Write-Host "WPF targets expected by this project: $targets"
-          if (!(Test-Path $targets)) {
-            Get-ChildItem (Join-Path $vsPath "MSBuild") -Filter "Microsoft.WinFX.targets" -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
-            throw "WPF build targets are still missing after installing Microsoft.VisualStudio.Workload.ManagedDesktop."
-          }
-
-          Write-Host "WPF targets found: $targets"
+          $msbuild = Get-Command msbuild -ErrorAction Stop
+          Write-Host "MSBuild executable: $($msbuild.Source)"
+          msbuild -version
 
       - name: Build Visual App Builder
         shell: pwsh
