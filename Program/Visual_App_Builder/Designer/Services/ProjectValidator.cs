@@ -7,7 +7,11 @@ namespace VisualAppBuilder.Services
 {
     public static class ProjectValidator
     {
-        private static readonly string[] SupportedTypes = { "Label", "Button", "TextBox", "ListBox" };
+        private static readonly string[] SupportedTypes =
+        {
+            "Label", "Button", "TextBox", "ListBox",
+            "MenuVertical", "MenuHorizontal", "MenuDropDown"
+        };
 
         public static List<string> Validate(ProjectDocument project)
         {
@@ -18,12 +22,18 @@ namespace VisualAppBuilder.Services
                 return errors;
             }
 
-            if (project.SchemaVersion != 1)
+            if (project.SchemaVersion != 2)
                 errors.Add("Неподдерживаемая версия схемы проекта: " + project.SchemaVersion + ".");
             if (string.IsNullOrWhiteSpace(project.ProjectId))
                 errors.Add("У проекта отсутствует постоянный ProjectId.");
             if (string.IsNullOrWhiteSpace(project.Name))
                 errors.Add("У проекта отсутствует название.");
+            if (double.IsNaN(project.CanvasWidth) || double.IsInfinity(project.CanvasWidth) ||
+                project.CanvasWidth < 320 || project.CanvasWidth > 4000)
+                errors.Add("Некорректная ширина рабочей области (допустимо 320–4000).");
+            if (double.IsNaN(project.CanvasHeight) || double.IsInfinity(project.CanvasHeight) ||
+                project.CanvasHeight < 240 || project.CanvasHeight > 3000)
+                errors.Add("Некорректная высота рабочей области (допустимо 240–3000).");
             if (project.Elements == null)
             {
                 errors.Add("Список компонентов не создан.");
@@ -59,13 +69,20 @@ namespace VisualAppBuilder.Services
                 if (!SupportedTypes.Contains(element.Type ?? string.Empty))
                     errors.Add("Неизвестный тип компонента у " + element.Name + ": " + element.Type + ".");
                 if (double.IsNaN(element.X) || double.IsInfinity(element.X) ||
-                    double.IsNaN(element.Y) || double.IsInfinity(element.Y))
+                    double.IsNaN(element.Y) || double.IsInfinity(element.Y) ||
+                    element.X < 0 || element.Y < 0)
                     errors.Add("Некорректные координаты у " + element.Name + ".");
                 if (double.IsNaN(element.Width) || double.IsInfinity(element.Width) ||
                     double.IsNaN(element.Height) || double.IsInfinity(element.Height) ||
                     element.Width < 10 || element.Height < 10 ||
-                    element.Width > 2000 || element.Height > 2000)
+                    element.Width > 4000 || element.Height > 3000)
                     errors.Add("Некорректные размеры у " + element.Name + ".");
+                if (!double.IsNaN(element.X) && !double.IsNaN(element.Width) &&
+                    element.X + element.Width > project.CanvasWidth)
+                    errors.Add("Компонент " + element.Name + " выходит за правую границу рабочей области.");
+                if (!double.IsNaN(element.Y) && !double.IsNaN(element.Height) &&
+                    element.Y + element.Height > project.CanvasHeight)
+                    errors.Add("Компонент " + element.Name + " выходит за нижнюю границу рабочей области.");
             }
 
             return errors;
