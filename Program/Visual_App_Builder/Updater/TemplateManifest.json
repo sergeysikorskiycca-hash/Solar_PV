@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "templateName": "Solar_PV Universal Windows App Updater",
+  "sourceDirectory": "Шаблоны/Обновлятор/",
+  "sourceRef": "main",
+  "sourceCommit": "aaef539cac3fa422d192d44a52670f1095639a71",
+  "files": [
+    {
+      "source": "Шаблоны/Обновлятор/README.md",
+      "destination": "Templates/WindowsPowerShell/README.md",
+      "blobSha": "9a5997fe1bef33beb91c95409524d848201256e4"
+    },
+    {
+      "source": "Шаблоны/Обновлятор/UpdaterTemplate.ps1",
+      "destination": "Templates/WindowsPowerShell/UpdaterTemplate.ps1",
+      "blobSha": "1250c8b33eb8e1d61c89bfbe830aa8750a2840bb"
+    },
+    {
+      "source": "Шаблоны/Обновлятор/UpdaterService.Integration.cs.txt",
+      "destination": "Templates/WindowsPowerShell/UpdaterService.Integration.cs.txt",
+      "blobSha": "6eddd0d1a7695c7888dd12c172200826690d1067"
+    }
+  ],
+  "compatibility": {
+    "minimumPowerShell": "5.1",
+    "windowsXp": false,
+    "notes": "This is the modern Windows template. Windows XP requires a separate legacy helper."
+  }
+}
