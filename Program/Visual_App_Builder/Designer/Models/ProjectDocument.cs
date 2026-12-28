@@ -22,15 +22,23 @@ namespace VisualAppBuilder.Models
         [DataMember(Order = 5)]
         public List<DesignElement> Elements { get; set; }
 
+        [DataMember(Order = 6)]
+        public double CanvasWidth { get; set; }
+
+        [DataMember(Order = 7)]
+        public double CanvasHeight { get; set; }
+
         public static ProjectDocument CreateNew()
         {
             return new ProjectDocument
             {
-                SchemaVersion = 1,
+                SchemaVersion = 2,
                 ProjectId = Guid.NewGuid().ToString("D"),
                 Name = "Новый проект",
                 AppVersion = "1.0.0",
-                Elements = new List<DesignElement>()
+                Elements = new List<DesignElement>(),
+                CanvasWidth = 800,
+                CanvasHeight = 500
             };
         }
     }
