@@ -20,7 +20,7 @@ extern "C" {
 #define SENSOR_COUNT 2
 #define SENSOR_INTERVAL_MS 250UL
 
-#define SDA_PIN 14  // D5, GPIO14 — SDA
+#define SDA_PIN 13  // D7, GPIO13 — SDA
 #define SCL_PIN 12  // D6, GPIO12 — SCL
 
 // Базовое сопротивление шунта по измерению при 5 А
