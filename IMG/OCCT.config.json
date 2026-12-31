@@ -1,0 +1,1386 @@
+{
+  "Version": 1210,
+  "EulaVersion": 20240402,
+  "WindowTop": 54,
+  "WindowLeft": 499,
+  "WindowWidth": 1406,
+  "WindowHeight": 900,
+  "WindowState": 2,
+  "EnabledTemperatureSensors": [
+    {
+      "DeviceName": "CPU [#0]: Intel Xeon E5-2689: DTS",
+      "Name": "Core 0",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "CPU [#0]: Intel Xeon E5-2689: DTS",
+      "Name": "CPU Package",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "Intel Xeon E5-2689",
+      "Name": "CPU Package",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "NVIDIA",
+      "Name": "GPU Temperature",
+      "LocationIndex": 0
+    }
+  ],
+  "EnabledVoltageSensors": [
+    {
+      "DeviceName": "Intel Xeon E5-2689",
+      "Name": "Core 0 VID",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "INTEL X79 INTEL (INTEL Xeon E5/Corei7 DMI2 - C600/C200 Cipset (ITE IT8613E)",
+      "Name": "+12V",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "AMD Radeon RX 580 2048SP",
+      "Name": "GPU Core Voltage (VDDC)",
+      "LocationIndex": 0
+    }
+  ],
+  "EnabledFanSensors": [
+    {
+      "DeviceName": "INTEL X79 INTEL (INTEL Xeon E5/Corei7 DMI2 - C600/C200 Cipset (ITE IT8613E)",
+      "Name": "CPU",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "AMD Radeon RX 580 2048SP",
+      "Name": "GPU Fan (ODN)",
+      "LocationIndex": 0
+    }
+  ],
+  "EnabledPowerSensors": [
+    {
+      "DeviceName": "Intel Xeon E5-2689",
+      "Name": "CPU Package Power",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "NVIDIA",
+      "Name": "GPU Power",
+      "LocationIndex": 0
+    }
+  ],
+  "EnabledCurrentSensors": [],
+  "EnabledFrequencySensors": [
+    {
+      "DeviceName": "Intel Xeon E5-2689",
+      "Name": "Core 0 Clock",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "AMD Radeon RX 580 2048SP",
+      "Name": "GPU Clock",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "AMD Radeon RX 580 2048SP",
+      "Name": "GPU Memory Clock",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "NVIDIA",
+      "Name": "GPU Clock",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "NVIDIA",
+      "Name": "GPU Memory Clock",
+      "LocationIndex": 0
+    }
+  ],
+  "EnabledUsageSensors": [
+    {
+      "DeviceName": "System",
+      "Name": "Physical Memory Load",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "Intel Xeon E5-2689",
+      "Name": "Total CPU Usage",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "AMD Radeon RX 580 2048SP",
+      "Name": "GPU Memory Usage",
+      "LocationIndex": 0
+    },
+    {
+      "DeviceName": "NVIDIA",
+      "Name": "GPU Core Load",
+      "LocationIndex": 0
+    }
+  ],
+  "EnabledOtherSensors": [],
+  "SensorClassStates": [
+    {
+      "SensorClass": "Temperature",
+      "IsEnabled": true
+    },
+    {
+      "SensorClass": "Voltage",
+      "IsEnabled": true
+    },
+    {
+      "SensorClass": "Power",
+      "IsEnabled": true
+    },
+    {
+      "SensorClass": "Current",
+      "IsEnabled": true
+    },
+    {
+      "SensorClass": "Fan",
+      "IsEnabled": true
+    },
+    {
+      "SensorClass": "Frequency",
+      "IsEnabled": true
+    },
+    {
+      "SensorClass": "Usage",
+      "IsEnabled": true
+    },
+    {
+      "SensorClass": "Other",
+      "IsEnabled": true
+    }
+  ],
+  "DeviceTypeStates": [
+    {
+      "DeviceType": "Cpu",
+      "IsEnabled": true
+    },
+    {
+      "DeviceType": "Gpu",
+      "IsEnabled": true
+    },
+    {
+      "DeviceType": "Motherboard",
+      "IsEnabled": true
+    },
+    {
+      "DeviceType": "Storage",
+      "IsEnabled": true
+    },
+    {
+      "DeviceType": "Memory",
+      "IsEnabled": true
+    },
+    {
+      "DeviceType": "Other",
+      "IsEnabled": true
+    }
+  ],
+  "UseOpenGlRenderer": false,
+  "MonitoringUpdateInterval": 2,
+  "MonitoringUpdateIntervalUnit": "Seconds",
+  "GraphUpdateInterval": 2,
+  "GraphUpdateIntervalUnit": "Seconds",
+  "TemperatureAlertValue": 90,
+  "IsTemperatureAlertValueEnabled": false,
+  "Language": "Auto",
+  "Monitoring": true,
+  "MonitoringTableWidth": 785,
+  "SelectedMonitoringIndex": 0,
+  "SelectedArea": 4,
+  "CheckForUpdates": "Stable",
+  "SaveReportPath": "C:\\Users\\Sergey\\Documents",
+  "SaveScreenshotPath": "C:\\Users\\Sergey\\Documents",
+  "MotherboardName": "INTEL X79 INTEL (INTEL Xeon E5/Corei7 DMI2 - C600/C200 Cipset",
+  "SelectedComponentUsage": "System",
+  "MonitoringShowOnlyEnabledSensors": false,
+  "MonitoringAreaDisplayMode": "TableAndGraph",
+  "StopOnError": false,
+  "StopOnWheaError": false,
+  "MonitoringEcEnable": true,
+  "MonitoringSmBusEnable": true,
+  "MonitoringGpuI2CEnable": false,
+  "MonitoringDriveScanEnable": true,
+  "MonitoringCsmiSasEnable": false,
+  "MonitoringImeEnable": false,
+  "MonitoringCorsairAsetekEnable": false,
+  "MonitoringSnapshotPollingEnable": true,
+  "MonitoringDebugModeEnable": false,
+  "MonitoringLateSensorDiscovery": true,
+  "MonitoringLateSensorSweepBudgetMs": 25,
+  "AllowOcbaseUpload": true,
+  "Skin": 1,
+  "FontSizeOffset": 0.0,
+  "LicenseExpirationWarningLastDisplay": 999,
+  "StabilitySchedule": {
+    "ScheduleType": "Stability",
+    "StabilityCertificateType": "System",
+    "IsPrivate": false,
+    "Periods": [
+      {
+        "Duration": "00:10:00",
+        "Version": "180000042000",
+        "IsInfinite": false,
+        "TestType": "Vram",
+        "CpuOcctConfig": {
+          "DataSet": "Large",
+          "OcctInstructionSet": "Auto",
+          "LoadType": "Variable",
+          "Mode": "Normal",
+          "Threads": "Auto",
+          "FixedThreadCount": 16,
+          "StartAtCycle": 1,
+          "AdvancedThreadConfig": {
+            "AdvancedThreadType": "CycleAllCores",
+            "CycleActiveCoreInterval": 3,
+            "CycleActiveCoreIntervalUnit": "Seconds",
+            "CoreConfigs": [
+              {
+                "CoreNumber": 0,
+                "State": 2
+              },
+              {
+                "CoreNumber": 1,
+                "State": 1
+              },
+              {
+                "CoreNumber": 2,
+                "State": 1
+              },
+              {
+                "CoreNumber": 3,
+                "State": 1
+              },
+              {
+                "CoreNumber": 4,
+                "State": 1
+              },
+              {
+                "CoreNumber": 5,
+                "State": 1
+              },
+              {
+                "CoreNumber": 6,
+                "State": 1
+              },
+              {
+                "CoreNumber": 7,
+                "State": 1
+              }
+            ],
+            "NumThreadsPerGroup": 2
+          },
+          "Priority": "Normal"
+        },
+        "CpuOnlyOcctConfig": {
+          "DataSet": "Large",
+          "OcctInstructionSet": "Auto",
+          "LoadType": "Variable",
+          "Mode": "Normal",
+          "Threads": "Auto",
+          "FixedThreadCount": 0,
+          "StartAtCycle": 1,
+          "AdvancedThreadConfig": {
+            "AdvancedThreadType": "CycleAllCores",
+            "CycleActiveCoreInterval": 5,
+            "CycleActiveCoreIntervalUnit": "Minutes",
+            "CoreConfigs": [],
+            "NumThreadsPerGroup": 2
+          },
+          "Priority": "Normal"
+        },
+        "CpuLinpackConfig": {
+          "Version": "v2019",
+          "Threads": "PhysicalAndVirtual",
+          "Memory": 2048,
+          "Priority": "Normal"
+        },
+        "MemoryConfig": {
+          "MemoryInPercent": 80,
+          "MemoryMemUnit": "Percent",
+          "Threads": "Auto",
+          "FixedThreadCount": 0,
+          "InstructionSet": "Auto",
+          "TestType": 2,
+          "CustomTests": [
+            {
+              "CustomTestType": 15,
+              "InstructionSet": "Sse",
+              "Jump": 2,
+              "Param0": 2697700842,
+              "Param1": 2769078181,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 1,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 15,
+              "Param1": 0,
+              "IsCollapsed": true
+            },
+            {
+              "CustomTestType": 8,
+              "InstructionSet": "Sse",
+              "Jump": 3,
+              "Param0": 2697700842,
+              "Param1": 2769078181,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 2,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 0,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 3,
+              "InstructionSet": "Avx2",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 11,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 1,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 15,
+              "Param1": 0,
+              "IsCollapsed": true
+            },
+            {
+              "CustomTestType": 16,
+              "InstructionSet": "Sse",
+              "Jump": 143,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 6,
+              "InstructionSet": "Sse",
+              "Jump": 143,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 7,
+              "InstructionSet": "Sse",
+              "Jump": 143,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 2,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 15,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 0,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 10,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 0,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            }
+          ],
+          "Priority": "Normal"
+        },
+        "Gpu3dConfig": {
+          "Mode": "NoErrorDetection",
+          "UsageLimit": 100,
+          "ShaderComplexity": 3,
+          "GpuIndexes": [
+            0
+          ],
+          "TestAllGpus": false,
+          "Priority": "Normal"
+        },
+        "GpuUnrealConfig": {
+          "IntensityType": "Steady",
+          "SteadyIntensityType": "Extreme",
+          "SteadyLoad": 50,
+          "VariableIntensityIncreaseIntervalTimeSpan": "00:00:30",
+          "VariableIntensityIncreaseStep": 5,
+          "VariableMinIntensity": 20,
+          "VariableMaxIntensity": 100,
+          "SwitchInterval": 500,
+          "SwitchFirstIntensity": 25,
+          "SwitchSecondIntensity": 100,
+          "GpuIndexes": [
+            0
+          ],
+          "TestAllGpus": false,
+          "SelectType": 2,
+          "CoilWhinePartition": "SpinningCat",
+          "Priority": "Normal"
+        },
+        "GpuComputeConfig": {
+          "GpuIndexes": [],
+          "TestAllGpus": false,
+          "MemoryInMiB": 0,
+          "MemoryInPercent": 0,
+          "MemoryMemUnit": "Percent",
+          "SelectType": 2,
+          "Priority": "Normal"
+        },
+        "VramConfig": {
+          "GpuIndexes": [
+            0
+          ],
+          "TestAllGpus": false,
+          "GpuIndex": 0,
+          "MemoryInMiB": 0,
+          "MemoryInPercent": 80,
+          "MemoryMemUnit": "Percent",
+          "SelectType": 0,
+          "Priority": "Normal"
+        },
+        "MonitoringOnlyConfig": {
+          "Type": 0,
+          "Priority": "Normal"
+        },
+        "StorageConfig": {
+          "Paths": [],
+          "TestSizeMiB": 2048
+        },
+        "PowerSupplyConfig": {
+          "CpuOcctInstructionSet": "Auto",
+          "GpuIndexes": [
+            0
+          ],
+          "TestAllGpus": false,
+          "SelectType": 2
+        },
+        "CombinedConfig": {
+          "CpuOcct": false,
+          "CpuOcctConfig": {
+            "DataSet": "Large",
+            "OcctInstructionSet": "Auto",
+            "LoadType": "Variable",
+            "Mode": "Normal",
+            "Threads": "Auto",
+            "FixedThreadCount": 0,
+            "StartAtCycle": 1,
+            "AdvancedThreadConfig": {
+              "AdvancedThreadType": "CycleAllCores",
+              "CycleActiveCoreInterval": 3,
+              "CycleActiveCoreIntervalUnit": "Seconds",
+              "CoreConfigs": [],
+              "NumThreadsPerGroup": 2
+            },
+            "Priority": "Normal"
+          },
+          "CpuOnlyOcct": false,
+          "CpuOnlyOcctConfig": {
+            "DataSet": "Large",
+            "OcctInstructionSet": "Auto",
+            "LoadType": "Variable",
+            "Mode": "Normal",
+            "Threads": "Auto",
+            "FixedThreadCount": 0,
+            "StartAtCycle": 1,
+            "AdvancedThreadConfig": {
+              "AdvancedThreadType": "CycleAllCores",
+              "CycleActiveCoreInterval": 3,
+              "CycleActiveCoreIntervalUnit": "Seconds",
+              "CoreConfigs": [],
+              "NumThreadsPerGroup": 2
+            },
+            "Priority": "Normal"
+          },
+          "CpuLinpack": false,
+          "CpuLinpackConfig": {
+            "Version": "v2019",
+            "Threads": "PhysicalAndVirtual",
+            "Memory": 2048,
+            "Priority": "Normal"
+          },
+          "Memory": false,
+          "MemoryConfig": {
+            "MemoryInPercent": 80,
+            "MemoryMemUnit": "Percent",
+            "Threads": "Auto",
+            "FixedThreadCount": 0,
+            "InstructionSet": "Auto",
+            "TestType": 2,
+            "CustomTests": [
+              {
+                "CustomTestType": 15,
+                "InstructionSet": "Sse",
+                "Jump": 2,
+                "Param0": 2697700842,
+                "Param1": 2769078181,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 1,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 15,
+                "Param1": 0,
+                "IsCollapsed": true
+              },
+              {
+                "CustomTestType": 8,
+                "InstructionSet": "Sse",
+                "Jump": 3,
+                "Param0": 2697700842,
+                "Param1": 2769078181,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 2,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 0,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 3,
+                "InstructionSet": "Avx2",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 11,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 1,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 15,
+                "Param1": 0,
+                "IsCollapsed": true
+              },
+              {
+                "CustomTestType": 16,
+                "InstructionSet": "Sse",
+                "Jump": 143,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 6,
+                "InstructionSet": "Sse",
+                "Jump": 143,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 7,
+                "InstructionSet": "Sse",
+                "Jump": 143,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 2,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 15,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 0,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 10,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 0,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              }
+            ],
+            "Priority": "Normal"
+          },
+          "Gpu3d": false,
+          "Gpu3dConfig": {
+            "Mode": "NoErrorDetection",
+            "UsageLimit": 100,
+            "ShaderComplexity": 3,
+            "GpuIndexes": [
+              0
+            ],
+            "TestAllGpus": false,
+            "Priority": "Normal"
+          },
+          "GpuUnreal": false,
+          "GpuUnrealConfig": {
+            "IntensityType": "Steady",
+            "SteadyIntensityType": "Extreme",
+            "SteadyLoad": 50,
+            "VariableIntensityIncreaseIntervalTimeSpan": "00:00:30",
+            "VariableIntensityIncreaseStep": 5,
+            "VariableMinIntensity": 20,
+            "VariableMaxIntensity": 100,
+            "SwitchInterval": 500,
+            "SwitchFirstIntensity": 25,
+            "SwitchSecondIntensity": 100,
+            "GpuIndexes": [
+              0
+            ],
+            "TestAllGpus": false,
+            "SelectType": 2,
+            "CoilWhinePartition": "SpinningCat",
+            "Priority": "Normal"
+          },
+          "GpuCompute": false,
+          "GpuComputeConfig": {
+            "GpuIndexes": [],
+            "TestAllGpus": false,
+            "MemoryInMiB": 0,
+            "MemoryInPercent": 0,
+            "MemoryMemUnit": "Percent",
+            "SelectType": 2,
+            "Priority": "Normal"
+          },
+          "Vram": false,
+          "VramConfig": {
+            "GpuIndexes": [
+              0
+            ],
+            "TestAllGpus": false,
+            "GpuIndex": 0,
+            "MemoryInMiB": 0,
+            "MemoryInPercent": 80,
+            "MemoryMemUnit": "Percent",
+            "SelectType": 2,
+            "Priority": "Normal"
+          }
+        },
+        "CpuBenchmarkConfig": {
+          "Run": 0,
+          "Threads": "Single",
+          "InstructionSet": 0
+        },
+        "MemoryBenchmarkConfig": {
+          "Run": 0,
+          "BenchmarkType": "Read"
+        },
+        "LatencyBandwidthBenchmarkConfig": {
+          "BandwidthBenchmarkType": 0,
+          "CustomSizeInKb": [
+            8,
+            12,
+            16,
+            24,
+            32,
+            48,
+            64,
+            96,
+            128,
+            192,
+            256,
+            384,
+            512,
+            768,
+            1024,
+            1536,
+            2048,
+            3072,
+            4096,
+            6144,
+            8192,
+            12288,
+            16384,
+            24576,
+            32768,
+            49152,
+            65536,
+            98304,
+            131072,
+            196608,
+            262144,
+            393216,
+            524288,
+            786432,
+            1048576,
+            1572864,
+            2097152,
+            3145728,
+            4194304
+          ]
+        },
+        "StorageBenchmarkConfig": {
+          "Run": 0,
+          "StorageBenchmarkType": 0
+        }
+      }
+    ]
+  },
+  "BenchmarkSchedule": {
+    "ScheduleType": "Benchmark",
+    "StabilityCertificateType": "System",
+    "IsPrivate": false,
+    "Periods": [
+      {
+        "Duration": "00:30:00",
+        "Version": "180000042000",
+        "IsInfinite": true,
+        "TestType": "CpuBenchmark",
+        "CpuOcctConfig": {
+          "DataSet": "Large",
+          "OcctInstructionSet": "Auto",
+          "LoadType": "Variable",
+          "Mode": "Normal",
+          "Threads": "Auto",
+          "FixedThreadCount": 0,
+          "StartAtCycle": 1,
+          "AdvancedThreadConfig": {
+            "AdvancedThreadType": "CycleAllCores",
+            "CycleActiveCoreInterval": 3,
+            "CycleActiveCoreIntervalUnit": "Seconds",
+            "CoreConfigs": [],
+            "NumThreadsPerGroup": 2
+          },
+          "Priority": "Normal"
+        },
+        "CpuOnlyOcctConfig": {
+          "DataSet": "Large",
+          "OcctInstructionSet": "Auto",
+          "LoadType": "Variable",
+          "Mode": "Normal",
+          "Threads": "Auto",
+          "FixedThreadCount": 0,
+          "StartAtCycle": 1,
+          "AdvancedThreadConfig": {
+            "AdvancedThreadType": "CycleAllCores",
+            "CycleActiveCoreInterval": 5,
+            "CycleActiveCoreIntervalUnit": "Minutes",
+            "CoreConfigs": [],
+            "NumThreadsPerGroup": 2
+          },
+          "Priority": "Normal"
+        },
+        "CpuLinpackConfig": {
+          "Version": "v2019",
+          "Threads": "PhysicalAndVirtual",
+          "Memory": 2048,
+          "Priority": "Normal"
+        },
+        "MemoryConfig": {
+          "MemoryInPercent": 80,
+          "MemoryMemUnit": "Percent",
+          "Threads": "Auto",
+          "FixedThreadCount": 0,
+          "InstructionSet": "Auto",
+          "TestType": 2,
+          "CustomTests": [
+            {
+              "CustomTestType": 15,
+              "InstructionSet": "Sse",
+              "Jump": 2,
+              "Param0": 2697700842,
+              "Param1": 2769078181,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 1,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 15,
+              "Param1": 0,
+              "IsCollapsed": true
+            },
+            {
+              "CustomTestType": 8,
+              "InstructionSet": "Sse",
+              "Jump": 3,
+              "Param0": 2697700842,
+              "Param1": 2769078181,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 2,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 0,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 3,
+              "InstructionSet": "Avx2",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 11,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 1,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 15,
+              "Param1": 0,
+              "IsCollapsed": true
+            },
+            {
+              "CustomTestType": 16,
+              "InstructionSet": "Sse",
+              "Jump": 143,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 6,
+              "InstructionSet": "Sse",
+              "Jump": 143,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 7,
+              "InstructionSet": "Sse",
+              "Jump": 143,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 2,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 15,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 0,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 10,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            },
+            {
+              "CustomTestType": 0,
+              "InstructionSet": "Sse",
+              "Jump": 0,
+              "Param0": 0,
+              "Param1": 0,
+              "IsCollapsed": false
+            }
+          ],
+          "Priority": "Normal"
+        },
+        "Gpu3dConfig": {
+          "Mode": "NoErrorDetection",
+          "UsageLimit": 100,
+          "ShaderComplexity": 3,
+          "GpuIndexes": [
+            0
+          ],
+          "TestAllGpus": false,
+          "Priority": "Normal"
+        },
+        "GpuUnrealConfig": {
+          "IntensityType": "Steady",
+          "SteadyIntensityType": "Extreme",
+          "SteadyLoad": 50,
+          "VariableIntensityIncreaseIntervalTimeSpan": "00:00:30",
+          "VariableIntensityIncreaseStep": 5,
+          "VariableMinIntensity": 20,
+          "VariableMaxIntensity": 100,
+          "SwitchInterval": 500,
+          "SwitchFirstIntensity": 25,
+          "SwitchSecondIntensity": 100,
+          "GpuIndexes": [
+            0
+          ],
+          "TestAllGpus": false,
+          "SelectType": 2,
+          "CoilWhinePartition": "SpinningCat",
+          "Priority": "Normal"
+        },
+        "GpuComputeConfig": {
+          "GpuIndexes": [],
+          "TestAllGpus": false,
+          "MemoryInMiB": 0,
+          "MemoryInPercent": 0,
+          "MemoryMemUnit": "Percent",
+          "SelectType": 2,
+          "Priority": "Normal"
+        },
+        "VramConfig": {
+          "GpuIndexes": [
+            0
+          ],
+          "TestAllGpus": false,
+          "GpuIndex": 0,
+          "MemoryInMiB": 0,
+          "MemoryInPercent": 80,
+          "MemoryMemUnit": "Percent",
+          "SelectType": 2,
+          "Priority": "Normal"
+        },
+        "MonitoringOnlyConfig": {
+          "Type": 0,
+          "Priority": "Normal"
+        },
+        "StorageConfig": {
+          "Paths": [],
+          "TestSizeMiB": 2048
+        },
+        "PowerSupplyConfig": {
+          "CpuOcctInstructionSet": "Auto",
+          "GpuIndexes": [
+            0
+          ],
+          "TestAllGpus": false,
+          "SelectType": 2
+        },
+        "CombinedConfig": {
+          "CpuOcct": false,
+          "CpuOcctConfig": {
+            "DataSet": "Large",
+            "OcctInstructionSet": "Auto",
+            "LoadType": "Variable",
+            "Mode": "Normal",
+            "Threads": "Auto",
+            "FixedThreadCount": 0,
+            "StartAtCycle": 1,
+            "AdvancedThreadConfig": {
+              "AdvancedThreadType": "CycleAllCores",
+              "CycleActiveCoreInterval": 3,
+              "CycleActiveCoreIntervalUnit": "Seconds",
+              "CoreConfigs": [],
+              "NumThreadsPerGroup": 2
+            },
+            "Priority": "Normal"
+          },
+          "CpuOnlyOcct": false,
+          "CpuOnlyOcctConfig": {
+            "DataSet": "Large",
+            "OcctInstructionSet": "Auto",
+            "LoadType": "Variable",
+            "Mode": "Normal",
+            "Threads": "Auto",
+            "FixedThreadCount": 0,
+            "StartAtCycle": 1,
+            "AdvancedThreadConfig": {
+              "AdvancedThreadType": "CycleAllCores",
+              "CycleActiveCoreInterval": 3,
+              "CycleActiveCoreIntervalUnit": "Seconds",
+              "CoreConfigs": [],
+              "NumThreadsPerGroup": 2
+            },
+            "Priority": "Normal"
+          },
+          "CpuLinpack": false,
+          "CpuLinpackConfig": {
+            "Version": "v2019",
+            "Threads": "PhysicalAndVirtual",
+            "Memory": 2048,
+            "Priority": "Normal"
+          },
+          "Memory": false,
+          "MemoryConfig": {
+            "MemoryInPercent": 80,
+            "MemoryMemUnit": "Percent",
+            "Threads": "Auto",
+            "FixedThreadCount": 0,
+            "InstructionSet": "Auto",
+            "TestType": 2,
+            "CustomTests": [
+              {
+                "CustomTestType": 15,
+                "InstructionSet": "Sse",
+                "Jump": 2,
+                "Param0": 2697700842,
+                "Param1": 2769078181,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 1,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 15,
+                "Param1": 0,
+                "IsCollapsed": true
+              },
+              {
+                "CustomTestType": 8,
+                "InstructionSet": "Sse",
+                "Jump": 3,
+                "Param0": 2697700842,
+                "Param1": 2769078181,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 2,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 0,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 3,
+                "InstructionSet": "Avx2",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 11,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 1,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 15,
+                "Param1": 0,
+                "IsCollapsed": true
+              },
+              {
+                "CustomTestType": 16,
+                "InstructionSet": "Sse",
+                "Jump": 143,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 6,
+                "InstructionSet": "Sse",
+                "Jump": 143,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 7,
+                "InstructionSet": "Sse",
+                "Jump": 143,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 2,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 15,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 0,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 10,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              },
+              {
+                "CustomTestType": 0,
+                "InstructionSet": "Sse",
+                "Jump": 0,
+                "Param0": 0,
+                "Param1": 0,
+                "IsCollapsed": false
+              }
+            ],
+            "Priority": "Normal"
+          },
+          "Gpu3d": false,
+          "Gpu3dConfig": {
+            "Mode": "NoErrorDetection",
+            "UsageLimit": 100,
+            "ShaderComplexity": 3,
+            "GpuIndexes": [
+              0
+            ],
+            "TestAllGpus": false,
+            "Priority": "Normal"
+          },
+          "GpuUnreal": false,
+          "GpuUnrealConfig": {
+            "IntensityType": "Steady",
+            "SteadyIntensityType": "Extreme",
+            "SteadyLoad": 50,
+            "VariableIntensityIncreaseIntervalTimeSpan": "00:00:30",
+            "VariableIntensityIncreaseStep": 5,
+            "VariableMinIntensity": 20,
+            "VariableMaxIntensity": 100,
+            "SwitchInterval": 500,
+            "SwitchFirstIntensity": 25,
+            "SwitchSecondIntensity": 100,
+            "GpuIndexes": [
+              0
+            ],
+            "TestAllGpus": false,
+            "SelectType": 2,
+            "CoilWhinePartition": "SpinningCat",
+            "Priority": "Normal"
+          },
+          "GpuCompute": false,
+          "GpuComputeConfig": {
+            "GpuIndexes": [],
+            "TestAllGpus": false,
+            "MemoryInMiB": 0,
+            "MemoryInPercent": 0,
+            "MemoryMemUnit": "Percent",
+            "SelectType": 2,
+            "Priority": "Normal"
+          },
+          "Vram": false,
+          "VramConfig": {
+            "GpuIndexes": [
+              0
+            ],
+            "TestAllGpus": false,
+            "GpuIndex": 0,
+            "MemoryInMiB": 0,
+            "MemoryInPercent": 80,
+            "MemoryMemUnit": "Percent",
+            "SelectType": 2,
+            "Priority": "Normal"
+          }
+        },
+        "CpuBenchmarkConfig": {
+          "Run": 0,
+          "Threads": "Multiple",
+          "InstructionSet": 1
+        },
+        "MemoryBenchmarkConfig": {
+          "Run": 0,
+          "BenchmarkType": "Read"
+        },
+        "LatencyBandwidthBenchmarkConfig": {
+          "BandwidthBenchmarkType": 0,
+          "CustomSizeInKb": [
+            8,
+            12,
+            16,
+            24,
+            32,
+            48,
+            64,
+            96,
+            128,
+            192,
+            256,
+            384,
+            512,
+            768,
+            1024,
+            1536,
+            2048,
+            3072,
+            4096,
+            6144,
+            8192,
+            12288,
+            16384,
+            24576,
+            32768,
+            49152,
+            65536,
+            98304,
+            131072,
+            196608,
+            262144,
+            393216,
+            524288,
+            786432,
+            1048576,
+            1572864,
+            2097152,
+            3145728,
+            4194304
+          ]
+        },
+        "StorageBenchmarkConfig": {
+          "Run": 0,
+          "StorageBenchmarkType": 0
+        }
+      }
+    ]
+  },
+  "StabilityCertificateSchedule": {
+    "ScheduleType": "StabilityCertificate",
+    "StabilityCertificateType": "Gpu",
+    "IsPrivate": false,
+    "StabilityCertificateConfigs": [
+      {
+        "StabilityCertificateType": "Cpu",
+        "StabilityCertificateLevel": "Bronze",
+        "GpuIndexes": [],
+        "GpuNames": []
+      },
+      {
+        "StabilityCertificateType": "Gpu",
+        "StabilityCertificateLevel": "Bronze",
+        "GpuIndexes": [
+          0
+        ],
+        "GpuNames": [
+          "AMD Radeon RX 580 2048SP"
+        ]
+      },
+      {
+        "StabilityCertificateType": "Memory",
+        "StabilityCertificateLevel": "Bronze",
+        "GpuIndexes": [],
+        "GpuNames": []
+      },
+      {
+        "StabilityCertificateType": "System",
+        "StabilityCertificateLevel": "Bronze",
+        "GpuIndexes": [
+          0
+        ],
+        "GpuNames": [
+          "AMD Radeon RX 580 2048SP"
+        ]
+      },
+      {
+        "StabilityCertificateType": "SystemNo3d",
+        "StabilityCertificateLevel": "Bronze",
+        "GpuIndexes": [],
+        "GpuNames": []
+      }
+    ],
+    "Periods": []
+  },
+  "OptimizeEditionOptimizeSchedule": {
+    "ScheduleType": "CpuOptimize",
+    "StabilityCertificateType": "System",
+    "IsPrivate": false,
+    "Periods": []
+  },
+  "SelectedMonitoringSummaryCpuIndex": -1,
+  "SelectedMonitoringSummaryGpuIndex": 0,
+  "EnableSound": true,
+  "AutoIntelHwp": true,
+  "SwitchToMonitoringTabWhenTestIsRunning": true,
+  "AcceptRiskInSystemTuning": false
+}
