@@ -55,6 +55,9 @@ internal sealed class OllamaServerManager : IDisposable
             catch { }
             await Task.Delay(500);
         }
+        try { if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); } } catch { }
+        processes.Remove(profile.Id);
+        process.Dispose();
         throw new TimeoutException("Ollama не ответила на " + profile.Host + " за 15 секунд.");
     }
 
