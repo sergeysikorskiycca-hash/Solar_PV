@@ -93,7 +93,36 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, ex.Message, "Остановка Ollama", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
-    private async void RefreshModels(){var p=Selected;if(p is null)return;try{if(!manager.IsManagedRunning(p))await manager.StartAsync(p,settings);var list=await manager.GetModelsAsync(p);if(list.Count==0){WriteLog("На сервере нет установленных моделей.");return;}var menu=new ContextMenuStrip();foreach(var item in list)menu.Items.Add(item,null,(_,_)=>model.Text=item);menu.Show(Cursor.Position);WriteLog(p.Name+": найдено моделей "+list.Count);}catch(Exception ex){WriteLog("Список моделей: "+ex.Message);}}
+    private async void RefreshModels()
+    {
+        var profile = Selected;
+        if (profile is null) return;
+        try
+        {
+            if (!manager.IsManagedRunning(profile)) await manager.StartAsync(profile, settings);
+            var list = await manager.GetModelsAsync(profile);
+            if (list.Count == 0)
+            {
+                WriteLog("На сервере нет установленных моделей.");
+                return;
+            }
+
+            var menu = new ContextMenuStrip();
+            menu.Closed += (_, _) => menu.Dispose();
+            foreach (var item in list)
+            {
+                menu.Items.Add(item, null, (_, _) =>
+                {
+                    model.Text = item;
+                    profile.Model = item;
+                    SaveProfile();
+                });
+            }
+            menu.Show(Cursor.Position);
+            WriteLog(profile.Name + ": найдено моделей " + list.Count);
+        }
+        catch (Exception ex) { WriteLog("Список моделей: " + ex.Message); }
+    }
     private async void PullModel()
     {
         var p = Selected;
