@@ -101,7 +101,7 @@ internal sealed class MainForm : Form
             "OpenCode");
     }
 
-    private void OpenMonitor(){var p=Selected;if(p is null)return;using var form=new MonitorForm("http://"+p.Host,settings);form.ShowDialog(this);}
+    private void OpenMonitor(){var p=Selected;if(p is null)return;var endpoint=p.Host.Contains("://",StringComparison.Ordinal)?p.Host.TrimEnd('/'):"http://"+p.Host.Trim().TrimEnd('/');using var form=new MonitorForm(endpoint);form.ShowDialog(this);}
     private void LaunchOpenCode(){Process.Start(new ProcessStartInfo(settings.OpenCodeCommand){UseShellExecute=true});}
     private void WriteLog(string text){if(IsDisposed)return;if(InvokeRequired){BeginInvoke(()=>WriteLog(text));return;}log.AppendText("["+DateTime.Now.ToString("HH:mm:ss")+"] "+text+Environment.NewLine);log.SelectionStart=log.TextLength;log.ScrollToCaret();}
 }
