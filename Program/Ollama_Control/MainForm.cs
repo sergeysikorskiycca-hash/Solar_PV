@@ -32,7 +32,7 @@ internal sealed class MainForm : Form
         right.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165)); right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         Row(right,0,"Название",name); Row(right,1,"Адрес / порт",host); Row(right,2,"Backend",backend); Row(right,3,"Индекс GPU",device); Row(right,4,"Модель",model);
         Row(right,5,"Контекст",context); Row(right,6,"Удержание",keep); Row(right,7,"Параллельные запросы",parallel); Row(right,8,"Тип KV-cache",kv); Row(right,9,"",flash); Row(right,10,"",autoStart);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true }; actions.Controls.Add(Btn("Обнаружить GPU",DiscoverGpu)); actions.Controls.Add(Btn("Сохранить профиль",SaveProfile)); actions.Controls.Add(Btn("Запустить",StartServer)); actions.Controls.Add(Btn("Остановить",StopServer)); actions.Controls.Add(Btn("Список моделей",RefreshModels)); actions.Controls.Add(Btn("Загрузить модель",LoadModel)); actions.Controls.Add(Btn("Выгрузить модель",UnloadModel)); actions.Controls.Add(Btn("Конфиг OpenCode",CopyOpenCodeConfig)); actions.Controls.Add(Btn("OpenCode",LaunchOpenCode)); Row(right,11,"Действия",actions); root.Controls.Add(right,1,0);
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true }; actions.Controls.Add(Btn("Обнаружить GPU",DiscoverGpu)); actions.Controls.Add(Btn("Сохранить профиль",SaveProfile)); actions.Controls.Add(Btn("Запустить",StartServer)); actions.Controls.Add(Btn("Остановить",StopServer)); actions.Controls.Add(Btn("Список моделей",RefreshModels)); actions.Controls.Add(Btn("Скачать модель",PullModel)); actions.Controls.Add(Btn("Загрузить в VRAM",LoadModel)); actions.Controls.Add(Btn("Выгрузить из VRAM",UnloadModel)); actions.Controls.Add(Btn("Удалить модель",DeleteModel)); actions.Controls.Add(Btn("Чат с моделью",OpenChat)); actions.Controls.Add(Btn("Конфиг OpenCode",CopyOpenCodeConfig)); actions.Controls.Add(Btn("OpenCode",LaunchOpenCode)); Row(right,11,"Действия",actions); root.Controls.Add(right,1,0);
         var group = new GroupBox { Text = "Журнал серверов", Dock = DockStyle.Fill, ForeColor = ForeColor, Padding = new Padding(8) }; group.Controls.Add(log); root.Controls.Add(group,0,1); root.SetColumnSpan(group,2); root.Controls.Add(status,0,2); root.SetColumnSpan(status,2);
         var menu = new MenuStrip { BackColor = Color.FromArgb(32,36,44), ForeColor = ForeColor }; var system = new ToolStripMenuItem("Система");
         system.DropDownItems.Add("Путь к ollama.exe…",null,(_,_)=>ChooseOllama()); system.DropDownItems.Add("Общий каталог моделей…",null,(_,_)=>ChooseModels()); system.DropDownItems.Add("Сохранить настройки",null,(_,_)=>SaveAll()); system.DropDownItems.Add("Мониторинг выбранного сервера",null,(_,_)=>OpenMonitor()); system.DropDownItems.Add("Проверить обновления",null,async (_,_)=>await UpdateManager.CheckAsync(this)); system.DropDownItems.Add("Откатить последнее обновление",null,async (_,_)=>await UpdateManager.RollbackAsync(this)); menu.Items.Add(system); MainMenuStrip=menu; Controls.Add(menu);
@@ -54,6 +54,66 @@ internal sealed class MainForm : Form
     private async void StartServer(){var p=Selected;if(p is null)return;SaveProfile();try{await manager.StartAsync(p,settings);status.Text="Сервер запущен";}catch(Exception ex){WriteLog(ex.ToString());MessageBox.Show(this,ex.Message,"Запуск Ollama",MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
     private async void StopServer(){var p=Selected;if(p is null)return;await manager.StopAsync(p);status.Text="Сервер остановлен";}
     private async void RefreshModels(){var p=Selected;if(p is null)return;try{if(!manager.IsManagedRunning(p))await manager.StartAsync(p,settings);var list=await manager.GetModelsAsync(p);if(list.Count==0){WriteLog("На сервере нет установленных моделей.");return;}var menu=new ContextMenuStrip();foreach(var item in list)menu.Items.Add(item,null,(_,_)=>model.Text=item);menu.Show(Cursor.Position);WriteLog(p.Name+": найдено моделей "+list.Count);}catch(Exception ex){WriteLog("Список моделей: "+ex.Message);}}
+    private async void PullModel()
+    {
+        var p = Selected;
+        if (p is null) return;
+        SaveProfile();
+        var modelName = model.Text.Trim();
+        if (string.IsNullOrWhiteSpace(modelName))
+        {
+            MessageBox.Show(this, "Введите имя модели, например qwen3:8b.", "Загрузка модели");
+            return;
+        }
+        try
+        {
+            if (!manager.IsManagedRunning(p)) await manager.StartAsync(p, settings);
+            status.Text = "Загрузка модели: " + modelName;
+            await manager.PullModelAsync(p, modelName, WriteLog);
+            p.Model = modelName;
+            SaveProfile();
+            status.Text = "Модель загружена: " + modelName;
+        }
+        catch (Exception ex)
+        {
+            WriteLog("Ошибка загрузки модели: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "Загрузка модели", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private async void DeleteModel()
+    {
+        var p = Selected;
+        if (p is null || string.IsNullOrWhiteSpace(model.Text)) return;
+        var modelName = model.Text.Trim();
+        if (MessageBox.Show(this, "Удалить модель " + modelName + " из общего хранилища Ollama?",
+            "Подтверждение удаления", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        try
+        {
+            await manager.DeleteModelAsync(p, modelName);
+            if (string.Equals(p.Model, modelName, StringComparison.OrdinalIgnoreCase)) p.Model = "";
+            SaveProfile();
+            WriteLog(p.Name + ": модель удалена — " + modelName);
+        }
+        catch (Exception ex)
+        {
+            WriteLog("Ошибка удаления модели: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "Удаление модели", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void OpenChat()
+    {
+        var p = Selected;
+        if (p is null || string.IsNullOrWhiteSpace(p.Model))
+        {
+            MessageBox.Show(this, "Назначьте модель выбранному серверу.", "Чат с моделью");
+            return;
+        }
+        using var chat = new ModelChatForm(manager, p);
+        chat.ShowDialog(this);
+    }
+
     private async void LoadModel(){var p=Selected;if(p is null)return;SaveProfile();try{if(!manager.IsManagedRunning(p))await manager.StartAsync(p,settings);await manager.LoadModelAsync(p);WriteLog(p.Name+": команда загрузки отправлена для "+p.Model);}catch(Exception ex){WriteLog(ex.Message);}}
     private async void UnloadModel(){var p=Selected;if(p is null)return;try{await manager.UnloadModelAsync(p);WriteLog(p.Name+": команда выгрузки отправлена.");}catch(Exception ex){WriteLog(ex.Message);}}
     private void DiscoverGpu(){var found=GpuDiscovery.Discover();if(found.Count==0){MessageBox.Show(this,"Не удалось обнаружить устройства. Проверьте наличие nvidia-smi и vulkaninfo в PATH.","GPU");return;}using var dlg=new Form{Text="Выбор видеокарты",Width=620,Height=300,StartPosition=FormStartPosition.CenterParent};var list=new ListBox{Dock=DockStyle.Fill};foreach(var gpu in found)list.Items.Add(gpu);var ok=new Button{Text="Выбрать",Dock=DockStyle.Bottom,Height=36};dlg.Controls.Add(list);dlg.Controls.Add(ok);ok.Click+=(_,_)=>{if(list.SelectedItem is GpuDevice gpu){backend.SelectedItem=gpu.Backend;device.Text=gpu.Id;dlg.DialogResult=DialogResult.OK;dlg.Close();}};if(dlg.ShowDialog(this)==DialogResult.OK)WriteLog("Выбрано устройство "+list.SelectedItem);}
