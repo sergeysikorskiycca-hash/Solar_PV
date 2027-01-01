@@ -91,7 +91,11 @@ internal sealed class MainForm : Form
         try
         {
             await manager.DeleteModelAsync(p, modelName);
-            if (string.Equals(p.Model, modelName, StringComparison.OrdinalIgnoreCase)) p.Model = "";
+            if (string.Equals(p.Model, modelName, StringComparison.OrdinalIgnoreCase))
+            {
+                p.Model = "";
+                model.Text = "";
+            }
             SaveProfile();
             WriteLog(p.Name + ": модель удалена — " + modelName);
         }
@@ -102,7 +106,7 @@ internal sealed class MainForm : Form
         }
     }
 
-    private void OpenChat()
+    private async void OpenChat()
     {
         var p = Selected;
         if (p is null || string.IsNullOrWhiteSpace(p.Model))
@@ -110,8 +114,16 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, "Назначьте модель выбранному серверу.", "Чат с моделью");
             return;
         }
-        using var chat = new ModelChatForm(manager, p);
-        chat.ShowDialog(this);
+        try
+        {
+            if (!manager.IsManagedRunning(p)) await manager.StartAsync(p, settings);
+            using var chat = new ModelChatForm(manager, p);
+            chat.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Чат с моделью", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private async void LoadModel(){var p=Selected;if(p is null)return;SaveProfile();try{if(!manager.IsManagedRunning(p))await manager.StartAsync(p,settings);await manager.LoadModelAsync(p);WriteLog(p.Name+": команда загрузки отправлена для "+p.Model);}catch(Exception ex){WriteLog(ex.Message);}}
