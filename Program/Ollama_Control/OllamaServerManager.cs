@@ -47,7 +47,7 @@ internal sealed class OllamaServerManager : IDisposable
         process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log?.Invoke(profile.Name + " [stderr]: " + e.Data); };
         if (!process.Start()) throw new InvalidOperationException("Не удалось запустить процесс Ollama.");
         process.BeginOutputReadLine(); process.BeginErrorReadLine(); processes[profile.Id] = process;
-        var client = Client(profile);
+        using var client = Client(profile);
         for (var i = 0; i < 30; i++)
         {
             if (process.HasExited) throw new InvalidOperationException("Ollama завершилась с кодом " + process.ExitCode);
@@ -67,7 +67,7 @@ internal sealed class OllamaServerManager : IDisposable
 
     public async Task<List<string>> GetModelsAsync(ServerProfile profile)
     {
-        using var response = await Client(profile).GetAsync("/api/tags"); response.EnsureSuccessStatusCode();
+        using var client = Client(profile);\n        using var response = await client.GetAsync("/api/tags"); response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("models").EnumerateArray().Select(x => x.GetProperty("name").GetString() ?? "").Where(x => x.Length > 0).ToList();
     }
@@ -75,14 +75,14 @@ internal sealed class OllamaServerManager : IDisposable
     public async Task LoadModelAsync(ServerProfile profile)
     {
         if (string.IsNullOrWhiteSpace(profile.Model)) throw new InvalidOperationException("Сначала выберите модель.");
-        using var response = await Client(profile).PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = profile.KeepAlive });
+        using var client = Client(profile);\n        using var response = await client.PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = profile.KeepAlive });
         response.EnsureSuccessStatusCode();
     }
 
     public async Task UnloadModelAsync(ServerProfile profile)
     {
         if (string.IsNullOrWhiteSpace(profile.Model)) return;
-        using var response = await Client(profile).PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = 0 });
+        using var client = Client(profile);\n        using var response = await client.PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = 0 });
         response.EnsureSuccessStatusCode();
     }
 
