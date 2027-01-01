@@ -7,6 +7,19 @@ internal sealed class AppSettings
     public string OllamaExecutable { get; set; } = "ollama.exe";
     public string ModelsDirectory { get; set; } = "";
     public string OpenCodeCommand { get; set; } = "opencode";
+    // Legacy fields are retained so existing user settings survive migration; the redesigned UI does not use them.
+    public string ApiUrl { get; set; } = "http://localhost:11434";
+    public string KeepAlive { get; set; } = "24h";
+    public string TextPrimary { get; set; } = "#FFFFFF";
+    public string WindowBackground { get; set; } = "#303030";
+    public string PanelBackground { get; set; } = "#383838";
+    public string InputBackground { get; set; } = "#252525";
+    public string ModelListBackground { get; set; } = "#252525";
+    public string SelectedModelBackground { get; set; } = "#202020";
+    public string ButtonBackground { get; set; } = "#454545";
+    public string ButtonBorderColor { get; set; } = "#707070";
+    public string TextBackground { get; set; } = "#202020";
+    public int[] CustomColors { get; set; } = Array.Empty<int>();
     public List<ServerProfile> Servers { get; set; } = CreateDefaults();
 
     private static string DirectoryPath => Path.Combine(
