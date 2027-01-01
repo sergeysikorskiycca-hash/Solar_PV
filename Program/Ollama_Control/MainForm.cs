@@ -49,10 +49,50 @@ internal sealed class MainForm : Form
     private void ShowProfile(){var p=Selected;if(p is null)return;loading=true;name.Text=p.Name;host.Text=p.Host;backend.SelectedItem=p.Backend switch { GpuBackend.Cuda => "CUDA", GpuBackend.Cpu => "CPU", _ => "Vulkan" };device.Text=p.DeviceId;model.Text=p.Model;context.Text=p.ContextLength;keep.Text=p.KeepAlive;parallel.Text=p.ParallelRequests;kv.SelectedItem=p.KvCacheType;if(kv.SelectedIndex<0)kv.SelectedIndex=0;flash.Checked=p.FlashAttention;autoStart.Checked=p.AutoStart;status.Text="Профиль: "+p.Name;loading=false;}
     private void SaveProfile(){var p=Selected;if(p is null||loading)return;p.Name=name.Text.Trim();p.Host=host.Text.Trim();p.Backend=Enum.TryParse<GpuBackend>(backend.SelectedItem?.ToString(), true, out var b)?b:GpuBackend.Vulkan;p.DeviceId=device.Text.Trim();p.Model=model.Text.Trim();p.ContextLength=context.Text.Trim();p.KeepAlive=keep.Text.Trim();p.ParallelRequests=parallel.Text.Trim();p.KvCacheType=kv.SelectedItem?.ToString()??"f16";p.FlashAttention=flash.Checked;p.AutoStart=autoStart.Checked;settings.Save();servers.Refresh();status.Text="Профиль сохранён";}
     private void SaveAll(){SaveProfile();settings.Save();}
-    private void AddProfile(){var p=new ServerProfile{Name="Новый сервер",Host="127.0.0.1:"+ (11435+settings.Servers.Count)};settings.Servers.Add(p);servers.Items.Add(p);servers.SelectedItem=p;SaveProfile();}
-    private void RemoveProfile(){var p=Selected;if(p is null)return;if(MessageBox.Show("Удалить профиль "+p.Name+"?","Подтверждение",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;_=manager.StopAsync(p);settings.Servers.Remove(p);servers.Items.Remove(p);settings.Save();}
+    private void AddProfile()
+    {
+        var used = settings.Servers.Select(x => x.Host.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var port = 11435;
+        while (used.Contains("127.0.0.1:" + port)) port++;
+        var profile = new ServerProfile { Name = "Новый сервер", Host = "127.0.0.1:" + port };
+        settings.Servers.Add(profile);
+        servers.Items.Add(profile);
+        servers.SelectedItem = profile;
+        SaveProfile();
+    }
+    private async void RemoveProfile()
+    {
+        var profile = Selected;
+        if (profile is null) return;
+        if (MessageBox.Show("Удалить профиль " + profile.Name + "?", "Подтверждение",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        try { await manager.StopAsync(profile); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Не удалось остановить сервер: " + ex.Message, "Удаление профиля",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        settings.Servers.Remove(profile);
+        servers.Items.Remove(profile);
+        settings.Save();
+    }
     private async void StartServer(){var p=Selected;if(p is null)return;SaveProfile();try{await manager.StartAsync(p,settings);status.Text="Сервер запущен";}catch(Exception ex){WriteLog(ex.ToString());MessageBox.Show(this,ex.Message,"Запуск Ollama",MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
-    private async void StopServer(){var p=Selected;if(p is null)return;await manager.StopAsync(p);status.Text="Сервер остановлен";}
+    private async void StopServer()
+    {
+        var profile = Selected;
+        if (profile is null) return;
+        try
+        {
+            await manager.StopAsync(profile);
+            status.Text = "Сервер остановлен";
+        }
+        catch (Exception ex)
+        {
+            WriteLog("Ошибка остановки: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "Остановка Ollama", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
     private async void RefreshModels(){var p=Selected;if(p is null)return;try{if(!manager.IsManagedRunning(p))await manager.StartAsync(p,settings);var list=await manager.GetModelsAsync(p);if(list.Count==0){WriteLog("На сервере нет установленных моделей.");return;}var menu=new ContextMenuStrip();foreach(var item in list)menu.Items.Add(item,null,(_,_)=>model.Text=item);menu.Show(Cursor.Position);WriteLog(p.Name+": найдено моделей "+list.Count);}catch(Exception ex){WriteLog("Список моделей: "+ex.Message);}}
     private async void PullModel()
     {
