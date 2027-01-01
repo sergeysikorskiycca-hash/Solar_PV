@@ -67,7 +67,8 @@ internal sealed class OllamaServerManager : IDisposable
 
     public async Task<List<string>> GetModelsAsync(ServerProfile profile)
     {
-        using var client = Client(profile);\n        using var response = await client.GetAsync("/api/tags"); response.EnsureSuccessStatusCode();
+        using var client = Client(profile);
+        using var response = await client.GetAsync("/api/tags"); response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("models").EnumerateArray().Select(x => x.GetProperty("name").GetString() ?? "").Where(x => x.Length > 0).ToList();
     }
@@ -75,14 +76,16 @@ internal sealed class OllamaServerManager : IDisposable
     public async Task LoadModelAsync(ServerProfile profile)
     {
         if (string.IsNullOrWhiteSpace(profile.Model)) throw new InvalidOperationException("Сначала выберите модель.");
-        using var client = Client(profile);\n        using var response = await client.PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = profile.KeepAlive });
+        using var client = Client(profile);
+        using var response = await client.PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = profile.KeepAlive });
         response.EnsureSuccessStatusCode();
     }
 
     public async Task UnloadModelAsync(ServerProfile profile)
     {
         if (string.IsNullOrWhiteSpace(profile.Model)) return;
-        using var client = Client(profile);\n        using var response = await client.PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = 0 });
+        using var client = Client(profile);
+        using var response = await client.PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = 0 });
         response.EnsureSuccessStatusCode();
     }
 
