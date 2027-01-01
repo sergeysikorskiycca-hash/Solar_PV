@@ -32,7 +32,7 @@ internal static class GpuDiscovery
 
     private static IEnumerable<string> Run(string file, string args)
     {
-        var start = new ProcessStartInfo(file, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(file, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = false };
         Process? process = null;
         try
         {
