@@ -91,15 +91,23 @@ internal sealed class MainForm : Form
         try
         {
             if (!manager.IsManagedRunning(p)) await manager.StartAsync(p, settings);
+
+            // Model files are shared by all profiles. Unload the same model
+            // from every managed server before deleting it from the common store.
+            foreach (var other in settings.Servers.Where(x =>
+                string.Equals(x.Model, modelName, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (manager.IsManagedRunning(other))
+                    await manager.UnloadModelAsync(other);
+                other.Model = "";
+            }
+
             await manager.UnloadModelAsync(p);
             await manager.DeleteModelAsync(p, modelName);
-            if (string.Equals(p.Model, modelName, StringComparison.OrdinalIgnoreCase))
-            {
-                p.Model = "";
-                model.Text = "";
-            }
+            model.Text = "";
             SaveProfile();
-            WriteLog(p.Name + ": модель удалена — " + modelName);
+            settings.Save();
+            WriteLog(p.Name + ": модель удалена из общего хранилища — " + modelName);
         }
         catch (Exception ex)
         {
