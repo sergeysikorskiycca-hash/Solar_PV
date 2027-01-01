@@ -106,6 +106,81 @@ internal sealed class OllamaServerManager : IDisposable
         response.EnsureSuccessStatusCode();
     }
 
+    public async Task PullModelAsync(ServerProfile profile, string model, Action<string> progress)
+    {
+        if (string.IsNullOrWhiteSpace(model))
+            throw new InvalidOperationException("Укажите имя модели для загрузки.");
+
+        using var client = Client(profile);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pull")
+        {
+            Content = JsonContent.Create(new { model = model.Trim(), stream = true })
+        };
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync();
+        using var reader = new StreamReader(stream);
+        while (await reader.ReadLineAsync() is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            try
+            {
+                using var json = JsonDocument.Parse(line);
+                var root = json.RootElement;
+                var status = root.TryGetProperty("status", out var s) ? s.GetString() : null;
+                if (root.TryGetProperty("completed", out var completed) &&
+                    root.TryGetProperty("total", out var total) &&
+                    completed.TryGetInt64(out var done) && total.TryGetInt64(out var all) && all > 0)
+                {
+                    progress(profile.Name + ": " + status + " — " + (done * 100 / all) + "%");
+                }
+                else if (!string.IsNullOrWhiteSpace(status))
+                {
+                    progress(profile.Name + ": " + status);
+                }
+                if (root.TryGetProperty("error", out var error))
+                    throw new InvalidOperationException(error.GetString() ?? error.ToString());
+            }
+            catch (JsonException)
+            {
+                progress(profile.Name + ": " + line);
+            }
+        }
+    }
+
+    public async Task DeleteModelAsync(ServerProfile profile, string model)
+    {
+        if (string.IsNullOrWhiteSpace(model))
+            throw new InvalidOperationException("Сначала выберите модель.");
+
+        using var client = Client(profile);
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/delete")
+        {
+            Content = JsonContent.Create(new { model = model.Trim() })
+        };
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task<string> ChatAsync(ServerProfile profile, IReadOnlyList<(string Role, string Content)> messages)
+    {
+        if (string.IsNullOrWhiteSpace(profile.Model))
+            throw new InvalidOperationException("Сначала назначьте модель серверу.");
+
+        using var client = Client(profile);
+        var payload = new
+        {
+            model = profile.Model,
+            messages = messages.Select(x => new { role = x.Role, content = x.Content }).ToArray(),
+            stream = false
+        };
+        using var response = await client.PostAsJsonAsync("/api/chat", payload);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("message").GetProperty("content").GetString() ?? "";
+    }
+
     public event Action<string>? Log;
     private static HttpClient Client(ServerProfile p) => new() { BaseAddress = new Uri("http://" + NormalizeHost(p.Host)), Timeout = TimeSpan.FromMinutes(10) };
     private static string NormalizeHost(string host) => host.Contains("://", StringComparison.Ordinal) ? new Uri(host).Authority : host.Trim().TrimEnd('/');
