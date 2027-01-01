@@ -13,7 +13,31 @@ internal sealed class OllamaServerManager : IDisposable
 
     public async Task StartAsync(ServerProfile profile, AppSettings settings)
     {
-        if (IsManagedRunning(profile)) return;
+        if (processes.TryGetValue(profile.Id, out var previous))
+        {
+            if (!previous.HasExited) return;
+            processes.Remove(profile.Id);
+            previous.Dispose();
+        }
+
+        var normalizedHost = NormalizeHost(profile.Host);
+        if (!Uri.TryCreate("http://" + normalizedHost, UriKind.Absolute, out var endpoint) ||
+            endpoint.Port < 1 || endpoint.Port > 65535)
+            throw new InvalidOperationException("Укажите корректный адрес сервера с портом, например 127.0.0.1:11436.");
+
+        if (profile.Backend != GpuBackend.Cpu && string.IsNullOrWhiteSpace(profile.DeviceId))
+            throw new InvalidOperationException("Для GPU-профиля необходимо выбрать ID устройства.");
+
+        foreach (var other in settings.Servers.Where(x => x.Id != profile.Id))
+        {
+            try
+            {
+                if (string.Equals(NormalizeHost(other.Host), normalizedHost, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Этот адрес уже назначен профилю «" + other.Name + "». У каждого сервера должен быть свой порт.");
+            }
+            catch (UriFormatException) { }
+        }
+
         var executable = ResolveExecutable(settings.OllamaExecutable);
         var start = new ProcessStartInfo(executable, "serve")
         {
@@ -21,7 +45,7 @@ internal sealed class OllamaServerManager : IDisposable
             RedirectStandardOutput = true, RedirectStandardError = true,
             WorkingDirectory = Path.GetDirectoryName(executable) ?? AppContext.BaseDirectory
         };
-        start.Environment["OLLAMA_HOST"] = NormalizeHost(profile.Host);
+        start.Environment["OLLAMA_HOST"] = normalizedHost;
         start.Environment["OLLAMA_NUM_PARALLEL"] = Positive(profile.ParallelRequests, "1");
         start.Environment["OLLAMA_CONTEXT_LENGTH"] = Positive(profile.ContextLength, "8192");
         if (!string.IsNullOrWhiteSpace(settings.ModelsDirectory)) start.Environment["OLLAMA_MODELS"] = settings.ModelsDirectory;
