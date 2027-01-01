@@ -9,7 +9,6 @@ namespace OllamaControl;
 internal sealed class MonitorForm : Form
 {
     private readonly string ollamaUrl;
-    private readonly AppSettings cfg;
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(4) };
     private readonly TextBox report = new()
     {
@@ -25,10 +24,9 @@ internal sealed class MonitorForm : Form
     private readonly Dictionary<int, (TimeSpan Cpu, DateTime Sample)> cpuSamples = new();
     private bool refreshing;
 
-    public MonitorForm(string apiUrl, AppSettings settings)
+    public MonitorForm(string apiUrl)
     {
         ollamaUrl = apiUrl.TrimEnd('/');
-        cfg = settings;
         Text = "Мониторинг ИИ";
         Width = 1000;
         Height = 760;
@@ -44,14 +42,14 @@ internal sealed class MonitorForm : Form
             Padding = new Padding(8, 7, 0, 0)
         });
         refreshButton.FlatStyle = FlatStyle.Flat;
-        refreshButton.BackColor = ColorTranslator.FromHtml(cfg.ButtonBackground);
-        refreshButton.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
-        refreshButton.FlatAppearance.BorderColor = ColorTranslator.FromHtml(cfg.ButtonBorderColor);
+        BackColor = Color.FromArgb(25, 28, 34);
+        ForeColor = Color.FromArgb(232, 236, 242);
+        refreshButton.BackColor = Color.FromArgb(54, 61, 73);
+        refreshButton.ForeColor = ForeColor;
+        refreshButton.FlatAppearance.BorderColor = Color.FromArgb(83, 94, 112);
         refreshButton.FlatAppearance.BorderSize = 1;
-        BackColor = ColorTranslator.FromHtml(cfg.WindowBackground);
-        ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
-        report.BackColor = ColorTranslator.FromHtml(cfg.TextBackground);
-        report.ForeColor = ColorTranslator.FromHtml(cfg.TextPrimary);
+        report.BackColor = Color.FromArgb(20, 23, 29);
+        report.ForeColor = ForeColor;
         Controls.Add(report);
         Controls.Add(top);
 
