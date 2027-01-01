@@ -32,17 +32,43 @@ internal static class GpuDiscovery
 
     private static IEnumerable<string> Run(string file, string args)
     {
-        var start = new ProcessStartInfo(file, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = false };
+        var start = new ProcessStartInfo(file, args)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
         Process? process = null;
         try
         {
             process = Process.Start(start);
             if (process is null) return Array.Empty<string>();
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(3000);
-            return output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+            // Drain both pipes asynchronously before waiting so a full
+            // redirected pipe cannot block the child process.
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(5000))
+            {
+                try { process.Kill(true); } catch { }
+                process.WaitForExit();
+                return Array.Empty<string>();
+            }
+
+            Task.WaitAll(stdout, stderr);
+            var combined = stdout.Result + Environment.NewLine + stderr.Result;
+            return combined.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         }
-        catch { return Array.Empty<string>(); }
-        finally { process?.Dispose(); }
+        catch
+        {
+            try { if (process is { HasExited: false }) process.Kill(true); } catch { }
+            return Array.Empty<string>();
+        }
+        finally
+        {
+            process?.Dispose();
+        }
     }
 }
