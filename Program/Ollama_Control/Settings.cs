@@ -28,8 +28,8 @@ internal sealed class AppSettings
 
     private static List<ServerProfile> CreateDefaults() => new()
     {
-        new ServerProfile { Id = "amd-vulkan", Name = "AMD RX 580", Host = "127.0.0.1:11436", Backend = GpuBackend.Vulkan, DeviceId = "0", Model = "Qwen3-30B-A3B-IQ4_XS" },
-        new ServerProfile { Id = "nvidia-cuda", Name = "NVIDIA P102-100", Host = "127.0.0.1:11435", Backend = GpuBackend.Cuda, DeviceId = "0", Model = "Qwen3-30B-A3B-IQ4_XS" }
+        new ServerProfile { Id = "amd-vulkan", Name = "AMD RX 580", Host = "127.0.0.1:11436", Backend = GpuBackend.Vulkan, DeviceId = "0", Model = "" },
+        new ServerProfile { Id = "nvidia-cuda", Name = "NVIDIA P102-100", Host = "127.0.0.1:11435", Backend = GpuBackend.Cuda, DeviceId = "0", Model = "" }
     };
 
     public static AppSettings Load()
