@@ -32,7 +32,7 @@ internal sealed class MainForm : Form
         right.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165)); right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         Row(right,0,"Название",name); Row(right,1,"Адрес / порт",host); Row(right,2,"Backend",backend); Row(right,3,"Индекс GPU",device); Row(right,4,"Модель",model);
         Row(right,5,"Контекст",context); Row(right,6,"Удержание",keep); Row(right,7,"Параллельные запросы",parallel); Row(right,8,"Тип KV-cache",kv); Row(right,9,"",flash); Row(right,10,"",autoStart);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true }; actions.Controls.Add(Btn("Обнаружить GPU",DiscoverGpu)); actions.Controls.Add(Btn("Сохранить профиль",SaveProfile)); actions.Controls.Add(Btn("Запустить",StartServer)); actions.Controls.Add(Btn("Остановить",StopServer)); actions.Controls.Add(Btn("Список моделей",RefreshModels)); actions.Controls.Add(Btn("Загрузить модель",LoadModel)); actions.Controls.Add(Btn("Выгрузить модель",UnloadModel)); actions.Controls.Add(Btn("OpenCode",LaunchOpenCode)); Row(right,11,"Действия",actions); root.Controls.Add(right,1,0);
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true }; actions.Controls.Add(Btn("Обнаружить GPU",DiscoverGpu)); actions.Controls.Add(Btn("Сохранить профиль",SaveProfile)); actions.Controls.Add(Btn("Запустить",StartServer)); actions.Controls.Add(Btn("Остановить",StopServer)); actions.Controls.Add(Btn("Список моделей",RefreshModels)); actions.Controls.Add(Btn("Загрузить модель",LoadModel)); actions.Controls.Add(Btn("Выгрузить модель",UnloadModel)); actions.Controls.Add(Btn("Конфиг OpenCode",CopyOpenCodeConfig)); actions.Controls.Add(Btn("OpenCode",LaunchOpenCode)); Row(right,11,"Действия",actions); root.Controls.Add(right,1,0);
         var group = new GroupBox { Text = "Журнал серверов", Dock = DockStyle.Fill, ForeColor = ForeColor, Padding = new Padding(8) }; group.Controls.Add(log); root.Controls.Add(group,0,1); root.SetColumnSpan(group,2); root.Controls.Add(status,0,2); root.SetColumnSpan(status,2);
         var menu = new MenuStrip { BackColor = Color.FromArgb(32,36,44), ForeColor = ForeColor }; var system = new ToolStripMenuItem("Система");
         system.DropDownItems.Add("Путь к ollama.exe…",null,(_,_)=>ChooseOllama()); system.DropDownItems.Add("Общий каталог моделей…",null,(_,_)=>ChooseModels()); system.DropDownItems.Add("Сохранить настройки",null,(_,_)=>SaveAll()); system.DropDownItems.Add("Мониторинг выбранного сервера",null,(_,_)=>OpenMonitor()); system.DropDownItems.Add("Проверить обновления",null,async (_,_)=>await UpdateManager.CheckAsync(this)); menu.Items.Add(system); MainMenuStrip=menu; Controls.Add(menu);
@@ -59,6 +59,34 @@ internal sealed class MainForm : Form
     private void DiscoverGpu(){var found=GpuDiscovery.Discover();if(found.Count==0){MessageBox.Show(this,"Не удалось обнаружить устройства. Проверьте наличие nvidia-smi и vulkaninfo в PATH.","GPU");return;}using var dlg=new Form{Text="Выбор видеокарты",Width=620,Height=300,StartPosition=FormStartPosition.CenterParent};var list=new ListBox{Dock=DockStyle.Fill};foreach(var gpu in found)list.Items.Add(gpu);var ok=new Button{Text="Выбрать",Dock=DockStyle.Bottom,Height=36};dlg.Controls.Add(list);dlg.Controls.Add(ok);ok.Click+=(_,_)=>{if(list.SelectedItem is GpuDevice gpu){backend.SelectedItem=gpu.Backend;device.Text=gpu.Id;dlg.DialogResult=DialogResult.OK;dlg.Close();}};if(dlg.ShowDialog(this)==DialogResult.OK)WriteLog("Выбрано устройство "+list.SelectedItem);}
     private void ChooseOllama(){using var d=new OpenFileDialog{Filter="Ollama executable|ollama.exe|All files|*.*"};if(d.ShowDialog(this)==DialogResult.OK){settings.OllamaExecutable=d.FileName;settings.Save();}}
     private void ChooseModels(){using var d=new FolderBrowserDialog{Description="Каталог моделей Ollama"};if(d.ShowDialog(this)==DialogResult.OK){settings.ModelsDirectory=d.SelectedPath;settings.Save();}}
+
+    private void CopyOpenCodeConfig()
+    {
+        var p = Selected;
+        if (p is null || string.IsNullOrWhiteSpace(p.Model))
+        {
+            MessageBox.Show(this, "Укажите модель в профиле перед экспортом.", "OpenCode");
+            return;
+        }
+        var key = "ollama_" + new string(p.Id.Where(char.IsLetterOrDigit).Take(12).ToArray());
+        var provider = new Dictionary<string, object>
+        {
+            [key] = new Dictionary<string, object>
+            {
+                ["npm"] = "@ai-sdk/openai-compatible",
+                ["name"] = p.Name,
+                ["options"] = new Dictionary<string, object> { ["baseURL"] = "http://" + p.Host.Trim().TrimEnd('/') + "/v1" },
+                ["models"] = new Dictionary<string, object>
+                {
+                    [p.Model] = new Dictionary<string, object> { ["name"] = p.Model }
+                }
+            }
+        };
+        var json = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { ["provider"] = provider }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        Clipboard.SetText(json);
+        MessageBox.Show(this, "Фрагмент конфигурации OpenCode скопирован. Добавьте provider из него в свой opencode.json; существующие настройки не перезаписываются.", "OpenCode");
+    }
+
     private void OpenMonitor(){var p=Selected;if(p is null)return;using var form=new MonitorForm("http://"+p.Host,settings);form.ShowDialog(this);}
     private void LaunchOpenCode(){Process.Start(new ProcessStartInfo(settings.OpenCodeCommand){UseShellExecute=true});}
     private void WriteLog(string text){if(IsDisposed)return;if(InvokeRequired){BeginInvoke(()=>WriteLog(text));return;}log.AppendText("["+DateTime.Now.ToString("HH:mm:ss")+"] "+text+Environment.NewLine);log.SelectionStart=log.TextLength;log.ScrollToCaret();}
