@@ -173,6 +173,7 @@ internal sealed class OllamaServerManager : IDisposable
         {
             model = profile.Model,
             messages = messages.Select(x => new { role = x.Role, content = x.Content }).ToArray(),
+            keep_alive = profile.KeepAlive,
             stream = false
         };
         using var response = await client.PostAsJsonAsync("/api/chat", payload);
