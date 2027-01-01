@@ -57,7 +57,14 @@ internal sealed class OllamaServerManager : IDisposable
         using var client = Client(profile);
         for (var i = 0; i < 30; i++)
         {
-            if (process.HasExited) throw new InvalidOperationException("Ollama завершилась с кодом " + process.ExitCode);
+            if (process.HasExited)
+            {
+                var exitCode = process.ExitCode;
+                processes.Remove(profile.Id);
+                process.Dispose();
+                throw new InvalidOperationException("Ollama завершилась с кодом " + exitCode +
+                    ". Проверьте журнал: возможно, порт уже занят другим сервером.");
+            }
             try { using var response = await client.GetAsync("/api/version"); if (response.IsSuccessStatusCode) { Log?.Invoke(profile.Name + ": сервер запущен на " + profile.Host); return; } }
             catch { }
             await Task.Delay(500);
