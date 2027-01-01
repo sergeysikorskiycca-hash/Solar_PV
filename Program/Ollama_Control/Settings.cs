@@ -42,7 +42,6 @@ internal sealed class AppSettings
                 if (loaded is not null)
                 {
                     loaded.Servers ??= CreateDefaults();
-                    if (loaded.Servers.Count == 0) loaded.Servers = CreateDefaults();
                     return loaded;
                 }
             }
