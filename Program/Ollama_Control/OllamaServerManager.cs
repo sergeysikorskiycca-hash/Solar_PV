@@ -54,6 +54,7 @@ internal sealed class OllamaServerManager : IDisposable
         // Removing a variable is not sufficient: ProcessStartInfo inherits the
         // parent environment, so explicitly hide every non-selected GPU API.
         start.Environment["OLLAMA_SCHED_SPREAD"] = "0";
+        start.Environment["OLLAMA_NO_CLOUD"] = "1";
         if (profile.Backend == GpuBackend.Cuda)
         {
             start.Environment["CUDA_VISIBLE_DEVICES"] = profile.DeviceId.Trim();
