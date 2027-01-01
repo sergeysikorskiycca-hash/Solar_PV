@@ -9,6 +9,7 @@ namespace OllamaControl;
 internal sealed class MonitorForm : Form
 {
     private readonly string ollamaUrl;
+    private readonly string profileDescription;
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(4) };
     private readonly TextBox report = new()
     {
@@ -24,10 +25,15 @@ internal sealed class MonitorForm : Form
     private readonly Dictionary<int, (TimeSpan Cpu, DateTime Sample)> cpuSamples = new();
     private bool refreshing;
 
-    public MonitorForm(string apiUrl)
+    public MonitorForm(ServerProfile profile)
     {
-        ollamaUrl = apiUrl.TrimEnd('/');
-        Text = "Мониторинг ИИ";
+        var address = profile.Host.Contains("://", StringComparison.Ordinal)
+            ? new Uri(profile.Host).Authority
+            : profile.Host.Trim().TrimEnd('/');
+        ollamaUrl = "http://" + address;
+        profileDescription = "Профиль: " + profile.Name + " · backend: " + profile.Backend +
+            " · устройство: " + (profile.Backend == GpuBackend.Cpu ? "CPU" : profile.DeviceId);
+        Text = "Мониторинг ИИ — " + profile.Name;
         Width = 1000;
         Height = 760;
         MinimumSize = new Size(700, 480);
@@ -78,6 +84,8 @@ internal sealed class MonitorForm : Form
             var lines = new List<string>
             {
                 "МОНИТОРИНГ ИИ",
+                profileDescription,
+                "API: " + ollamaUrl,
                 "Время проверки: " + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss"),
                 new string('=', 76),
                 "",
@@ -100,10 +108,14 @@ internal sealed class MonitorForm : Form
                 foreach (var model in active)
                 {
                     var name = model.TryGetProperty("name", out var n) ? n.GetString() : "?";
-                    var size = model.TryGetProperty("size", out var s) && s.TryGetInt64(out var bytes)
-                        ? " · " + FormatBytes(bytes) : "";
+                    var sizeBytes = model.TryGetProperty("size", out var s) && s.TryGetInt64(out var bytes) ? bytes : 0;
+                    var vramBytes = model.TryGetProperty("size_vram", out var v) && v.TryGetInt64(out var vram) ? vram : 0;
+                    var size = sizeBytes > 0 ? " · размер " + FormatBytes(sizeBytes) : "";
+                    var allocation = vramBytes > 0
+                        ? " · в VRAM " + FormatBytes(vramBytes) + (sizeBytes > 0 ? " (" + (vramBytes * 100 / sizeBytes) + "%)" : "")
+                        : " · VRAM offload не подтверждён";
                     var until = model.TryGetProperty("expires_at", out var e) ? e.ToString() : "";
-                    lines.Add("  • " + name + size + (string.IsNullOrWhiteSpace(until) ? "" : " · до " + until));
+                    lines.Add("  • " + name + size + allocation + (string.IsNullOrWhiteSpace(until) ? "" : " · до " + until));
                 }
                 if (active.Count == 0) lines.Add("  Сейчас загруженных моделей нет.");
             }
