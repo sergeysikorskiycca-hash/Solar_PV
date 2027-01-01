@@ -25,20 +25,27 @@ internal sealed class OllamaServerManager : IDisposable
         start.Environment["OLLAMA_NUM_PARALLEL"] = Positive(profile.ParallelRequests, "1");
         start.Environment["OLLAMA_CONTEXT_LENGTH"] = Positive(profile.ContextLength, "8192");
         if (!string.IsNullOrWhiteSpace(settings.ModelsDirectory)) start.Environment["OLLAMA_MODELS"] = settings.ModelsDirectory;
+        // Isolate each Ollama process to exactly one compute backend.
+        // Removing a variable is not sufficient: ProcessStartInfo inherits the
+        // parent environment, so explicitly hide every non-selected GPU API.
+        start.Environment["OLLAMA_SCHED_SPREAD"] = "0";
         if (profile.Backend == GpuBackend.Cuda)
         {
             start.Environment["CUDA_VISIBLE_DEVICES"] = profile.DeviceId.Trim();
-            start.Environment.Remove("GGML_VK_VISIBLE_DEVICES");
+            start.Environment["GGML_VK_VISIBLE_DEVICES"] = "-1";
+            start.Environment["OLLAMA_VULKAN"] = "0";
         }
         else if (profile.Backend == GpuBackend.Vulkan)
         {
+            start.Environment["CUDA_VISIBLE_DEVICES"] = "-1";
             start.Environment["GGML_VK_VISIBLE_DEVICES"] = profile.DeviceId.Trim();
-            start.Environment.Remove("CUDA_VISIBLE_DEVICES");
+            start.Environment["OLLAMA_VULKAN"] = "1";
         }
         else
         {
             start.Environment["CUDA_VISIBLE_DEVICES"] = "-1";
             start.Environment["GGML_VK_VISIBLE_DEVICES"] = "-1";
+            start.Environment["OLLAMA_VULKAN"] = "0";
         }
         start.Environment["OLLAMA_FLASH_ATTENTION"] = profile.FlashAttention ? "1" : "0";
         start.Environment["OLLAMA_KV_CACHE_TYPE"] = profile.KvCacheType;
