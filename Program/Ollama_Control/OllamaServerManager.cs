@@ -76,7 +76,11 @@ internal sealed class OllamaServerManager : IDisposable
         var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         process.OutputDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log?.Invoke(profile.Name + ": " + e.Data); };
         process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log?.Invoke(profile.Name + " [stderr]: " + e.Data); };
-        if (!process.Start()) throw new InvalidOperationException("Не удалось запустить процесс Ollama.");
+        if (!process.Start())
+        {
+            process.Dispose();
+            throw new InvalidOperationException("Не удалось запустить процесс Ollama.");
+        }
         process.BeginOutputReadLine(); process.BeginErrorReadLine(); processes[profile.Id] = process;
         using var client = Client(profile);
         for (var i = 0; i < 30; i++)
@@ -102,8 +106,23 @@ internal sealed class OllamaServerManager : IDisposable
     public async Task StopAsync(ServerProfile profile)
     {
         if (!processes.TryGetValue(profile.Id, out var process)) return;
-        if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); }
-        processes.Remove(profile.Id); process.Dispose(); Log?.Invoke(profile.Name + ": сервер остановлен");
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+                await process.WaitForExitAsync();
+            }
+        }
+        finally
+        {
+            if (process.HasExited)
+            {
+                processes.Remove(profile.Id);
+                process.Dispose();
+                Log?.Invoke(profile.Name + ": сервер остановлен");
+            }
+        }
     }
 
     public async Task<List<string>> GetModelsAsync(ServerProfile profile)
@@ -221,6 +240,18 @@ internal sealed class OllamaServerManager : IDisposable
 
     public void Dispose()
     {
-        foreach (var p in processes.Values) try { if (!p.HasExited) p.Kill(true); p.Dispose(); } catch { }
+        foreach (var process in processes.Values)
+        {
+            try
+            {
+                if (!process.HasExited) process.Kill(true);
+            }
+            catch { }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+        processes.Clear();
     }
 }
