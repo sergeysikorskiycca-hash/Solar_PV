@@ -90,6 +90,8 @@ internal sealed class MainForm : Form
             "Подтверждение удаления", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         try
         {
+            if (!manager.IsManagedRunning(p)) await manager.StartAsync(p, settings);
+            await manager.UnloadModelAsync(p);
             await manager.DeleteModelAsync(p, modelName);
             if (string.Equals(p.Model, modelName, StringComparison.OrdinalIgnoreCase))
             {
@@ -127,7 +129,18 @@ internal sealed class MainForm : Form
     }
 
     private async void LoadModel(){var p=Selected;if(p is null)return;SaveProfile();try{if(!manager.IsManagedRunning(p))await manager.StartAsync(p,settings);await manager.LoadModelAsync(p);WriteLog(p.Name+": команда загрузки отправлена для "+p.Model);}catch(Exception ex){WriteLog(ex.Message);}}
-    private async void UnloadModel(){var p=Selected;if(p is null)return;try{await manager.UnloadModelAsync(p);WriteLog(p.Name+": команда выгрузки отправлена.");}catch(Exception ex){WriteLog(ex.Message);}}
+    private async void UnloadModel()
+    {
+        var p = Selected;
+        if (p is null) return;
+        try
+        {
+            if (!manager.IsManagedRunning(p)) await manager.StartAsync(p, settings);
+            await manager.UnloadModelAsync(p);
+            WriteLog(p.Name + ": команда выгрузки отправлена.");
+        }
+        catch (Exception ex) { WriteLog(ex.Message); }
+    }
     private void DiscoverGpu(){var found=GpuDiscovery.Discover();if(found.Count==0){MessageBox.Show(this,"Не удалось обнаружить устройства. Проверьте наличие nvidia-smi и vulkaninfo в PATH.","GPU");return;}using var dlg=new Form{Text="Выбор видеокарты",Width=620,Height=300,StartPosition=FormStartPosition.CenterParent};var list=new ListBox{Dock=DockStyle.Fill};foreach(var gpu in found)list.Items.Add(gpu);var ok=new Button{Text="Выбрать",Dock=DockStyle.Bottom,Height=36};dlg.Controls.Add(list);dlg.Controls.Add(ok);ok.Click+=(_,_)=>{if(list.SelectedItem is GpuDevice gpu){backend.SelectedItem=gpu.Backend;device.Text=gpu.Id;dlg.DialogResult=DialogResult.OK;dlg.Close();}};if(dlg.ShowDialog(this)==DialogResult.OK)WriteLog("Выбрано устройство "+list.SelectedItem);}
     private void ChooseOllama(){using var d=new OpenFileDialog{Filter="Ollama executable|ollama.exe|All files|*.*"};if(d.ShowDialog(this)==DialogResult.OK){settings.OllamaExecutable=d.FileName;settings.Save();}}
     private void ChooseModels(){using var d=new FolderBrowserDialog{Description="Каталог моделей Ollama"};if(d.ShowDialog(this)==DialogResult.OK){settings.ModelsDirectory=d.SelectedPath;settings.Save();}}
