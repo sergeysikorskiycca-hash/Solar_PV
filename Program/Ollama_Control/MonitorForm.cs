@@ -109,7 +109,7 @@ internal sealed class MonitorForm : Form
                 {
                     var name = model.TryGetProperty("name", out var n) ? n.GetString() : "?";
                     var sizeBytes = model.TryGetProperty("size", out var s) && s.TryGetInt64(out var bytes) ? bytes : 0;
-                    var vramBytes = model.TryGetProperty("size_vram", out var v) && v.TryGetInt64(out var vram) ? vram : 0;
+                    var vramBytes = model.TryGetProperty("size_vram", out var vramElement) && vramElement.TryGetInt64(out var vram) ? vram : 0;
                     var size = sizeBytes > 0 ? " · размер " + FormatBytes(sizeBytes) : "";
                     var allocation = vramBytes > 0
                         ? " · в VRAM " + FormatBytes(vramBytes) + (sizeBytes > 0 ? " (" + (vramBytes * 100 / sizeBytes) + "%)" : "")
