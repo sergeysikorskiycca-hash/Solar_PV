@@ -47,6 +47,7 @@ internal sealed class OllamaServerManager : IDisposable
         };
         start.Environment["OLLAMA_HOST"] = normalizedHost;
         start.Environment["OLLAMA_NUM_PARALLEL"] = Positive(profile.ParallelRequests, "1");
+        start.Environment["OLLAMA_MAX_LOADED_MODELS"] = "1";
         start.Environment["OLLAMA_CONTEXT_LENGTH"] = Positive(profile.ContextLength, "8192");
         if (!string.IsNullOrWhiteSpace(settings.ModelsDirectory)) start.Environment["OLLAMA_MODELS"] = settings.ModelsDirectory;
         // Isolate each Ollama process to exactly one compute backend.
