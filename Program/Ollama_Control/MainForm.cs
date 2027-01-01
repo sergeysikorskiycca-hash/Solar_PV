@@ -62,29 +62,43 @@ internal sealed class MainForm : Form
 
     private void CopyOpenCodeConfig()
     {
-        var p = Selected;
-        if (p is null || string.IsNullOrWhiteSpace(p.Model))
+        var configured = settings.Servers
+            .Where(p => !string.IsNullOrWhiteSpace(p.Model) && !string.IsNullOrWhiteSpace(p.Host))
+            .ToList();
+        if (configured.Count == 0)
         {
-            MessageBox.Show(this, "Укажите модель в профиле перед экспортом.", "OpenCode");
+            MessageBox.Show(this, "Сначала назначьте модели хотя бы одному профилю.", "OpenCode");
             return;
         }
-        var key = "ollama_" + new string(p.Id.Where(char.IsLetterOrDigit).Take(12).ToArray());
-        var provider = new Dictionary<string, object>
+
+        var providers = new Dictionary<string, object>();
+        foreach (var profile in configured)
         {
-            [key] = new Dictionary<string, object>
+            var suffix = new string(profile.Id.Where(char.IsLetterOrDigit).Take(12).ToArray());
+            var key = "ollama_" + (string.IsNullOrWhiteSpace(suffix) ? Guid.NewGuid().ToString("N")[..12] : suffix);
+            var endpoint = profile.Host.Contains("://", StringComparison.Ordinal)
+                ? profile.Host.TrimEnd('/')
+                : "http://" + profile.Host.Trim().TrimEnd('/');
+
+            providers[key] = new Dictionary<string, object>
             {
                 ["npm"] = "@ai-sdk/openai-compatible",
-                ["name"] = p.Name,
-                ["options"] = new Dictionary<string, object> { ["baseURL"] = "http://" + p.Host.Trim().TrimEnd('/') + "/v1" },
+                ["name"] = profile.Name,
+                ["options"] = new Dictionary<string, object> { ["baseURL"] = endpoint + "/v1" },
                 ["models"] = new Dictionary<string, object>
                 {
-                    [p.Model] = new Dictionary<string, object> { ["name"] = p.Model }
+                    [profile.Model] = new Dictionary<string, object> { ["name"] = profile.Model }
                 }
-            }
-        };
-        var json = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { ["provider"] = provider }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            };
+        }
+
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            new Dictionary<string, object> { ["provider"] = providers },
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
         Clipboard.SetText(json);
-        MessageBox.Show(this, "Фрагмент конфигурации OpenCode скопирован. Добавьте provider из него в свой opencode.json; существующие настройки не перезаписываются.", "OpenCode");
+        MessageBox.Show(this,
+            "Конфигурация всех профилей скопирована. Объедините объект provider с существующим opencode.json; остальные настройки OpenCode не изменяются.",
+            "OpenCode");
     }
 
     private void OpenMonitor(){var p=Selected;if(p is null)return;using var form=new MonitorForm("http://"+p.Host,settings);form.ShowDialog(this);}
