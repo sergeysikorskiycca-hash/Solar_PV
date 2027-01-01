@@ -1,0 +1,106 @@
+using System.Diagnostics;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace OllamaControl;
+
+internal sealed class OllamaServerManager : IDisposable
+{
+    private readonly Dictionary<string, Process> processes = new();
+
+    public bool IsManagedRunning(ServerProfile profile) =>
+        processes.TryGetValue(profile.Id, out var process) && !process.HasExited;
+
+    public async Task StartAsync(ServerProfile profile, AppSettings settings)
+    {
+        if (IsManagedRunning(profile)) return;
+        var executable = ResolveExecutable(settings.OllamaExecutable);
+        var start = new ProcessStartInfo(executable, "serve")
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = Path.GetDirectoryName(executable) ?? AppContext.BaseDirectory
+        };
+        start.Environment["OLLAMA_HOST"] = NormalizeHost(profile.Host);
+        start.Environment["OLLAMA_NUM_PARALLEL"] = Positive(profile.ParallelRequests, "1");
+        start.Environment["OLLAMA_CONTEXT_LENGTH"] = Positive(profile.ContextLength, "8192");
+        if (!string.IsNullOrWhiteSpace(settings.ModelsDirectory)) start.Environment["OLLAMA_MODELS"] = settings.ModelsDirectory;
+        if (profile.Backend == GpuBackend.Cuda)
+        {
+            start.Environment["CUDA_VISIBLE_DEVICES"] = profile.DeviceId.Trim();
+            start.Environment.Remove("GGML_VK_VISIBLE_DEVICES");
+        }
+        else if (profile.Backend == GpuBackend.Vulkan)
+        {
+            start.Environment["GGML_VK_VISIBLE_DEVICES"] = profile.DeviceId.Trim();
+            start.Environment.Remove("CUDA_VISIBLE_DEVICES");
+        }
+        else
+        {
+            start.Environment["CUDA_VISIBLE_DEVICES"] = "-1";
+            start.Environment["GGML_VK_VISIBLE_DEVICES"] = "-1";
+        }
+        start.Environment["OLLAMA_FLASH_ATTENTION"] = profile.FlashAttention ? "1" : "0";
+        start.Environment["OLLAMA_KV_CACHE_TYPE"] = profile.KvCacheType;
+        var process = new Process { StartInfo = start, EnableRaisingEvents = true };
+        process.OutputDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log?.Invoke(profile.Name + ": " + e.Data); };
+        process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log?.Invoke(profile.Name + " [stderr]: " + e.Data); };
+        if (!process.Start()) throw new InvalidOperationException("Не удалось запустить процесс Ollama.");
+        process.BeginOutputReadLine(); process.BeginErrorReadLine(); processes[profile.Id] = process;
+        var client = Client(profile);
+        for (var i = 0; i < 30; i++)
+        {
+            if (process.HasExited) throw new InvalidOperationException("Ollama завершилась с кодом " + process.ExitCode);
+            try { using var response = await client.GetAsync("/api/version"); if (response.IsSuccessStatusCode) { Log?.Invoke(profile.Name + ": сервер запущен на " + profile.Host); return; } }
+            catch { }
+            await Task.Delay(500);
+        }
+        throw new TimeoutException("Ollama не ответила на " + profile.Host + " за 15 секунд.");
+    }
+
+    public async Task StopAsync(ServerProfile profile)
+    {
+        if (!processes.TryGetValue(profile.Id, out var process)) return;
+        if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); }
+        processes.Remove(profile.Id); process.Dispose(); Log?.Invoke(profile.Name + ": сервер остановлен");
+    }
+
+    public async Task<List<string>> GetModelsAsync(ServerProfile profile)
+    {
+        using var response = await Client(profile).GetAsync("/api/tags"); response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("models").EnumerateArray().Select(x => x.GetProperty("name").GetString() ?? "").Where(x => x.Length > 0).ToList();
+    }
+
+    public async Task LoadModelAsync(ServerProfile profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile.Model)) throw new InvalidOperationException("Сначала выберите модель.");
+        using var response = await Client(profile).PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = profile.KeepAlive });
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task UnloadModelAsync(ServerProfile profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile.Model)) return;
+        using var response = await Client(profile).PostAsJsonAsync("/api/generate", new { model = profile.Model, prompt = "", keep_alive = 0 });
+        response.EnsureSuccessStatusCode();
+    }
+
+    public event Action<string>? Log;
+    private static HttpClient Client(ServerProfile p) => new() { BaseAddress = new Uri("http://" + NormalizeHost(p.Host)), Timeout = TimeSpan.FromMinutes(10) };
+    private static string NormalizeHost(string host) => host.Contains("://", StringComparison.Ordinal) ? new Uri(host).Authority : host.Trim().TrimEnd('/');
+    private static string Positive(string value, string fallback) => int.TryParse(value, out var n) && n > 0 ? n.ToString() : fallback;
+
+    private static string ResolveExecutable(string configured)
+    {
+        if (Path.IsPathRooted(configured) && File.Exists(configured)) return configured;
+        foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        { var candidate = Path.Combine(folder.Trim(), configured); if (File.Exists(candidate)) return candidate; }
+        throw new FileNotFoundException("Не найден ollama.exe. Укажите полный путь в настройках программы.", configured);
+    }
+
+    public void Dispose()
+    {
+        foreach (var p in processes.Values) try { if (!p.HasExited) p.Kill(true); p.Dispose(); } catch { }
+    }
+}
